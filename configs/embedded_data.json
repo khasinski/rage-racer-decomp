@@ -4,6 +4,7 @@
   "src/main/JAP10/main/boot/startup_and_bios.c": {"g_BootStackTops": [172, 16]},
   "src/main/JAP11/main/boot/startup_and_bios.c": {"g_BootStackTops": [172, 16]},
   "src/main/PAL/lib/libpress/mdec_runtime.c": {
+    "versions": ["PAL", "DEMO"],
     "g_MdecVlcBufferSize": [1152, 4],
     "g_MdecSavedState": [2036, 36]
   },

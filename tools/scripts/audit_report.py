@@ -15,7 +15,7 @@ from elftools.elf.elffile import ELFFile
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from gen_objdiff_config import linked_objects
-from classify_embedded_data import checked_data_ranges
+from classify_embedded_data import checked_data_ranges, embedded_data_manifest
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -44,11 +44,11 @@ def check_ranges(functions, text, data=()):
 
 
 def audit(report, objects, build):
-    manifest = json.loads((ROOT / 'configs/embedded_data.json').read_text())
     expected = {obj.removesuffix('.o') for obj in objects}
     actual = [unit['metadata']['source_path'] for unit in report['units']]
     if len(actual) != len(set(actual)) or set(actual) != expected:
         raise ValueError('report units differ from linked objects')
+    manifest = embedded_data_manifest(build.name)
     total_code = total_functions = padding = 0
     for unit in report['units']:
         source = unit['metadata']['source_path']

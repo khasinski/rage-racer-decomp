@@ -1,6 +1,6 @@
 import unittest
 
-from tools.scripts.classify_embedded_data import move_data
+from tools.scripts.classify_embedded_data import embedded_data_manifest, move_data
 
 
 class EmbeddedDataTest(unittest.TestCase):
@@ -33,3 +33,11 @@ class EmbeddedDataTest(unittest.TestCase):
                   b'codeDATA' + bytes(4), b'codeDATA' + bytes(4))
         self.assertEqual(unit['measures']['total_code'], '8')
         self.assertEqual(unit['measures']['total_data'], '4')
+
+
+class ManifestTest(unittest.TestCase):
+    def test_shared_source_declares_data_only_where_it_is_built(self):
+        source = 'src/main/PAL/lib/libpress/mdec_runtime.c'
+        self.assertEqual(set(embedded_data_manifest('PAL')[source]),
+                         {'g_MdecVlcBufferSize', 'g_MdecSavedState'})
+        self.assertNotIn(source, embedded_data_manifest('USA'))

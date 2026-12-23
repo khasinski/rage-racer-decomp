@@ -24,6 +24,18 @@ BYTE_KEYS = ('total_code', 'matched_code', 'complete_code',
 COUNT_KEYS = ('total_functions', 'matched_functions', 'total_units', 'complete_units')
 
 
+def embedded_data_manifest(version):
+    """The declared data symbols of each source, as this release builds it.
+
+    A shared source can hold its embedded data for some releases only; such an
+    entry lists them under "versions".
+    """
+    manifest = json.loads((ROOT / 'configs/embedded_data.json').read_text())
+    return {source: {name: extent for name, extent in entry.items() if name != 'versions'}
+            for source, entry in manifest.items()
+            if version in entry.get('versions', [version])}
+
+
 def checked_data_ranges(path, declarations):
     with path.open('rb') as handle:
         elf = ELFFile(handle)
@@ -102,7 +114,7 @@ def sum_measures(measures, units):
 
 def classify(version):
     build = ROOT / 'build' / version
-    manifest = json.loads((ROOT / 'configs/embedded_data.json').read_text())
+    manifest = embedded_data_manifest(version)
     placement = parse_map_placement((build / 'main.map').read_text())
     retail = (ROOT / 'assets' / version / 'main.exe').read_bytes()
     config = yaml.safe_load((ROOT / 'configs' / version / 'main.yaml').read_text())

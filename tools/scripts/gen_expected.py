@@ -403,8 +403,17 @@ def restore_text_symbol_boundaries(text, symbols):
 
     out = []
     seen_addresses = set()
+    in_text = True
     for line in text.splitlines(keepends=True):
-        match = INSTRUCTION_VRAM.search(line)
+        if line.startswith('.section'):
+            in_text = '.text' in line
+            if not in_text and seen_addresses:
+                # The last function ends where its section does. Its end label
+                # has no later instruction to hang on, and past this line it
+                # would measure a distance between two sections.
+                for address in sorted(set(ends) - seen_addresses):
+                    out.extend(ends.pop(address))
+        match = INSTRUCTION_VRAM.search(line) if in_text else None
         if match is not None:
             address = int(match.group(1), 16)
             if address not in seen_addresses:

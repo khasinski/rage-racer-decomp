@@ -220,6 +220,13 @@ class RestoreTextSymbolBoundariesTest(unittest.TestCase):
         self.assertIn(".global BiosStub\nBiosStub:\n    /* 104", out)
         self.assertNotIn("glabel BiosStub", out)
 
+    def test_last_function_ends_before_the_next_section(self):
+        symbols = [("Second", 0x80000104, "STT_FUNC", 0x100, ".text")]
+        text = self.TEXT + '.section .rodata, "a"\ndlabel Message\n'
+        out = restore_text_symbol_boundaries(text, symbols)
+        self.assertLess(out.index("endlabel Second"), out.index(".section .rodata"))
+        self.assertEqual(out.count("endlabel Second"), 1)
+
     def test_does_not_duplicate_an_existing_label(self):
         symbols = [("First", 0x80000100, "STT_FUNC", 4, ".text")]
         out = restore_text_symbol_boundaries(self.TEXT, symbols)
