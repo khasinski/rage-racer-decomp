@@ -4,49 +4,21 @@
 #include "psyq/gpu_internal.h"
 
 long Gpu_CheckTimeout(void) {
-    long intrMask;
-    long state;
-    long result;
-    long *dc;
-    volatile u_long *gp1ForLog;
-    long pending;
-    long gpuTail;
+    if (g_GpuTimeoutDeadline < VSync(-1) || g_GpuTimeoutPolls++ > 0xF0000) {
+        *g_GpuGp1;
+        printf(g_MsgGpuTimeout, (g_GpuQueueWriteIdx - g_GpuQueueReadIdx) & 0x3F, *g_GpuGp1, *g_GpuDmaChcr, *g_GpuDmaMadr);
+        printf(g_MsgGpuTimeoutCallback, g_GpuLastCb.cb, g_GpuLastCb.arg, g_GpuLastCb.tag);
 
-    switch (0) { default:
-    if (g_GpuTimeoutDeadline >= VSync(-1)) {
-        state = g_GpuTimeoutPolls++;
-        if (state <= 0xF0000) {
-            break;
-        }
+        g_GpuResetIntrMask = SetIntrMask(0);
+        g_GpuQueueWriteIdx = g_GpuQueueReadIdx = 0;
+        *g_GpuDmaChcr = 0x401;
+        *g_GpuDpcr |= 0x800;
+        *g_GpuGp1 = 0x02000000;
+        *g_GpuGp1 = 0x01000000;
+        SetIntrMask(g_GpuResetIntrMask);
+        return -1;
     }
-
-    gp1ForLog = g_GpuGp1;
-    (void)*gp1ForLog;
-    pending = g_GpuQueueWriteIdx;
-    gpuTail = g_GpuQueueReadIdx;
-    printf(g_MsgGpuTimeout, (pending - gpuTail) & 0x3F, *gp1ForLog, *g_GpuDmaChcr, *g_GpuDmaMadr);
-    dc = (long *)&g_GpuLastCb;
-    asm("" : "=r"(dc) : "0"(dc));
-    printf(g_MsgGpuTimeoutCallback, *dc, g_GpuLastCbArg, g_GpuLastCbData);
-
-    intrMask = SetIntrMask(0);
-    g_GpuQueueReadIdx = 0;
-    state = g_GpuQueueReadIdx;
-    g_GpuResetIntrMask = intrMask;
-    g_GpuQueueWriteIdx = state;
-
-    *g_GpuDmaChcr = 0x401;
-    *g_GpuDpcr |= 0x800;
-    *g_GpuGp1 = 0x02000000;
-    *g_GpuGp1 = 0x01000000;
-    SetIntrMask(g_GpuResetIntrMask);
-    result = -1;
-    return result;
-
-    }
-    result = 0;
-
-    return result;
+    return 0;
 }
 
 /* GPU-type probe: GP1(10h) info word 7, then a texture-window write-back

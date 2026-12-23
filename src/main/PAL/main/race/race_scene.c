@@ -18,6 +18,9 @@
 #include "game/track.h"
 #include "psyq/gte.h"
 
+/* This early build fixes every race to a single lap rather than branching on
+ * g_CourseIndex==3 for a 6-lap course; the demo evidently only ships
+ * 3-lap-equivalent short courses, reduced here to exactly one lap. */
 void EnterRaceScene(void) {
     s32 pad[2];
     LapTimeTableAddress lapTableRow;
@@ -42,11 +45,15 @@ void EnterRaceScene(void) {
     LoadTrackTexturePageRange();
     InitTrackLighting();
     g_TrackWalkStart = g_TrackEventData->trackWalkStart;
+#if !defined(VERSION_DEMO)
     if (g_CourseIndex == 3) {
         g_LapCount = 6;
     } else {
         g_LapCount = 3;
     }
+#else
+    g_LapCount = 1;
+#endif
     player = &g_PlayerCar;
     InitPlayerCar(player);
     SetTrackTexturePageNow(g_PlayerCar.trackSection);
@@ -91,7 +98,11 @@ void EnterRaceScene(void) {
     } while (0);
     g_RefLapTime = *entry;
     count = (scratch = g_LapCount);
+#if !defined(VERSION_NTSC)
     g_RaceTimeRemaining = 0x3A98;
+#else
+    g_RaceTimeRemaining = 0x4650;
+#endif
     g_BestLapThisRace = g_RefLapTime;
     if (count > 0) {
         i = 0;

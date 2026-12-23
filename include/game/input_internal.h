@@ -11,8 +11,7 @@ typedef s16 NegconCalibrationValue;
 extern NegconCalibrationValue g_NegconMaxTwist;
 extern NegconCalibrationValue g_NegconSteerPlay;
 extern NegconCalibrationValue g_NegconSteerNeutral;
-extern NegconCalibrationValue g_NegconNeutralI;
-extern NegconCalibrationValue g_NegconNeutralII;
-extern NegconCalibrationValue g_NegconNeutralL;
+/* Resting values of the analogue buttons: I, II and L. */
+extern NegconCalibrationValue g_NegconNeutral[3];
 
 #endif

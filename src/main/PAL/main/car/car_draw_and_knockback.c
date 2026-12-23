@@ -5,113 +5,61 @@
 #include "game/render.h"
 #include "game/random.h"
 
-typedef union CarSpeedAddress {
-    s32 *value;
-    u16 *magnitude;
-} CarSpeedAddress;
-
-
 /*
- * Updates the car's skid/tilt counter, clamping it
- * against the spec block's redline value (g_CarSpec + 0x106). Register-pinned,
- * goto-structured; the raw drive-block reads (+0xA2 / +0x34) preserve the match.
+ * Resets every rival for the race (or the attract demo) from its grid table;
+ * slots with a negative value stay empty.
  */
-
-/*
- * Applies and decays the collision shake: while motionActive/motionTimer are
- * set, subtracts field_7C / field_7E from the car position and damps the
- * velocity by 7/8 (*8-1 >> 3) each frame. field_7C / field_7E are read via
- * inline __asm__ lh loads and the registers are pinned, so the struct offsets
- * must not change.
- */
-
 void BuildStartingGrid(void) {
-    GameCarRuntime *entryBase;
-    register RaceGridSlot *table asm("s3");
     s32 i;
-    register s16 *flagPtr asm("s1");
-    s32 one;
-    RaceGridSlot *cursor;
-    s32 state;
-    u16 track;
+    RaceGridSlot *slots;
+    GameCarRuntime *car = g_Cars;
 
-    entryBase = g_Cars;
-    state = g_SceneId;
     g_ClosestRivalRank = 3;
-
-    if (state == 0xB) {
-        table = g_RaceGridSlots;
-        i = 0;
-        one = 1;
-        flagPtr = &entryBase->activeFlag;
+    if (g_SceneId == 0xB) {
+        slots = g_RaceGridSlots;
         g_RaceSeries = g_GrandPrixSeries;
-        cursor = table;
-        do {
-            track = ReadRaceTrackDirection();
-            *flagPtr = 0;
-            flagPtr[6] = track;
-            if (cursor->value >= 0) {
-                ClearCarMotionState(entryBase);
-                *flagPtr = one;
-                InitRivalCar(entryBase, i, table);
-                InitRivalCarAi(entryBase, i, table);
+        for (i = 0; i < 11; i++, car++) {
+            car->activeFlag = 0;
+            car->facingBackwards = *(s32 *)&g_RaceSeries;
+            if (slots[i].value >= 0) {
+                ClearCarMotionState(car);
+                car->activeFlag = 1;
+                InitRivalCar(car, i, slots);
+                InitRivalCarAi(car, i, slots);
             } else {
-                *flagPtr = 0;
+                car->activeFlag = 0;
             }
-            cursor++;
-            i++;
-            flagPtr += sizeof(GameCarRuntime) / sizeof(*flagPtr);
-            entryBase++;
-        } while (i < 0xB);
+        }
     } else {
-        table = g_AttractGridSlots;
-        i = 0;
-        one = 1;
-        flagPtr = &entryBase->activeFlag;
+        slots = g_AttractGridSlots;
         g_RaceSeries = g_GrandPrixSeries;
-        cursor = table;
-        do {
-            track = ReadRaceTrackDirection();
-            *flagPtr = 0;
-            flagPtr[6] = track;
-            if (cursor->value >= 0) {
-                ClearCarMotionState(entryBase);
-                *flagPtr = one;
-                InitRivalCar(entryBase, i, table);
-                InitRivalCarAi(entryBase, i, table);
+        for (i = 0; i < 11; i++, car++) {
+            car->activeFlag = 0;
+            car->facingBackwards = *(s32 *)&g_RaceSeries;
+            if (slots[i].value >= 0) {
+                ClearCarMotionState(car);
+                car->activeFlag = 1;
+                InitRivalCar(car, i, slots);
+                InitRivalCarAi(car, i, slots);
             } else {
-                *flagPtr = 0;
+                car->activeFlag = 0;
             }
-            cursor++;
-            i++;
-            flagPtr += sizeof(GameCarRuntime) / sizeof(*flagPtr);
-            entryBase++;
-        } while (i < 0xB);
+        }
     }
 
     SeedCarRouteMarkers();
 }
 
 void DrawCars(void) {
-    GameCarRuntime *base;
     s32 i;
-    s32 one;
-    s32 minus_one;
+    GameCarRuntime *car = g_Cars;
 
-    base = g_Cars;
     SelectModelBank(1);
-
-    i = 0;
-    minus_one = -1;
-    one = 1;
-    do {
-        if (base->activeFlag != (i++, minus_one)) {
-            if (base->aiEnabled == one) {
-                DrawCar(GetCarRenderObject(base));
-            }
+    for (i = 0; i < 11; i++, car++) {
+        if (car->activeFlag != -1 && car->aiEnabled == 1) {
+            DrawCar(GetCarRenderObject(car));
         }
-        base++;
-    } while (i < 11);
+    }
 }
 
 void DrawPlayerCarOnly(void) {
@@ -140,62 +88,45 @@ void ClearCarMotionState(GameCarRuntime *car) {
     car->verticalTargetY = 0;
 }
 
+/*
+ * Weight transfer: the body leans back (negative) while revving past the
+ * redline, more so in the low gears, dips forward under braking or sliding, and
+ * otherwise settles back to level.
+ */
 void UpdateCarTiltCounter(GameCarRuntime *car) {
-    GameCarRuntime *obj;
-    GameCarAiBlock *state;
-    s32 value;
-    register s32 limit asm("$3");
+    GameCarAiBlock *ai = GetCarAiBlock(car);
 
-    obj = car;
-
-    state = GetCarAiBlock(obj);
     if (g_RacePhase < 2) {
-        value = 8;
-    } else {
-    if (obj->verticalMotionState == 0) {
-        if (obj->engineRpm >= g_CarSpec->redline &&
-            obj->acceleratorInput >= 0x81 &&
-            obj->slideInput.halves.low == 0) {
-            register s32 tilt asm("$4");
+        car->tiltCounter = 8;
+        return;
+    }
 
-            tilt = (u16)obj->tiltCounter;
-            value = obj->currentGear;
-            tilt -= 4;
-            obj->tiltCounter = tilt;
-            tilt = (s16)tilt;
-            limit = 9 - value;
-            value = (limit << 2) + limit;
-            value = -value;
-            if (tilt < value) {
-                obj->tiltCounter = value;
+    if (car->verticalMotionState == 0) {
+        if (car->engineRpm >= g_CarSpec->redline && car->acceleratorInput > 0x80 &&
+            car->slideInput.halves.low == 0) {
+            car->tiltCounter -= 4;
+            if (car->tiltCounter < -((9 - car->currentGear) * 5)) {
+                car->tiltCounter = -((9 - car->currentGear) * 5);
             }
             return;
         }
-
-        if (state->brakeInput >= 0x81 ||
-            state->slideInput.halves.low > 0) {
-            if (obj->speed >= 0x51) {
-                value = (u16)obj->tiltCounter + 2;
-                obj->tiltCounter = value;
-                value = (s16)value;
-                if (value >= 9) {
-                    obj->tiltCounter = 8;
-                }
-                return;
+        if ((ai->brakeInput > 0x80 || ai->slideInput.halves.low > 0) && car->speed > 0x50) {
+            car->tiltCounter += 2;
+            if (car->tiltCounter > 8) {
+                car->tiltCounter = 8;
             }
+            return;
         }
     }
 
-    limit = obj->tiltCounter;
-    value = limit * 3;
-    if (value < 0) {
-        value += 3;
-    }
-    value >>= 2;
-    }
-    obj->tiltCounter = value;
+    car->tiltCounter = car->tiltCounter * 3 / 4;
 }
 
+/*
+ * Applies and decays the collision shake: while motionActive/motionTimer are
+ * set, subtracts the knock-back velocity from the car position and damps it by
+ * 7/8 each frame.
+ */
 void ApplyCarKnockback(GameCarRuntime *car) {
     u32 timer;
 
@@ -214,201 +145,82 @@ void ApplyCarKnockback(GameCarRuntime *car) {
     }
 }
 
+/* Direction away from the wall on the car's side of the track. */
+static inline s32 GetPushAngle(s32 lateral, s32 wallAngle) {
+    return (lateral < 0 ? wallAngle - 0x400 : wallAngle + 0x400) & 0xFFF;
+}
+
+static inline s32 ScaleTrig(s32 trig, s16 length) {
+    return trig * length / 4096;
+}
 
 /*
  * Collision / boundary response: sets the car's knock-back motion vector
- * (velocityX / velocityZ, motionTimer, motionActive) from a push direction and
- * speed derived per `mode` (0 / 2 / 4 select different angle+speed math from
- * x/z). Register-pinned, goto-structured decompilation; do not restructure.
+ * (velocityX / velocityZ, motionTimer, motionActive). Modes 0-1 bounce it off
+ * the wall in proportion to its sideways speed, 2-3 give a fixed small push off
+ * the wall, 4 takes half of the (x, z) impulse passed in.
  */
-
-
 void SetCarKnockback(GameCarRuntime *car, s32 x, s32 z, s32 mode) {
-    GameCarRuntime *carReg;
-    s32 hitX;
-    s32 angle;
-    register s32 savedAngle asm("$19");
-    s32 hitZ = z;
-    register s32 adjustedReg asm("$2");
-    s32 raw;
-    register s32 rawArg asm("$4");
-    s32 adjusted;
-    s32 fieldA4;
-    s32 tmp;
-    s32 speed;
-    s32 trig;
-    s32 product;
-    u32 hitSign;
+    s16 angle;
+    s16 wallAngle;
+    s16 speed;
 
-    carReg = car;
-    asm("" : : "r"(carReg));
-    hitX = x;
-    carReg->motionActive = 1;
+    car->motionActive = 1;
     if (mode < 2) {
-
-    adjustedReg = carReg->trackHeading.half.low;
-    raw = 0xC00;
-    raw -= adjustedReg;
-    rawArg = raw;
-    raw <<= 16;
-    adjustedReg = carReg->trackLateralOffset;
-    raw >>= 16;
-    if (adjustedReg < 0) {
-        adjusted = raw - 0x400;
-    } else {
-        adjusted = raw + 0x400;
-    }
-    adjustedReg = adjusted & 0xFFF;
-    asm("" : "=r"(adjustedReg) : "0"(adjustedReg));
-    fieldA4 = carReg->speed;
-    angle = adjustedReg;
-    if (fieldA4 >= 0x321) {
-        if (fieldA4 >= 0x709) {
-            speed = 0x708;
+        wallAngle = 0xC00 - car->trackHeading.half.low;
+        angle = GetPushAngle(car->trackLateralOffset, wallAngle);
+        if (car->speed > 800) {
+            if (car->speed > 1800) {
+                speed = 1800;
+            } else {
+                speed = car->speed;
+            }
+            speed = speed * rsin(GetAngleDistance(wallAngle, car->bodyYaw)) / 65536 + 10;
         } else {
-            CarSpeedAddress speedAddress;
-
-            speedAddress.value = &carReg->speed;
-            speed = *speedAddress.magnitude;
+            speed = rsin(GetAngleDistance(wallAngle, car->bodyYaw)) * 50 / 4096 + 10;
         }
-        trig = rsin(GetAngleDistance((s16)rawArg, carReg->bodyYaw));
-        product = (s16)speed * trig;
-        if (product < 0) {
-            product += 0xFFFF;
-        }
-        tmp = product >> 16;
-    } else {
-        trig = rsin(GetAngleDistance((s16)rawArg, carReg->bodyYaw));
-        product = trig * 2;
-        product += trig;
-        product <<= 3;
-        product += trig;
-        adjustedReg = product * 2;
-        if (adjustedReg < 0) {
-            adjustedReg += 0xFFF;
-        }
-        tmp = adjustedReg >> 12;
-    }
-
-    speed = tmp + 10;
-
-    savedAngle = angle;
-    trig = rsin(savedAngle);
-    product = speed << 16;
-    angle = product >> 16;
-    adjustedReg = trig * angle;
-    if (adjustedReg < 0) {
-        adjustedReg += 0xFFF;
-    }
-    hitX = adjustedReg >> 12;
-    trig = rcos(savedAngle);
-    adjustedReg = trig * angle;
-    if (adjustedReg < 0) {
-        adjustedReg += 0xFFF;
-    }
-    hitZ = adjustedReg >> 12;
-    tmp = 0x1E;
+        x = ScaleTrig(rsin(angle), speed);
+        z = ScaleTrig(rcos(angle), speed);
+        car->motionTimer = 30;
     } else if (mode < 4) {
-    adjustedReg = carReg->trackHeading.half.low;
-    raw = 0xC00;
-    raw -= adjustedReg;
-    raw <<= 16;
-    adjustedReg = carReg->trackLateralOffset;
-    raw >>= 16;
-    if (adjustedReg < 0) {
-        adjusted = raw - 0x400;
+        wallAngle = 0xC00 - car->trackHeading.half.low;
+        angle = GetPushAngle(car->trackLateralOffset, wallAngle);
+        x = rsin(angle) * 20 / 4096;
+        z = rcos(angle) * 20 / 4096;
+        car->motionTimer = 15;
     } else {
-        adjusted = raw + 0x400;
-    }
-    rawArg = adjusted & 0xFFF;
-    angle = rawArg;
-    trig = rsin(rawArg);
-    tmp = trig * 20;
-    if (tmp < 0) {
-        tmp += 0xFFF;
-    }
-    hitX = tmp >> 12;
-    trig = rcos(angle);
-    tmp = trig * 20;
-    if (tmp < 0) {
-        tmp += 0xFFF;
-    }
-    hitZ = tmp >> 12;
-    tmp = 0xF;
-    } else {
-    hitSign = hitX;
-    adjustedReg = hitSign >> 31;
-    adjustedReg = hitX + adjustedReg;
-    hitX = adjustedReg >> 1;
-    hitSign = hitZ;
-    adjustedReg = hitSign >> 31;
-    adjustedReg = hitZ + adjustedReg;
-    hitZ = adjustedReg >> 1;
-    tmp = 0xF;
+        x /= 2;
+        z /= 2;
+        car->motionTimer = 15;
     }
 
-    carReg->motionTimer = tmp;
-    carReg->velocityX = hitX;
-    carReg->velocityZ = hitZ;
+    car->velocityX = x;
+    car->velocityZ = z;
 }
 
 void StartCarBodyKick(s32 strength, GameCarRuntime *car) {
-    GameCarRuntime *obj;
-    s32 value;
-    s32 temp;
-    s32 distance;
+    s32 angle;
 
-    obj = car;
-    value = 1;
-    obj->motionMode = strength;
-    if (strength == value) {
-    } else {
-
-    value = 2;
-    if (strength == value) {
-        goto angled_body_kick;
-    }
-
-    return;
-
-    }
-    value = obj->verticalMotionTimer;
-    temp = 0x1E;
-    obj->motionModeTimer = temp;
-    value <<= 3;
-        obj->motionValue.value = value;
-        return;
-
-angled_body_kick:
-    value = InterpolateTrackAngle(obj->trackPointIndex);
-    temp = GetAngleDistance(value, obj->bodyYaw);
-    if (temp >= 0x401) {
-        temp = 0x800 - temp;
-    }
-
-    distance = obj->speed;
-    if (distance < 0x140) {
-        obj->motionValue.value = 0;
-    } else {
-
-    value = distance - 0x140;
-    value *= temp;
-    if (value < 0) {
-        value += 0xFFF;
-    }
-    value >>= 12;
-
-    obj->motionValue.value = value;
-
-    }
-    value = 0x1E;
-    obj->motionModeTimer = value;
-
-    value = Random15();
-    if (value & 0x80) {
-        value = obj->motionValue.unsignedValue;
-        value = -value;
-
-        obj->motionValue.value = value;
+    car->motionMode = strength;
+    switch (strength) {
+    case 1:
+        car->motionModeTimer = 30;
+        car->motionValue.value = car->verticalMotionTimer * 8;
+        break;
+    case 2:
+        angle = GetAngleDistance(InterpolateTrackAngle(car->trackPointIndex), car->bodyYaw);
+        if (angle > 0x400) {
+            angle = 0x800 - angle;
+        }
+        if (car->speed < 0x140) {
+            car->motionValue.value = 0;
+        } else {
+            car->motionValue.value = (car->speed - 0x140) * angle / 4096;
+        }
+        car->motionModeTimer = 30;
+        if (Random15() & 0x80) {
+            car->motionValue.value = -car->motionValue.value;
+        }
+        break;
     }
 }

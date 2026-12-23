@@ -3,15 +3,6 @@
 #include "game/track.h"
 
 void LoadEnvironmentCue(GameEnvironmentCue *cue) {
-    s32 mode;
-    s32 newMode;
-    s32 compareMode;
-    s32 signedMode;
-    s32 field28;
-    u32 flag;
-    u16 *modePtr;
-    u16 *spareTarget;
-
     g_EnvironmentColors.fields.fogEnabled = 1;
 
     g_EnvironmentColors.fields.slots[0].to = cue->colors[0];
@@ -33,25 +24,15 @@ void LoadEnvironmentCue(GameEnvironmentCue *cue) {
     g_EnvironmentColors.fields.slots[8].to = cue->colors[8];
     g_EnvironmentColors.fields.slots[8].from = g_EnvironmentColors.fields.slots[8].cur;
 
-    field28 = cue->duration;
-    mode = g_EnvironmentMode;
-    g_EnvLerpDuration = field28;
-    modePtr = &cue->mode;
-    newMode = *modePtr;
-    g_EnvironmentMode = newMode;
-    spareTarget = &cue->spareTarget;
-    flag = *spareTarget;
-    g_EnvironmentModePrev = mode;
-    g_EnvSpareLerp = ((flag >> 15) ^ 1);
-    compareMode = 4;
-
-    if (g_EnvSpareLerp != 0) {
-        g_EnvSpareFrom = g_EnvironmentColors.fields.slots[0].cur.bytes.unused;
-        g_EnvSpareTo = *spareTarget;
+    g_EnvironmentColors.fields.lerpDuration = cue->duration;
+    g_EnvironmentModePrev = g_EnvironmentColors.fields.mode;
+    g_EnvironmentColors.fields.mode = cue->mode;
+    g_EnvironmentColors.fields.spareLerp = !(cue->spareTarget & 0x8000);
+    if (g_EnvironmentColors.fields.spareLerp != 0) {
+        g_EnvironmentColors.fields.spareFrom = g_EnvironmentColors.fields.slots[0].cur.bytes.unused;
+        g_EnvironmentColors.fields.spareTo = cue->spareTarget;
     }
-
-    signedMode = (s16)newMode;
-    if (signedMode == compareMode) {
+    if (g_EnvironmentColors.fields.mode == 4) {
         g_IsEnvironmentMode4 = 1;
     } else {
         g_IsEnvironmentMode4 = 0;

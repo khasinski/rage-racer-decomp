@@ -7,41 +7,20 @@
 #include "game/save_internal.h"
 
 void StoreSaveStateBlock(GameSaveBlock *block) {
-    register GameSaveBlockAddress saveAddress asm("$4");
-    {
-        GameSaveBlockAddress padMappingAddress;
-        GameSaveBlockAddress negconMappingAddress;
-        GameSaveBlockAddress steerNeutralAddress;
-        GameSaveBlockAddress steerPlayAddress;
-        u16 padMappingIndex = g_PadMappingIndex;
-        u16 negconMappingIndex = g_NegconMappingIndex;
-        u16 negconSteerNeutral = g_NegconSteerNeutral;
-        u16 negconSteerPlay = g_NegconSteerPlay;
-        padMappingAddress.halfwordPointer = &block->padMappingIndex;
-        negconMappingAddress.halfwordPointer = &block->negconMappingIndex;
-        steerNeutralAddress.halfwordPointer = &block->negconSteerNeutral;
-        steerPlayAddress.halfwordPointer = &block->negconSteerPlay;
-        *padMappingAddress.halfwordPointer = padMappingIndex;
-        *negconMappingAddress.halfwordPointer = negconMappingIndex;
-        *steerNeutralAddress.halfwordPointer = negconSteerNeutral;
-        *steerPlayAddress.halfwordPointer = negconSteerPlay;
-    }
-    {
-        GameSaveBlockAddress neutralIAddress;
-        GameSaveBlockAddress neutralIIAddress;
+    s32 i;
+    s32 j;
+    s32 k;
+    u32 checksum;
+    u16 *halfwords;
 
-        neutralIAddress.halfwordPointer = &block->negconNeutralI;
-        neutralIIAddress.halfwordPointer = &block->negconNeutralII;
-        *neutralIAddress.halfwordPointer = g_NegconNeutralI;
-        *neutralIIAddress.halfwordPointer = g_NegconNeutralII;
-    }
-    {
-        u16 negconMaxTwist = g_NegconMaxTwist;
-        u16 negconNeutralL = g_NegconNeutralL;
-        block->negconMaxTwist = negconMaxTwist;
-        block->negconNeutralL = negconNeutralL;
-    }
-
+    block->padMappingIndex = g_PadMappingIndex;
+    block->negconMappingIndex = g_NegconMappingIndex;
+    block->negconSteerNeutral = g_NegconSteerNeutral;
+    block->negconSteerPlay = g_NegconSteerPlay;
+    block->negconNeutralI = g_NegconNeutral[0];
+    block->negconNeutralII = g_NegconNeutral[1];
+    block->negconNeutralL = g_NegconNeutral[2];
+    block->negconMaxTwist = g_NegconMaxTwist;
     block->grandPrixProgress.course = g_GrandPrixSave.course;
     block->grandPrixProgress.carIndex = g_GrandPrixSave.carIndex;
     block->grandPrixProgress.classIndex = g_GrandPrixSave.classIndex;
@@ -51,340 +30,89 @@ void StoreSaveStateBlock(GameSaveBlock *block) {
     block->extraGrandPrixProgress.carIndex = g_ExtraGrandPrixSave.carIndex;
     block->extraGrandPrixProgress.classIndex = g_ExtraGrandPrixSave.classIndex;
     block->extraGrandPrixProgress.maxClassReached = g_ExtraGrandPrixSave.maxClassReached;
-    {
-        s32 extraMoney = g_ExtraGrandPrixSave.money.value;
-        u16 bgmSelection = g_BgmSelection;
-        block->extraGrandPrixProgress.money = extraMoney;
-        block->timeAttackProgress.course = g_TimeAttackSave.course;
-        block->timeAttackProgress.carIndex = g_TimeAttackSave.carIndex;
-        block->timeAttackProgress.classIndex = g_TimeAttackSave.classIndex;
-        {
-            GameSaveBlockAddress maxClassAddress;
-
-            maxClassAddress.wordPointer =
-                &block->timeAttackProgress.maxClassReached;
-            *maxClassAddress.wordPointer = g_TimeAttackSave.maxClassReached;
-        }
-        {
-            u16 advancedUnlocked = g_AdvancedSeriesUnlocked;
-            saveAddress.offset = g_TimeAttackSave.money.value;
-            block->bgmSelection = bgmSelection;
-            block->advancedUnlocked = advancedUnlocked;
-            block->timeAttackProgress.money = saveAddress.offset;
-        }
-    }
+    block->extraGrandPrixProgress.money = g_ExtraGrandPrixSave.money.value;
+    block->timeAttackProgress.course = g_TimeAttackSave.course;
+    block->timeAttackProgress.carIndex = g_TimeAttackSave.carIndex;
+    block->timeAttackProgress.classIndex = g_TimeAttackSave.classIndex;
+    block->timeAttackProgress.maxClassReached = g_TimeAttackSave.maxClassReached;
+    block->timeAttackProgress.money = g_TimeAttackSave.money.value;
+    block->bgmSelection = g_BgmSelection;
+    block->advancedUnlocked = g_AdvancedSeriesUnlocked;
     block->maxClassReached[0] = g_MaxClassReached[0];
     block->maxClassReached[1] = g_MaxClassReached[1];
 
-    {
-        {
-            s32 i;
+    for (i = 0; i < 13; i++) {
+        block->carSetup[0][i].modelVariant = g_GrandPrixCars[i].modelVariant;
+        block->carSetup[0][i].tireCompound = g_GrandPrixCars[i].tireCompound;
+        block->carSetup[0][i].transmission = g_GrandPrixCars[i].transmission;
+        block->carSetup[0][i].paintColor1 = g_GrandPrixCars[i].paintColor1;
+        block->carSetup[0][i].paintColor2 = g_GrandPrixCars[i].paintColor2;
+        block->carSetup[0][i].enabled = g_GrandPrixCars[i].enabled;
+        block->carSetup[1][i].modelVariant = g_ExtraGrandPrixCars[i].modelVariant;
+        block->carSetup[1][i].tireCompound = g_ExtraGrandPrixCars[i].tireCompound;
+        block->carSetup[1][i].transmission = g_ExtraGrandPrixCars[i].transmission;
+        block->carSetup[1][i].paintColor1 = g_ExtraGrandPrixCars[i].paintColor1;
+        block->carSetup[1][i].paintColor2 = g_ExtraGrandPrixCars[i].paintColor2;
+        block->carSetup[1][i].enabled = g_ExtraGrandPrixCars[i].enabled;
+        block->carSetup[2][i].modelVariant = g_TimeAttackCars[i].modelVariant;
+        block->carSetup[2][i].tireCompound = g_TimeAttackCars[i].tireCompound;
+        block->carSetup[2][i].transmission = g_TimeAttackCars[i].transmission;
+        block->carSetup[2][i].paintColor1 = g_TimeAttackCars[i].paintColor1;
+        block->carSetup[2][i].paintColor2 = g_TimeAttackCars[i].paintColor2;
+        block->carSetup[2][i].enabled = g_TimeAttackCars[i].enabled;
+    }
 
-            saveAddress.pointer = block;
-            for (i = 0; i < 13; i++) {
-                CarEntry *grandPrixCar =
-                    &saveAddress.pointer->carSetup[0][0];
-                CarEntry *extraGrandPrixCar =
-                    &saveAddress.pointer->carSetup[1][0];
-                CarEntry *timeAttackCar =
-                    &saveAddress.pointer->carSetup[2][0];
+    for (i = 0; i < 11; i++) {
+        block->classRecords[i].grade = g_ClassRecords[i].place;
+        block->classRecords[i].clears = g_ClassRecords[i].clears;
+    }
 
-                grandPrixCar->modelVariant = g_GrandPrixCars[i].modelVariant;
-                grandPrixCar->tireCompound = g_GrandPrixCars[i].tireCompound;
-                grandPrixCar->transmission = g_GrandPrixCars[i].transmission;
-                grandPrixCar->paintColor1 = g_GrandPrixCars[i].paintColor1;
-                grandPrixCar->paintColor2 = g_GrandPrixCars[i].paintColor2;
-                grandPrixCar->enabled = g_GrandPrixCars[i].enabled;
+    for (i = 0; i < 0x10; i++) {
+        block->teamLogoClut[i] = g_TeamLogoClut[i];
+    }
 
-                extraGrandPrixCar->modelVariant = g_ExtraGrandPrixCars[i].modelVariant;
-                extraGrandPrixCar->tireCompound = g_ExtraGrandPrixCars[i].tireCompound;
-                extraGrandPrixCar->transmission = g_ExtraGrandPrixCars[i].transmission;
-                extraGrandPrixCar->paintColor1 = g_ExtraGrandPrixCars[i].paintColor1;
-                extraGrandPrixCar->paintColor2 = g_ExtraGrandPrixCars[i].paintColor2;
-                extraGrandPrixCar->enabled = g_ExtraGrandPrixCars[i].enabled;
+    for (i = 0; i < 0x400; i++) {
+        block->teamLogoCanvas[i] = g_TeamLogoCanvas.halfwords[i];
+    }
 
-                timeAttackCar->modelVariant = g_TimeAttackCars[i].modelVariant;
-                timeAttackCar->tireCompound = g_TimeAttackCars[i].tireCompound;
-                timeAttackCar->transmission = g_TimeAttackCars[i].transmission;
-                timeAttackCar->paintColor1 = g_TimeAttackCars[i].paintColor1;
-                timeAttackCar->paintColor2 = g_TimeAttackCars[i].paintColor2;
-                timeAttackCar->enabled = g_TimeAttackCars[i].enabled;
-
-                saveAddress.bytePointer += sizeof(CarEntry);
-            }
-        }
-
-        {
-            s32 index;
-
-            saveAddress.pointer = block;
-            index = 0;
-            for (; index < 11; index++) {
-                SavedClassRecord *dst =
-                    &saveAddress.pointer->classRecords[0];
-                dst->grade = g_ClassRecords[index].place;
-                dst->clears = g_ClassRecords[index].clears;
-                saveAddress.bytePointer += sizeof(SavedClassRecord);
+    for (i = 0; i < 2; i++) {
+        for (j = 0; j < 4; j++) {
+            for (k = 0; k < 2; k++) {
+                block->bestLapTimes[i][j][k] = g_BestLapTimes[i][j][k];
+                block->bestTotalTimes[i][j][k] = g_BestTotalTimes[i][j][k];
             }
         }
     }
 
-    {
-        register s32 count asm("$13");
-
-        {
-            u16 *src;
-            GameSaveBlockAddress dstAddress;
-
-            count = 0;
-            src = g_TeamLogoClut;
-            dstAddress.pointer = block;
-            for (; count < 0x10; count++) {
-                dstAddress.pointer->teamLogoClut[0] = *src++;
-                dstAddress.halfwordPointer++;
-            }
-        }
-
-        {
-            u16 *src;
-            GameSaveBlockAddress dstAddress;
-
-            count = 0;
-            src = g_TeamLogoCanvas.halfwords;
-            dstAddress.pointer = block;
-            for (; count < 0x400; count++) {
-                dstAddress.pointer->teamLogoCanvas[0] = *src++;
-                dstAddress.halfwordPointer++;
+    for (i = 0; i < 2; i++) {
+        for (j = 0; j < 4; j++) {
+            for (k = 0; k < 5; k++) {
+                block->rankingRecords[i][j][k] = g_RankingRecords[i][j][k];
+                block->timeRecords[i][j][k] = g_TimeRecords[i][j][k];
             }
         }
     }
 
-    {
-        s32 inner;
-        register s32 middle asm("$12");
-
-        {
-            /* The remaining register hints in these loops are load-bearing. */
-            s32 outer = 0;
-            s32 *lapBase = &g_BestLapTimes[0][0][0];
-            s32 *totalBase = &g_BestTotalTimes[0][0][0];
-            GameSaveBlockAddress outerDestinationAddress;
-            u8 *outerDst;
-
-            outerDestinationAddress.pointer = block;
-            outerDst = outerDestinationAddress.bytePointer;
-
-            for (; outer < 2; outer++) {
-                register s32 outerOffset asm("$9") = (middle = 0, outer * 32);
-                register u8 *middleDst asm("$11") = outerDst;
-                GameSaveBlockAddress lapBlockAddress;
-                LapTimeTableAddress lapDestinationAddress;
-                u8 *lapDst;
-
-                lapBlockAddress.bytePointer = outerDst;
-                lapDestinationAddress.pointer =
-                    &lapBlockAddress.pointer->bestLapTimes[0][0][0];
-                lapDst = lapDestinationAddress.bytes;
-
-            for (; middle < 4; middle++) {
-                LapTimeTableAddress totalOutputBaseAddress;
-                LapTimeTableAddress totalOutputAddress;
-                LapTimeTableAddress totalInputBaseAddress;
-                LapTimeTableAddress totalInputOuterAddress;
-                LapTimeTableAddress totalInputAddress;
-                LapTimeTableAddress lapOutputAddress;
-                LapTimeTableAddress lapInputBaseAddress;
-                LapTimeTableAddress lapInputOuterAddress;
-                LapTimeTableAddress lapInputAddress;
-                GameSaveBlockAddress middleDestinationAddress;
-                s32 middleOffset = (inner = 0, middle * 8);
-                s32 *totalOut;
-                s32 *totalIn;
-                s32 *lapOut;
-                s32 *lapIn;
-
-                middleDestinationAddress.bytePointer = middleDst;
-                totalOutputBaseAddress.pointer =
-                    &middleDestinationAddress.pointer->bestTotalTimes[0][0][0];
-                totalOutputAddress.value =
-                    middleOffset + totalOutputBaseAddress.value;
-                totalOut = totalOutputAddress.pointer;
-                totalInputBaseAddress.pointer = totalBase;
-                totalInputOuterAddress.value =
-                    outerOffset + totalInputBaseAddress.value;
-                totalInputAddress.value =
-                    middleOffset + totalInputOuterAddress.value;
-                totalIn = totalInputAddress.pointer;
-                lapOutputAddress.bytes = lapDst;
-                lapOut = lapOutputAddress.pointer;
-                lapInputBaseAddress.pointer = lapBase;
-                lapInputOuterAddress.value =
-                    outerOffset + lapInputBaseAddress.value;
-                lapInputAddress.value =
-                    middleOffset + lapInputOuterAddress.value;
-                lapIn = lapInputAddress.pointer;
-
-                for (; inner < 2; inner++) {
-                    *lapOut = *lapIn++;
-                    *totalOut++ = *totalIn++;
-                    lapOut++;
-                }
-                lapDst += sizeof(g_BestLapTimes[0][0]);
+    for (i = 0; i < 2; i++) {
+        for (j = 0; j < 4; j++) {
+            for (k = 0; k < 3; k++) {
+                block->bestSectorTimes[i][j][k] = g_BestSectorTimes[i][j][k];
             }
-                outerDst += sizeof(g_BestLapTimes[0]);
-            }
-        }
-
-        {
-        /* The remaining register hints in these loops are load-bearing. */
-        s32 outer = 0;
-        s32 *rankingBase = GetRaceRecordWords(&g_RankingRecords[0][0][0]);
-        s32 *timeBase = GetRaceRecordWords(&g_TimeRecords[0][0][0]);
-        GameSaveBlockAddress outerDestinationAddress;
-        register u8 *outerDst asm("$25") =
-            (outerDestinationAddress.pointer = block,
-             outerDestinationAddress.bytePointer);
-        register s32 outerOffset asm("$16") = 0;
-
-        for (; outer < 2; outer++) {
-            s32 middle = 0;
-            register s32 currentOuterOffset asm("$15") = outerOffset;
-            register u8 *middleDst asm("$17") = outerDst;
-            GameSaveBlockAddress outerBlockAddress;
-            RaceRecordAddress rankingDestinationAddress;
-            register u8 *rankingDst asm("$14") =
-                (outerBlockAddress.bytePointer = outerDst,
-                 rankingDestinationAddress.pointer =
-                     &outerBlockAddress.pointer->rankingRecords[0][0][0],
-                 rankingDestinationAddress.bytePointer);
-            s32 middleOffset = 0;
-
-            for (; middle < 4; middle++) {
-                RaceRecordAddress timeDestinationBase;
-                RaceRecordAddress timeDestinationAddress;
-                RaceRecordAddress timeInputBaseAddress;
-                RaceRecordAddress timeInputOuterAddress;
-                RaceRecordAddress timeInputAddress;
-                RaceRecordAddress rankingInputBaseAddress;
-                RaceRecordAddress rankingInputOuterAddress;
-                RaceRecordAddress rankingInputAddress;
-                RaceRecordAddress rankingOutputAddress;
-                GameSaveBlockAddress middleBlockAddress;
-                s32 *timeDst;
-                s32 *timeIn;
-                s32 *rankingOut;
-                s32 *rankingIn;
-                middleBlockAddress.bytePointer = middleDst;
-                timeDestinationBase.pointer =
-                    (inner = 0, &middleBlockAddress.pointer->timeRecords[0][0][0]);
-                timeDestinationAddress.value =
-                    middleOffset + timeDestinationBase.value;
-                timeDst = timeDestinationAddress.wordPointer;
-                timeInputBaseAddress.wordPointer = timeBase;
-                timeInputOuterAddress.value =
-                    currentOuterOffset + timeInputBaseAddress.value;
-                timeInputAddress.value =
-                    middleOffset + timeInputOuterAddress.value;
-                timeIn = timeInputAddress.wordPointer;
-                rankingOutputAddress.bytePointer = rankingDst;
-                rankingOut = rankingOutputAddress.wordPointer;
-                rankingInputBaseAddress.wordPointer = rankingBase;
-                rankingInputOuterAddress.value =
-                    currentOuterOffset + rankingInputBaseAddress.value;
-                rankingInputAddress.value =
-                    middleOffset + rankingInputOuterAddress.value;
-                rankingIn = rankingInputAddress.wordPointer;
-
-                for (; inner < 5; inner++) {
-                    memcpy(rankingOut, rankingIn, 0x10);
-                    memcpy(timeDst, timeIn, 0x10);
-                    timeDst += 4;
-                    timeIn += 4;
-                    rankingOut += 4;
-                    rankingIn += 4;
-                }
-                rankingDst += sizeof(g_RankingRecords[0][0]);
-                middleOffset += sizeof(g_RankingRecords[0][0]);
-            }
-            outerDst += sizeof(g_RankingRecords[0]);
-            outerOffset += sizeof(g_RankingRecords[0]);
-        }
-        }
-
-        {
-        /* The remaining register hints in these loops are load-bearing. */
-        s32 outer = 0;
-        register s32 *sectorBase asm("$11") = &g_BestSectorTimes[0][0][0];
-        GameSaveBlockAddress outerDestinationAddress;
-        u8 *outerDst =
-            (outerDestinationAddress.pointer = block,
-             outerDestinationAddress.bytePointer);
-        s32 outerOffset = 0;
-
-        for (; outer < 2; outer++) {
-            s32 currentOuterOffset = (middle = 0, outerOffset);
-            GameSaveBlockAddress outerBlockAddress;
-            SectorTimeTableAddress sectorDestinationAddress;
-            u8 *sectorDst =
-                (outerBlockAddress.bytePointer = outerDst,
-                 sectorDestinationAddress.pointer =
-                     &outerBlockAddress.pointer->bestSectorTimes[0][0][0],
-                 sectorDestinationAddress.bytes);
-            s32 middleOffset = 0;
-
-            for (; middle < 4; middle++) {
-                SectorTimeTableAddress sectorInputBaseAddress;
-                SectorTimeTableAddress sectorInputOuterAddress;
-                SectorTimeTableAddress sectorInputAddress;
-                SectorTimeTableAddress sectorOutputAddress;
-                s32 *sectorOut;
-                s32 *sectorIn;
-
-                inner = 0;
-                sectorOutputAddress.bytes = sectorDst;
-                sectorOut = sectorOutputAddress.pointer;
-                sectorInputBaseAddress.pointer = sectorBase;
-                sectorInputOuterAddress.value =
-                    currentOuterOffset + sectorInputBaseAddress.value;
-                sectorInputAddress.value =
-                    middleOffset + sectorInputOuterAddress.value;
-                sectorIn = sectorInputAddress.pointer;
-
-                for (; inner < 3; inner++) {
-                    *sectorOut = *sectorIn++;
-                    sectorOut++;
-                }
-                sectorDst += sizeof(g_BestSectorTimes[0][0]);
-                middleOffset += sizeof(g_BestSectorTimes[0][0]);
-            }
-            outerDst += sizeof(g_BestSectorTimes[0]);
-            outerOffset += sizeof(g_BestSectorTimes[0]);
-        }
         }
     }
 
-    {
-        /* These two accumulator hints are load-bearing. */
-        register u32 count asm("$13") = 0;
-        register u32 checksum asm("$6") = 0;
-        s32 bgmVolume = g_BgmVolumeSetting;
-        s32 sfxVolume = g_SfxVolumeSetting;
-        s32 monoOutput = g_MonoOutput;
-        GameSaveBlockAddress checksumAddress;
-        u16 *checksumSrc;
+    i = 0;
+    checksum = 0;
+    block->bgmVolume = g_BgmVolumeSetting;
+    block->sfxVolume = g_SfxVolumeSetting;
+    block->monoOutput = g_MonoOutput;
+    memcpy(block->grandPrixCourseProgress, &g_GrandPrixCourseProgress, 8);
+    memcpy(block->extraGrandPrixCourseProgress, &g_ExtraGrandPrixCourseProgress, 8);
 
-        checksumAddress.pointer = block;
-        checksumSrc = checksumAddress.halfwordPointer;
-
-        block->bgmVolume = bgmVolume;
-        block->sfxVolume = sfxVolume;
-        block->monoOutput = monoOutput;
-        memcpy(block->grandPrixCourseProgress, &g_GrandPrixCourseProgress, 8);
-        memcpy(block->extraGrandPrixCourseProgress, &g_ExtraGrandPrixCourseProgress, 8);
-
-        for (; count < 0x7FE; count++) {
-            checksum += *checksumSrc++;
-        }
-        block->checksum = ~checksum;
+    halfwords = (u16 *)block;
+    for (; (u32)i < 0x7FE; i++) {
+        checksum += *halfwords++;
     }
+    checksum = ~checksum;
+    block->checksum = checksum;
 }

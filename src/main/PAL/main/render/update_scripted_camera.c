@@ -1,81 +1,39 @@
 #include "common.h"
-#include "game/asset.h"
 #include "game/render.h"
 #include "game/render_internal.h"
 
-/* One scripted-camera keyframe: eye position, look-at target, how long the
- * player dwells on it and the Bezier control value used to ease out of it. */
-
-/* The retail code re-derives the keyframe address at every field access rather
- * than holding a pointer, so this stays a macro: a real pointer variable lets
- * the compiler compute the base once and drops 20 instructions. */
-static __inline__ CameraKey *GetCameraKey(s32 byteOffset) {
-    AssetAddress address;
-
-    address.pointer = g_CameraPath;
-    address.bytes += byteOffset;
-    return address.pointer;
-}
-
-
-/* One frame of the scripted camera: eases the six values between the
- * current and next keyframe and installs the resulting view matrix. */
+/* One frame of the scripted camera: eases the eye and the look-at target between
+ * the current and next keyframe and installs the resulting view matrix. A key
+ * with duration -1 ends the path, which then loops back to key 0. */
 void UpdateScriptedCamera(void) {
-    s32 current;
-    s32 tick;
-    s32 currentOffset;
-    register s32 nextOffset asm("$5");
-    register s32 currentValue asm("$7");
-    s32 scale;
-    s32 blend;
-    s32 scaledTick;
     CameraLookAt camera;
+    s32 blend;
+    s32 current = g_CameraPathKey;
+    s32 from;
+    s32 to;
 
-    tick = g_CameraPathTick;
-    current = g_CameraPathKey;
-    scaledTick = tick * 10000;
-    blend = BezierEase(scaledTick / GetCameraKey(current * 32)->duration,
-                       GetCameraKey(current << 5)->control);
+    blend = BezierEase(g_CameraPathTick * 10000 / g_CameraPath[current].duration,
+                       g_CameraPath[current].control);
 
-    currentOffset = g_CameraPathKey;
-    nextOffset = g_CameraPathNextKey;
-    currentOffset <<= 5;
-    nextOffset <<= 5;
-    scale = 0x68DB8BAD;
-
-    tick = GetCameraKey(nextOffset)->eyeX;
-    currentValue = GetCameraKey(currentOffset)->eyeX;
-    camera.words[0] = (((tick - currentValue) * blend) / 10000) + currentValue;
-    tick = GetCameraKey(nextOffset)->eyeY;
-    currentValue = GetCameraKey(currentOffset)->eyeY;
-    camera.words[1] = (((tick - currentValue) * blend) / 10000) + currentValue;
-    tick = GetCameraKey(nextOffset)->eyeZ;
-    currentValue = GetCameraKey(currentOffset)->eyeZ;
-    camera.words[2] = (((tick - currentValue) * blend) / 10000) + currentValue;
-    tick = GetCameraKey(nextOffset)->atX;
-    currentValue = GetCameraKey(currentOffset)->atX;
-    camera.words[3] = (((tick - currentValue) * blend) / 10000) + currentValue;
-    tick = GetCameraKey(nextOffset)->atY;
-    currentValue = GetCameraKey(currentOffset)->atY;
-    camera.words[4] = (((tick - currentValue) * blend) / 10000) + currentValue;
-    tick = GetCameraKey(nextOffset)->atZ;
-    nextOffset = GetCameraKey(currentOffset)->atZ;
-    camera.words[5] = (((tick - nextOffset) * blend) / 10000) + nextOffset;
+    from = g_CameraPathKey;
+    to = g_CameraPathNextKey;
+    camera.fields.eyeX = g_CameraPath[from].eyeX
+        + (g_CameraPath[to].eyeX - g_CameraPath[from].eyeX) * blend / 10000;
+    camera.fields.eyeY = g_CameraPath[from].eyeY
+        + (g_CameraPath[to].eyeY - g_CameraPath[from].eyeY) * blend / 10000;
+    camera.fields.eyeZ = g_CameraPath[from].eyeZ
+        + (g_CameraPath[to].eyeZ - g_CameraPath[from].eyeZ) * blend / 10000;
+    camera.fields.targetX = g_CameraPath[from].atX
+        + (g_CameraPath[to].atX - g_CameraPath[from].atX) * blend / 10000;
+    camera.fields.targetY = g_CameraPath[from].atY
+        + (g_CameraPath[to].atY - g_CameraPath[from].atY) * blend / 10000;
+    camera.fields.targetZ = g_CameraPath[from].atZ
+        + (g_CameraPath[to].atZ - g_CameraPath[from].atZ) * blend / 10000;
     SetLookAtMatrix(&camera);
 
-    {
-        s32 duration = GetCameraKey(g_CameraPathKey << 5)->duration;
-        s32 nextTick = g_CameraPathTick + 1;
-
-        nextTick = (nextTick < duration) ? nextTick : 0;
-        g_CameraPathTick = nextTick;
-        if (nextTick == 0) {
-            s32 next = g_CameraPathNextKey;
-            s32 following = next + 1;
-
-            g_CameraPathKey = next;
-            g_CameraPathNextKey =
-                (GetCameraKey(following << 5)->duration == -1) ? 0 : following;
-        }
+    g_CameraPathTick = g_CameraPathTick + 1 < g_CameraPath[g_CameraPathKey].duration ? g_CameraPathTick + 1 : 0;
+    if (g_CameraPathTick == 0) {
+        g_CameraPathKey = g_CameraPathNextKey;
+        g_CameraPathNextKey = g_CameraPath[g_CameraPathNextKey + 1].duration == -1 ? 0 : g_CameraPathNextKey + 1;
     }
 }

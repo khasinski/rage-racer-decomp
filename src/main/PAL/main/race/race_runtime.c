@@ -14,106 +14,46 @@
 #include "psyq/gpu.h"
 #include "psyq/gte.h"
 
-/* Stack shape needed by SeedTrackEventObject's call to UpdateCarTrackState. */
-typedef struct CarTrackLimitStackLayout {
-    s32 padding[4];
-    CarTrackLimits limits;
-} CarTrackLimitStackLayout;
-
-typedef char CarTrackLimitStackLayoutSizeCheck[
-    sizeof(CarTrackLimitStackLayout) == 0x18 ? 1 : -1];
-
-
-/*
- * WheelMode prop proximity test: returns 1 if the wheel's (x,y) lies within a
- * +/-0x40 box around the player car centre, else 0.
- */
-
-/*
- * Per-frame WheelMode wheel state machine over the six slots. A standing wheel
- * (active==0) hit by the car increments g_WheelModeHitCount, plays cue 0xA,
- * marks the wheel active and seeds its
- * velocity from g_PlayerVelocity. An active slot integrates position from velocity
- * with 15/16 per-frame damping and grows its Z rotation toward 0x400, retiring to
- * state 2 once motion decays to zero. Named fields cover the complete retail slot.
- */
-
-/* Counts how many of the six WheelMode wheels have been hit (active != 0). */
-
-
-/*
- * The tail's multiply feeds the discarded rounding path below. GCC 2.6.3
- * removes that path and its mflo, but leaves the mult that sets the hard HI/LO
- * registers behind.
- */
-
-
-/*
- * Initializes/spawns a route render object `ent`: reads a start entry from the
- * per-scene table (`arr` indexed by `pos`, g_TrackEventData base), sets the model id
- * (+0xAE / +0x122), start angle (0xC00 - track angle), zeroes the motion state
- * block, resolves the containing track point (FindTrackSegment) and builds the
- * initial marker geometry (UpdateCarTrackState). `ent` is a render/route object
- * accessed by raw byte offset (its first 0xE8 mirror GameRenderObject).
- */
-
+/* Whether the player car is inside the +/-0x40 box around a WheelMode wheel. */
 s32 IsCarNearWheelModeWheel(WheelModeWheel *wheel) {
-    s32 center_x = g_PlayerCar.x;
-    s32 x = wheel->motion.x;
-    s32 ret = 0;
-
-    if ((center_x - 0x40) < x) {
-        s32 max_x = center_x + 0x40;
-
-        if (x < max_x) {
-            s32 center_y = g_PlayerCar.z;
-            s32 y = wheel->motion.y;
-
-            if ((center_y - 0x40) < y) {
-                s32 max_y = center_y + 0x40;
-
-                ret = y < max_y;
-            }
-        }
-    }
-
-    return ret;
+    return g_PlayerCar.x - 0x40 < wheel->motion.x && wheel->motion.x < g_PlayerCar.x + 0x40 &&
+           g_PlayerCar.z - 0x40 < wheel->motion.y && wheel->motion.y < g_PlayerCar.z + 0x40;
 }
 
+/*
+ * Steps the six WheelMode wheels. A standing wheel hit by the car counts as a
+ * hit, plays cue 0xA and takes off with twice the player's velocity; a rolling
+ * one loses 1/16 of its speed per frame while tipping over to 0x400, and
+ * retires to state 2 once it stops.
+ */
 void UpdateWheelModeWheels(void) {
     WheelModeWheel *wheel;
     s32 i;
-    s32 activeState;
 
     if (g_WheelModeCooldown != 0) {
         g_WheelModeCooldown--;
     }
 
-    wheel = g_WheelModeWheels;
-    i = 0;
-    activeState = 1;
-    do {
+    for (wheel = g_WheelModeWheels, i = 0; i < 6; i++, wheel++) {
         if (wheel->active == 0) {
-            if (IsCarNearWheelModeWheel(wheel) != 0) {
+            if (IsCarNearWheelModeWheel(wheel)) {
                 g_WheelModeHitCount++;
                 PlaySoundCue(0xA);
-
-                wheel->active = activeState;
+                wheel->active = 1;
                 wheel->motion.velocity = g_PlayerVelocity[0];
-
                 wheel->motion.velocity.x *= 2;
                 wheel->motion.velocity.z *= 2;
                 wheel->motion.velocityMagnitude =
-                    ((wheel->motion.velocity.x * wheel->motion.velocity.x) + (wheel->motion.velocity.z * wheel->motion.velocity.z)) /
-                    0x2000;
+                    (wheel->motion.velocity.x * wheel->motion.velocity.x +
+                     wheel->motion.velocity.z * wheel->motion.velocity.z) / 0x2000;
             }
-        } else if (wheel->active == activeState) {
+        } else if (wheel->active == 1) {
             wheel->motion.x += wheel->motion.velocity.x / 0x100;
             wheel->motion.y += wheel->motion.velocity.z / 0x100;
-            wheel->motion.velocity.x = (wheel->motion.velocity.x * 15) / 16;
-            wheel->motion.velocity.z = (wheel->motion.velocity.z * 15) / 16;
+            wheel->motion.velocity.x = wheel->motion.velocity.x * 15 / 16;
+            wheel->motion.velocity.z = wheel->motion.velocity.z * 15 / 16;
             wheel->motion.rotationY += wheel->motion.velocityMagnitude / 0x100;
-            wheel->motion.velocityMagnitude = (wheel->motion.velocityMagnitude * 15) / 16;
+            wheel->motion.velocityMagnitude = wheel->motion.velocityMagnitude * 15 / 16;
 
             if (wheel->motion.rotationZ < 0x400) {
                 wheel->motion.rotationZ += 0x80;
@@ -121,229 +61,154 @@ void UpdateWheelModeWheels(void) {
                 wheel->motion.rotationZ = 0x400;
             }
 
-            if ((wheel->motion.velocity.x == 0) && (wheel->motion.velocity.z == 0) && (wheel->motion.velocityMagnitude == 0)) {
+            if (wheel->motion.velocity.x == 0 && wheel->motion.velocity.z == 0 &&
+                wheel->motion.velocityMagnitude == 0) {
                 wheel->active = 2;
             }
         }
-
-        i++;
-        wheel++;
-    } while (i < 6);
-}
-
-static inline void ClearScratchRenderMode37AAC(void) {
-    g_ScratchRenderMode = 0;
+    }
 }
 
 /*
- * Renders the six WheelMode wheels. Each wheel uses model 2 from the player's
- * car model bank and is submitted twice, with the second half rotated 180 degrees.
- * two GTE draw primitives (SubmitModel) into the scratchpad OT: the second is
- * the same billboard rotated by 0x800 (180 degrees).
+ * Draws the six WheelMode wheels: model 2 of the player's car bank, submitted
+ * twice, the second time turned by 0x800 (180 degrees).
  */
 void DrawWheelModeWheels(void) {
-    Matrix mtx0;
-    Matrix mtx1;
-    s32 drawId;
-    s32 i;
-    Matrix *mtx1Ptr;
+    Matrix yaw;
+    Matrix tilt;
     WheelModeWheel *wheel;
-    s32 frameValue;
-    s32 drawArg;
+    s32 model;
+    s32 i;
 
-    drawId = 2;
+    model = 2;
     SelectModelBank(0);
-    i = 0;
-    mtx1Ptr = &mtx1;
-    wheel = g_WheelModeWheels;
+    for (i = 0, wheel = g_WheelModeWheels; i < 6; i++, wheel++) {
+        BuildRotMatrixY(&yaw, wheel->motion.rotationY);
+        MulMatrix2(SCRATCH_VIEW_MATRIX_GTE, &yaw);
+        BuildRotMatrixZ(&tilt, wheel->motion.rotationZ);
+        MulMatrix(&yaw, &tilt);
+        SetGteObjectMatrix(SCRATCH_OBJECT_MATRIX_WORK, &wheel->motion, &yaw);
+        g_ScratchRenderMode = 0;
+        SubmitModel(SCRATCHPAD, model < g_ModelBankCount ? model : 1);
 
-    do {
-        BuildRotMatrixY(&mtx0, wheel->motion.rotationY);
-        MulMatrix2(SCRATCH_VIEW_MATRIX_GTE, &mtx0);
-        BuildRotMatrixZ(mtx1Ptr, wheel->motion.rotationZ);
-        MulMatrix(&mtx0, mtx1Ptr);
-        SetGteObjectMatrix(SCRATCH_OBJECT_MATRIX_WORK, &wheel->motion, &mtx0);
-        frameValue = g_ModelBankCount;
-        ClearScratchRenderMode37AAC();
-        drawArg = 1;
-        if (drawId < frameValue) {
-            drawArg = drawId;
-        }
-        SubmitModel(SCRATCHPAD, drawArg);
-
-        BuildRotMatrixY(mtx1Ptr, 0x800);
-        MulMatrix2(&mtx0, mtx1Ptr);
-        SetGteObjectMatrix(SCRATCH_OBJECT_MATRIX_WORK, &wheel->motion, mtx1Ptr);
-        frameValue = g_ModelBankCount;
-        ClearScratchRenderMode37AAC();
-        drawArg = 1;
-        if (drawId < frameValue) {
-            drawArg = drawId;
-        }
-        SubmitModel(SCRATCHPAD, drawArg);
-
-        i++;
-        wheel++;
-    } while (i < 6);
+        BuildRotMatrixY(&tilt, 0x800);
+        MulMatrix2(&yaw, &tilt);
+        SetGteObjectMatrix(SCRATCH_OBJECT_MATRIX_WORK, &wheel->motion, &tilt);
+        g_ScratchRenderMode = 0;
+        SubmitModel(SCRATCHPAD, model < g_ModelBankCount ? model : 1);
+    }
 }
 
+/* How many of the six WheelMode wheels have been hit. */
 s32 CountHitWheelModeWheels(void) {
-    WheelModeWheel *ptr = g_WheelModeWheels;
-    s32 count = 0;
-    s32 i = 5;
+    WheelModeWheel *wheel = g_WheelModeWheels;
+    s32 count;
+    s32 i;
 
-    do {
-        i--;
-        count += ptr->active != 0;
-        ptr++;
-    } while (i >= 0);
+    count = 0;
+    wheel = g_WheelModeWheels;
+    for (i = 0; i < 6; i++, wheel++) {
+        count += wheel->active != 0;
+    }
 
     return count;
 }
 
 void DrawLapNumber(void) {
-    SPRT *scratch;
-    s32 track;
+    u8 *cursor;
+    SPRT *sprite;
+    s32 lap;
     s32 divisor;
-    s32 digitsDrawn;
-    s32 xOffset;
-    s32 quotient;
-    register SPRT *packet asm("$16");
+    s32 digits;
+    s32 offset;
+    s32 value;
 
-    scratch = SCRATCH_PRIM_CURSOR_AS(SPRT);
-    track = g_PlayerCar.lap;
+    cursor = SCRATCH_PRIM_CURSOR_AS(u8);
+    sprite = (SPRT *)cursor;
+    lap = g_PlayerCar.lap;
     divisor = 1;
-    digitsDrawn = 0;
-    xOffset = 0;
-    packet = scratch;
+    digits = 0;
+    offset = 0;
 
     while (1) {
-        quotient = track / divisor;
-        if (quotient == 0 && digitsDrawn > 0) {
+        value = lap / divisor;
+        if (value == 0 && digits > 0) {
             break;
         }
-
-        {
-            s32 y;
-            SPRT *oldPacket;
-            s32 tens;
-
-            SetSprt(scratch);
-            SetShadeTex(scratch, 1);
-
-            y = 0x120 - xOffset;
-            oldPacket = packet;
-            tens = quotient / 10;
-            divisor *= 10;
-            xOffset += 0x18;
-            digitsDrawn++;
-            scratch++;
-            packet->v0 = 0x48;
-            packet->w = 0x18;
-            packet->h = 0x20;
-            packet->y0 = 0x10;
-            packet->clut = 0x780B;
-            packet->x0 = y;
-            packet->u0 = (quotient - tens * 10) * 24;
-
-            packet++;
-            AddPrim(g_DrawBuffer + 0xCC, oldPacket);
-        }
+        SetSprt(cursor);
+        SetShadeTex(cursor, 1);
+        sprite->v0 = 0x48;
+        sprite->w = 0x18;
+        sprite->h = 0x20;
+        sprite->y0 = 0x10;
+        sprite->clut = 0x780B;
+        sprite->x0 = 0x120 - offset;
+        sprite->u0 = value % 10 * 24;
+        divisor *= 10;
+        offset += 0x18;
+        digits++;
+        cursor += sizeof(SPRT);
+        AddPrim(g_DrawBuffer + 0xCC, sprite++);
     }
 
-    {
-        void *ot;
-        u8 *finalScratch;
-        s32 tpage;
-        RenderBufferAddress scratchAddress;
-
-        scratchAddress.sprite = scratch;
-        finalScratch = scratchAddress.bytes;
-        packet = SCRATCHPAD_AS(SPRT);
-        ot = g_DrawBuffer + 0xCC;
-        tpage = 9;
-        scratchAddress.sprite = packet;
-        *scratchAddress.packetLink = finalScratch;
-        *scratchAddress.packetLink = QueueDrawModePrim(ot, finalScratch, tpage);
-    }
+    SCRATCH_PRIM_CURSOR_AS(u8) = cursor;
+    SCRATCH_PRIM_CURSOR_AS(u8) = QueueDrawModePrim(g_DrawBuffer + 0xCC, cursor, 9);
 }
 
 void UpdateWheelModeScene(void) {
-    s16 *p;
+    s32 nextScene = 0;
     u32 sceneTimer;
-    s32 x = 0;
 
-    g_SceneTimer = g_SceneTimer + 1;
-    {
-        u32 openingFrame = g_SceneTimer;
-        if (openingFrame < 61) {
-            DrawFullscreenFadeTile(255 - (g_SceneTimer - 6) * 11, 0x49);
-        }
+    g_SceneTimer++;
+    if ((u32)g_SceneTimer <= 60) {
+        DrawFullscreenFadeTile(255 - (g_SceneTimer - 6) * 11, 0x49);
     }
-    {
-        u32 endingFrame = g_SceneTimer;
-        if (endingFrame >= 571 && g_WheelModeSceneLatch == 0) {
-            g_WheelModeSceneLatch = 1;
-        }
+    if ((u32)g_SceneTimer > 570 && g_WheelModeSceneLatch == 0) {
+        g_WheelModeSceneLatch = 1;
     }
 
-    if (g_PlayerCar.progressB + g_PlayerCar.progressA >= g_PlayerCar.lap * g_TrackLength) {
-        if (g_PlayerCar.lap < 257) {
-            g_PlayerCar.lap = g_PlayerCar.lap + 1;
-            SeedWheelModeWheels();
-        }
+    if (g_PlayerCar.progressB + g_PlayerCar.progressA >= g_PlayerCar.lap * g_TrackLength && g_PlayerCar.lap <= 256) {
+        g_PlayerCar.lap++;
+        SeedWheelModeWheels();
     }
-    if (g_PlayerCar.lap >= 257) {
-        if (g_RacePhase == 2) {
-            g_RacePhase = 4;
-            g_RaceFadeTimer = 0;
-        }
+    if (g_PlayerCar.lap > 256 && g_RacePhase == 2) {
+        g_RacePhase = 4;
+        g_RaceFadeTimer = 0;
     }
 
     if (g_RacePhase == 5) {
         if (g_RaceFadeTimer > 0) {
             DrawRaceEndBanner(g_RaceFadeTimer * 3);
             DrawFullscreenFadeTile(g_RaceFadeTimer * 3, 0x49);
-            x = 6;
+            nextScene = 6;
         }
-        if (g_RaceFadeTimer >= 101) {
-            ExitRaceScene(x);
+        if (g_RaceFadeTimer > 100) {
+            ExitRaceScene(nextScene);
         }
-        g_RaceFadeTimer = g_RaceFadeTimer + 1;
+        g_RaceFadeTimer++;
     } else if (g_RacePhase == 4) {
-        DrawText8x8(0x5c, 0x78, &g_TextCongratulations, 0x7811);
+        DrawText8x8(0x5C, 0x78, &g_TextCongratulations, 0x7811);
         DrawFullscreenFadeTile(g_RaceFadeTimer * 2, 0x29);
-        g_RaceFadeTimer = g_RaceFadeTimer + 1;
-        if (g_RaceFadeTimer < 201) {
-            g_RaceFadeTimer = g_RaceFadeTimer + 1;
+        g_RaceFadeTimer++;
+        if (g_RaceFadeTimer <= 200) {
+            g_RaceFadeTimer++;
         } else {
             ExitRaceScene(6);
         }
     }
 
     sceneTimer = g_SceneTimer;
-    g_AnimTimer = g_AnimTimer + 1;
-    if (sceneTimer >= 90) {
-        if (g_RacePhase == 0) {
-            g_RacePhase = 1;
-            goto race_intro_update_done;
-        }
-    } else {
-        if (g_RacePhase == 0) {
-            RunRaceIntroCamera(&g_PlayerCar, sceneTimer);
-            g_WheelModeSceneLatch = 0;
-            g_WheelModeHitCount = 0;
-            goto race_intro_update_done;
-        }
+    g_AnimTimer++;
+    if (sceneTimer >= 90 && g_RacePhase == 0) {
+        g_RacePhase = 1;
+    } else if (g_RacePhase == 0) {
+        RunRaceIntroCamera(&g_PlayerCar, sceneTimer);
+        g_WheelModeSceneLatch = 0;
+        g_WheelModeHitCount = 0;
+    } else if (g_RacePhase == 1 && (u32)g_SceneTimer > 210) {
+        BeginCarStandingStart(&g_PlayerCar, sceneTimer);
+        g_RacePhase = 2;
     }
-    if (g_RacePhase == 1) {
-        u32 standingStartFrame = g_SceneTimer;
-        if (standingStartFrame >= 211) {
-            BeginCarStandingStart(&g_PlayerCar, sceneTimer);
-            g_RacePhase = 2;
-        }
-    }
-race_intro_update_done:
 
     if (g_RacePhase < 4) {
         DrawStartCountdown(g_SceneTimer);
@@ -361,8 +226,7 @@ race_intro_update_done:
         UpdateCamera(CAMERA_VIEW_CAR, &g_PlayerCar);
     }
 
-    p = &g_PlayerCar.trackSection;
-    RequestTrackTexturePage(*p);
+    RequestTrackTexturePage(g_PlayerCar.trackSection);
     UpdateEnvironment();
     DrawSkyBackground();
     SCRATCH_ENV_MODE4 = g_IsEnvironmentMode4;
@@ -372,7 +236,7 @@ race_intro_update_done:
     GetTrackZoneBlend(g_PlayerCar.trackProgress);
     SetReverbDepth(g_ReverbZoneDepth, g_ReverbZoneDepth);
     DrawPlayerTachometer();
-    UpdateTrackEventSound(*p);
+    UpdateTrackEventSound(g_PlayerCar.trackSection);
     if (g_RacePhase < 3) {
         UpdateWheelModeWheels();
         DrawWheelModeWheels();
@@ -380,305 +244,178 @@ race_intro_update_done:
 }
 
 void ApplyTrackReverbZone(s32 position) {
-    s32 result;
-    s32 i;
-    register s32 zone;
     s32 depth;
-    register s32 scene;
+    s32 i;
 
-    result = 0;
+    depth = 0;
     if (position < 0) {
         position += g_TrackLength;
     }
 
-    scene = g_RaceSeries;
-    zone = 0;
     for (i = 0; i < 2; i++) {
-        if (g_ReverbZones[scene][zone].start < position) {
-            if (position < g_ReverbZones[scene][zone].end) {
-                result = 0x46;
-                break;
-            }
+        if (g_ReverbZones[g_RaceSeries][i].start < position && position < g_ReverbZones[g_RaceSeries][i].end) {
+            depth = 0x46;
+            break;
         }
-        zone++;
     }
 
-    depth = result;
     SetReverbDepth(depth, depth);
 }
 
+/*
+ * Volume and pan of a WheelMode sound source at (0x29DD, 0x6EF3), as in
+ * UpdatePointAmbience. The results are never used: there is no return
+ * statement and nothing calls this.
+ */
 s32 GetWheelModeAngle(s32 position) {
-    s32 trackLength;
-    s32 value;
-    register s32 temp asm("v0");
+    s32 distance;
+    s32 volume;
     s32 angle;
-    register s32 remainder asm("a0");
-    register s32 scale;
+    s32 pan;
+    s32 left;
+    s32 right;
 
-    trackLength = g_TrackLength;
-    temp = 0xB875;
-    value = trackLength + temp;
-    value -= position;
-    remainder = value % trackLength;
-    value = remainder;
-
-    if (value < 0x1A97) {
-        temp = value / 100;
-        value = 0x80 - temp;
+    distance = g_TrackLength + 0xB875;
+    distance -= position;
+    distance %= g_TrackLength;
+    if (distance < 0x1A97) {
+        volume = 0x80 - distance / 100;
     } else {
-        value = trackLength - remainder;
-        if (value < 0x801) {
-            temp = value / 10;
-            value = 0x80 - temp;
+        distance = g_TrackLength - distance;
+        if (distance < 0x801) {
+            volume = 0x80 - distance / 10;
         } else {
-            value = 0;
+            volume = 0;
         }
     }
 
-    if (value != 0) {
-        temp = Atan2(0x29DD - SCRATCH_VIEW_X, 0x6EF3 - SCRATCH_VIEW_Z);
-        value = 0xC00 - temp;
-        temp = SCRATCH_VIEW_ANGLE_Y;
-        value &= 0xFFF;
-        temp -= value;
-        angle = temp & 0xFFF;
-        temp = rsin(angle);
-        temp = rsin(angle);
-        scale = -0x40;
-        value = temp * scale;
-        if (value < 0) {
-            value += 0xFFF;
-        }
-        return temp;
+    if (volume != 0) {
+        pan = 0x40;
+        volume = 0xC00 - Atan2(0x29DD - SCRATCH_VIEW_X, 0x6EF3 - SCRATCH_VIEW_Z);
+        angle = (SCRATCH_VIEW_ANGLE_Y - (volume & 0xFFF)) & 0xFFF;
+        left = volume + pan * rsin(angle) / 4096;
+        right = volume + -pan * rsin(angle) / 4096;
     }
 }
 
-void InitRivalCar(GameCarRuntime *ent, s32 pos, RaceGridSlot *slots) {
-    u8 *base;
-    s32 sub;
-    u8 *p;
-    u16 val122;
-    s32 scene;
-    u16 av;
-    TrackEventDataAddress eventAddress;
+/*
+ * Puts a rival on the grid: model from the grid slot, start position from the
+ * course's rival start table (entry 0 is the player), heading along the track,
+ * everything else at rest.
+ */
+void InitRivalCar(GameCarRuntime *car, s32 slot, RaceGridSlot *slots) {
+    TrackEventData *events;
+    s32 unused[4];
+    CarTrackLimits limits;
+    s32 yaw;
 
-    ent->initializedFlag = 1;
-    av = slots[pos].halves.modelId;
-    sub = (pos + 1) * 12;
-    {
-        u8 *baseValue;
-        eventAddress.pointer = g_TrackEventData;
-        baseValue = eventAddress.bytePointer;
-        base = baseValue;
-    }
-    ent->collisionFlag = 0;
-    ent->aiEnabled = 1;
-    ent->modelIndex = av;
-    val122 = slots[pos].halves.modelId;
-    scene = g_RaceSeries;
-    ent->rivalModelId = val122;
-    {
-        TrackRivalStart *p1;
+    car->initializedFlag = 1;
+    car->modelIndex = slots[slot].halves.modelId;
+    events = g_TrackEventData;
+    car->collisionFlag = 0;
+    car->aiEnabled = 1;
+    car->rivalModelId = slots[slot].halves.modelId;
+    car->trackPointIndex = events->rivalStarts[g_RaceSeries][slot + 1].trackPointIndex;
+    car->x = events->rivalStarts[g_RaceSeries][slot + 1].x;
+    car->z = events->rivalStarts[g_RaceSeries][slot + 1].z;
+    car->y = 0;
+    car->trackPointIndex = FindTrackSegment(car, car->trackPointIndex);
+    car->bodyPitch = 0;
+    yaw = 0xC00 - (g_RaceSeries << 11);
+    yaw -= g_TrackPoints[car->trackPointIndex].angle;
+    car->bodyYaw = yaw & 0xFFF;
+    car->bodyRoll = 0;
+    car->bodyRollVelocity = 0;
+    car->progressB = 0;
+    car->progressA = 0;
+    car->trackProgress = 0;
+    car->speed = 0;
+    car->acceleration = 0;
+    car->worldVelocityZ = 0;
+    car->reservedCC = 0;
+    car->worldVelocityX = 0;
+    car->reservedE0 = 0;
+    car->reservedDC = 0;
+    car->reservedD8 = 0;
+    car->motionZ = 0;
+    car->motionY = 0;
+    car->motionX = 0;
+    car->routeIndex = 0;
+    car->reserved116 = 0;
+    car->reserved110 = 0;
+    car->yawRate = 0;
+    car->routeMarkerActive = 0;
+    car->slideInput.value = 0;
+    car->baseBodyYaw = car->bodyYaw;
+    car->targetYaw = car->bodyYaw;
+    car->headingAngle = car->bodyYaw;
+    car->reservedF8 = 0;
+    car->avoidanceActive = 0;
+    car->reservedC4 = 0;
+    car->routeMarkerIndex = 0;
+    SeedCarLapProgress(car, events->rivalStarts[g_RaceSeries][slot + 1].modelId);
 
-        eventAddress.bytePointer = base + (sub + scene * 144) + 0x354;
-        p1 = eventAddress.rivalStart;
-        ent->trackPointIndex = p1->trackPointIndex;
-        ent->x = p1->x;
-        ent->z = p1->z;
-        ent->y = 0;
-    }
-    {
-        s32 ret = FindTrackSegment(ent, ent->trackPointIndex);
-        s32 lev = g_RaceSeries;
-        s32 idx;
-        s32 levShift;
-        s32 acc;
-        s32 angle;
-
-        ent->trackPointIndex = ret;
-        ent->bodyPitch = 0;
-        idx = ent->trackPointIndex;
-        acc = 0xC00;
-        levShift = lev << 11;
-        angle = g_TrackPoints[idx].angle;
-        acc -= levShift;
-        ent->bodyYaw = (acc - angle) & 0xFFF;
-
-        ent->bodyRoll = 0;
-        ent->bodyRollVelocity = 0;
-        ent->progressB = 0;
-        ent->progressA = 0;
-        ent->trackProgress = 0;
-        ent->speed = 0;
-        ent->acceleration = 0;
-        ent->worldVelocityZ = 0;
-        ent->reservedCC = 0;
-        ent->worldVelocityX = 0;
-        ent->reservedE0 = 0;
-        ent->reservedDC = 0;
-        ent->reservedD8 = 0;
-        ent->motionZ = 0;
-        ent->motionY = 0;
-        ent->motionX = 0;
-        ent->routeIndex = 0;
-        ent->reserved116 = 0;
-        ent->reserved110 = 0;
-        ent->yawRate = 0;
-        ent->routeMarkerActive = 0;
-        ent->slideInput.value = 0;
-        ent->baseBodyYaw = ent->bodyYaw;
-        p = base + (sub + lev * 144);
-        ent->targetYaw = ent->bodyYaw;
-        ent->headingAngle = ent->bodyYaw;
-        ent->reservedF8 = 0;
-        ent->avoidanceActive = 0;
-        ent->reservedC4 = 0;
-        ent->routeMarkerIndex = 0;
-        eventAddress.bytePointer = p;
-        SeedCarLapProgress(ent, eventAddress.pointer->rivalStarts[0][0].modelId);
+    car->activeFlag = events->rivalStarts[g_RaceSeries][slot + 1].modelId;
+    if (car->activeFlag != -1) {
+        limits.rightInset = 20;
+        limits.leftInset = -20;
+        UpdateCarTrackState(car, car->trackPointIndex, &limits);
+        car->modelY = car->y;
+        car->previousTrackProgress = car->trackProgress;
     }
 
-    sub += g_RaceSeries * 144;
-    base += sub;
-    {
-        u16 model;
-
-        eventAddress.bytePointer = base;
-        model = eventAddress.pointer->rivalStarts[0][0].modelId;
-        ent->activeFlag = model;
-        if ((s16)model != -1) {
-            CarTrackLimitStackLayout pair;
-
-            pair.limits.rightInset = 20;
-            pair.limits.leftInset = -20;
-            UpdateCarTrackState(ent, ent->trackPointIndex, &pair.limits);
-            ent->modelY = ent->y;
-            ent->previousTrackProgress = ent->trackProgress;
-        }
-    }
-
-    {
-        s32 height;
-
-        height = ent->trackLateralOffset;
-        ent->avoidanceStep = 0;
-        ent->initialLateralOffset = height;
-        ent->avoidanceTargetOffset = height;
-        ent->aiLateralOffset = height;
-    }
-    CopyCarBodyRotationToModel(ent);
-    {
-        s32 lateral;
-
-        lateral = ent->y;
-        ent->reserved40 = 0;
-        ent->steeringAngle = 0;
-        ent->wheelRotation = 0;
-        ent->modelY = lateral;
-    }
+    car->avoidanceStep = 0;
+    car->aiLateralOffset = car->avoidanceTargetOffset = car->initialLateralOffset = car->trackLateralOffset;
+    CopyCarBodyRotationToModel(car);
+    car->reserved40 = 0;
+    car->steeringAngle = 0;
+    car->wheelRotation = 0;
+    car->modelY = car->y;
 }
 
-void InitRivalCarAi(GameCarRuntime *ent, s32 pos, RaceGridSlot *slots) {
-  s32 pos2_R10;
-  s32 idx_R8;
-  register TrackEventDataAddress base_R9;
-  register GameCarRuntime *ent2_R7;
-  GameCarAiBlock *sub_R6;
-  s32 c;
-  u16 w;
-  pos2_R10 = pos;
-  idx_R8 = slots[pos2_R10].value;
-  base_R9.pointer = g_TrackEventData;
-  ent2_R7 = ent;
-  if (!(idx_R8 < 12))
-  {
-    idx_R8 = 0;
-  }
-  {
-    s32 lev1_R3;
-    unsigned int idxoff1_R4;
-    register TrackEventDataAddress p1_R4;
-    lev1_R3 = g_RaceSeries;
-    idxoff1_R4 = idx_R8;
-    idxoff1_R4 = idxoff1_R4 * 16;
-    p1_R4 = base_R9;
-    p1_R4.bytePointer += idxoff1_R4 + lev1_R3 * 192;
-    ent2_R7->targetSpeed =
-        (p1_R4.pointer->rivalAiConfigs[0][0].speed * 1168) / 160;
-    ent2_R7->accelerationStep =
-        p1_R4.pointer->rivalAiConfigs[0][0].accelerationStep;
-    ent2_R7->boostAccelerationThreshold =
-        p1_R4.pointer->rivalAiConfigs[0][0].boostAccelerationThreshold;
-    ent2_R7->collisionBoostDuration =
-        p1_R4.pointer->rivalAiConfigs[0][0].collisionBoostDuration;
-    ent2_R7->boostAcceleration =
-        p1_R4.pointer->rivalAiConfigs[0][0].boostAcceleration;
-  }
-  __asm__ volatile("");
-  c = ent2_R7->boostAccelerationThreshold;
-  sub_R6 = GetCarAiBlock(ent2_R7);
-  ent2_R7->boostTimer = 0;
-  if (c < 0)
-  {
-    ent2_R7->boostAccelerationThreshold = 0;
-  }
-  else
-    if (!(c < 11))
-  {
-    ent2_R7->boostAccelerationThreshold = 10;
-  }
-  if ((sub_R6->collisionBoostDuration) < 0)
-  {
-    sub_R6->collisionBoostDuration = 0;
-  }
-  c = sub_R6->boostAcceleration;
-  if (c <= 0)
-  {
-    sub_R6->boostAcceleration = 0;
-  }
-  else
-    if (!(c < 16))
-  {
-    sub_R6->boostAcceleration = 15;
-  }
-  {
-    s32 lev2_R2;
-    s32 idxoff2_R4;
-    register TrackEventDataAddress p2_R3 asm("$3");
-    lev2_R2 = g_RaceSeries;
-    idxoff2_R4 = idx_R8 * 16;
-    p2_R3 = base_R9;
-    p2_R3.bytePointer += idxoff2_R4 + lev2_R2 * 192;
-    w = p2_R3.pointer->rivalAiConfigs[0][0].minimumSpeed;
-    sub_R6->minimumSpeed = w;
-    if (((s16) w) < 0x3D)
-    {
-      sub_R6->minimumSpeed = 0x3C;
+void InitRivalCarAi(GameCarRuntime *car, s32 slot, RaceGridSlot *slots) {
+    TrackEventData *events;
+    GameCarAiBlock *ai;
+    s32 config;
+
+    config = slots[slot].value;
+    events = g_TrackEventData;
+    if (config >= 12) {
+        config = 0;
     }
-    lev2_R2 = g_RaceSeries;
-    __asm__("" : "=r"(idxoff2_R4) : "0"(idxoff2_R4));
-    p2_R3 = base_R9;
-    p2_R3.bytePointer += idxoff2_R4 + lev2_R2 * 192;
-    w = p2_R3.pointer->rivalAiConfigs[0][0].initialEngineRpm;
-    sub_R6->engineRpmLow = w;
-    if (((s16) w) <= 0)
-    {
-      sub_R6->engineRpmLow = 0;
+
+    car->targetSpeed = events->rivalAiConfigs[g_RaceSeries][config].speed * 1168 / 160;
+    car->accelerationStep = events->rivalAiConfigs[g_RaceSeries][config].accelerationStep;
+    car->boostAccelerationThreshold = events->rivalAiConfigs[g_RaceSeries][config].boostAccelerationThreshold;
+    car->collisionBoostDuration = events->rivalAiConfigs[g_RaceSeries][config].collisionBoostDuration;
+    car->boostAcceleration = events->rivalAiConfigs[g_RaceSeries][config].boostAcceleration;
+    ai = GetCarAiBlock(car);
+    car->boostTimer = 0;
+    if (car->boostAccelerationThreshold < 0) {
+        car->boostAccelerationThreshold = 0;
+    } else if (car->boostAccelerationThreshold > 10) {
+        car->boostAccelerationThreshold = 10;
     }
-  }
-  {
-    s32 v_R3;
-    v_R3 = sub_R6->targetSpeed;
-    sub_R6->accelerationLimit = (v_R3 * 6) / 100;
-  }
-  if (pos2_R10 >= 4)
-  {
-    s32 d_R5;
-    d_R5 = g_TrackLength;
-    sub_R6->gridTargetProgress = (d_R5 / 12) + ((d_R5 / 40) * (pos2_R10 - 4));
-  }
-  else
-  {
-    sub_R6->gridTargetProgress = g_TrackLength / 12;
-  }
+    if (ai->collisionBoostDuration < 0) {
+        ai->collisionBoostDuration = 0;
+    }
+    if (ai->boostAcceleration <= 0) {
+        ai->boostAcceleration = 0;
+    } else if (ai->boostAcceleration > 15) {
+        ai->boostAcceleration = 15;
+    }
+    ai->minimumSpeed = events->rivalAiConfigs[g_RaceSeries][config].minimumSpeed;
+    if (ai->minimumSpeed <= 0x3C) {
+        ai->minimumSpeed = 0x3C;
+    }
+    ai->engineRpmLow = events->rivalAiConfigs[g_RaceSeries][config].initialEngineRpm;
+    if (ai->engineRpmLow <= 0) {
+        ai->engineRpmLow = 0;
+    }
+    ai->accelerationLimit = ai->targetSpeed * 6 / 100;
+    if (slot >= 4) {
+        ai->gridTargetProgress = g_TrackLength / 12 + g_TrackLength / 40 * (slot - 4);
+    } else {
+        ai->gridTargetProgress = g_TrackLength / 12;
+    }
 }

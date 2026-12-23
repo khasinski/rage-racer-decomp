@@ -7,210 +7,137 @@
 #include "game/race.h"
 #include "game/audio.h"
 
-enum TrafficAvoidanceAnchorIndex {
-    CAR_SPEED_ACTIVE_FLAG_HALFWORD = 4,
-    CAR_SPEED_TRACK_LATERAL_WORD = -28,
-    CAR_SPEED_TRACK_PROGRESS_WORD = -13,
-    PLAYER_PROGRESS_TRACK_LATERAL_WORD = -15,
-    PLAYER_PROGRESS_SPEED_HALFWORD = 26
-};
+/* Slot after the eleven g_Cars entries: the traffic scan treats it as g_PlayerCar. */
+#define PLAYER_SLOT 11
 
-typedef union RivalCueCooldownAddress {
-    s16 *signedCounter;
-    u16 *unsignedCounter;
-} RivalCueCooldownAddress;
-
-typedef union TrafficAvoidanceAnchorAddress {
-    u8 *bytes;
-    s16 *signedHalfwords;
-    u16 *halfwords;
-    s32 *words;
-} TrafficAvoidanceAnchorAddress;
-
+/*
+ * Steers a rival around the cars ahead of it. Every car within `range` along the
+ * track adds weight to one of three lanes across this car's own width; the car
+ * then drifts towards whichever side is clear. Slot 11 stands for the player.
+ */
 void UpdateCarTrafficAvoidance(GameCarRuntime *car, s32 carIndex) {
-    GameCarAiBlock *state = GetCarAiBlock(car);
-    s32 acc8 = 0;
-    s32 acc9 = 0;
-    register s32 i asm("$10") = 0;
-    s32 k11 = 0xB;
-    TrafficAvoidanceAnchorAddress playerAnchor;
-    s32 carProgress;
-    s32 carLateralOffset;
-    s32 carA4low;
-    register TrafficAvoidanceAnchorAddress carAnchor asm("$11");
-    register s32 track asm("$12");
-    s32 t6;
-    s32 lateralMin;
-    s32 lateralMax;
-    s32 trackMinus;
-    s32 total;
-    s32 sums[4];
+    GameCarAiBlock *ai = GetCarAiBlock(car);
+    s32 blockedLeft = 0;
+    s32 blockedRight = 0;
+    s32 i;
+    GameCarRuntime *other;
+    s32 laneWeight[4];
+    s32 progress = car->trackProgress;
+    s32 lateral = car->trackLateralOffset;
+    s16 speed = car->speed;
+    s32 range;
+    s16 lateralMin;
+    s16 lateralMax;
+    s32 otherLateral;
+    s16 closingSpeed;
+    s16 avoiding;
+    s32 lateralDelta;
+    s16 side;
+    s32 gap;
+    s16 bucket;
 
-    carProgress = car->trackProgress;
-    carLateralOffset = car->trackLateralOffset;
-    carA4low = (u16)car->speed;
-    playerAnchor.words = &g_PlayerCar.trackProgress;
-    carAnchor.words = &g_Cars[0].speed;
     car->avoidanceStep = 0;
     car->nearbyCarCount = 0;
-    sums[3] = 0;
-    sums[2] = 0;
-    sums[1] = 0;
-    sums[0] = 0;
-    track = g_TrackLength;
-    {
-        s32 tmp = car->speed * 2;
-        t6 = tmp + 0xC00;
-    }
-    lateralMin = (s16)(carLateralOffset - 0x30);
-    lateralMax = (s16)(carLateralOffset + 0x30);
-    trackMinus = track - 0x400;
+    laneWeight[0] = laneWeight[1] = laneWeight[2] = laneWeight[3] = 0;
+    range = car->speed * 2 + 0xC00;
+    lateralMin = lateral - 0x30;
+    lateralMax = lateral + 0x30;
 
-    for (; i < 12; i++, carAnchor.bytes += sizeof(GameCarRuntime)) {
-        s32 otherLateralOffset;
-        s32 otherA4;
-        s32 a2;
-        register s32 t1 asm("$9");
-        s32 diff;
-        s32 angleDiff;
-        s32 angleSaved;
-        s16 bucket;
-        s32 val;
-
-        if (g_SceneId != 0xC && i == k11) {
+    for (i = 0, other = g_Cars; i <= PLAYER_SLOT; i++, other++) {
+        if (g_SceneId != 0xC && i == PLAYER_SLOT) {
             break;
         }
-        if (i == carIndex) {
-            continue;
-        }
-        if (carAnchor.signedHalfwords[CAR_SPEED_ACTIVE_FLAG_HALFWORD] == -1) {
+        if (i == carIndex || other->activeFlag == -1) {
             continue;
         }
 
-        if (i == k11) {
-            s32 op = playerAnchor.words[0];
-            a2 = op + track;
-            otherLateralOffset =
-                playerAnchor.words[PLAYER_PROGRESS_TRACK_LATERAL_WORD];
+        if (i == PLAYER_SLOT) {
+            gap = g_PlayerCar.trackProgress + g_TrackLength;
+            otherLateral = g_PlayerCar.trackLateralOffset;
             if (carIndex < 4) {
-                otherA4 = 0;
+                closingSpeed = 0;
             } else {
-                otherA4 =
-                    playerAnchor.halfwords[PLAYER_PROGRESS_SPEED_HALFWORD];
+                closingSpeed = g_PlayerCar.speed;
             }
-            t1 = 0;
-            t6 = 0x1800 - (g_PlayerCar.speed * 2);
+            avoiding = 0;
+            range = 0x1800 - g_PlayerCar.speed * 2;
         } else {
-            s32 op;
-            otherLateralOffset =
-                carAnchor.words[CAR_SPEED_TRACK_LATERAL_WORD];
-            otherA4 = carAnchor.halfwords[0];
-            op = carAnchor.words[CAR_SPEED_TRACK_PROGRESS_WORD];
-            a2 = op + track;
-            t1 = (u16)state->avoidanceActive;
+            otherLateral = other->trackLateralOffset;
+            gap = other->trackProgress + g_TrackLength;
+            closingSpeed = other->speed;
+            avoiding = ai->avoidanceActive;
         }
 
-        angleDiff = otherLateralOffset - carLateralOffset;
-        diff = (a2 - carProgress) % track;
-        angleSaved = angleDiff;
-        __asm__("" : "=r"(angleSaved) : "0"(angleSaved));
-        otherA4 -= carA4low;
+        lateralDelta = otherLateral - lateral;
+        side = lateralDelta;
+        gap = (gap - progress) % g_TrackLength;
+        closingSpeed -= speed;
 
-        if (diff > 0 && diff < t6) {
-            state->nearbyCarCount++;
-            if (lateralMin < otherLateralOffset && otherLateralOffset < lateralMax) {
-                if (!((s16)otherA4 > 0 && t1 == 0)) {
-                    state->avoidanceActive = 1;
-                    val = angleDiff + 0x30;
-                    if (val < 0) {
-                        val = angleDiff + 0x4F;
-                    }
-                    bucket = val >> 5;
-                    if (i == k11) {
-                        if (diff < 0xC00) {
-                            s32 s = sums[bucket] + 0xC00;
-                            sums[bucket] = s - diff;
+        if (gap > 0 && gap < range) {
+            ai->nearbyCarCount++;
+            if (otherLateral > lateralMin && otherLateral < lateralMax) {
+                if (closingSpeed <= 0 || avoiding != 0) {
+                    ai->avoidanceActive = 1;
+                    bucket = (lateralDelta + 0x30) / 32;
+                    if (i == PLAYER_SLOT) {
+                        if (gap < 0xC00) {
+                            laneWeight[bucket] += 0xC00 - gap;
                         } else {
-                            sums[bucket] = sums[bucket] + 0xC00;
+                            laneWeight[bucket] += 0xC00;
                         }
                     } else {
-                        sums[bucket] = (t6 - diff) + sums[bucket];
+                        laneWeight[bucket] += range - gap;
                     }
                 }
             }
-            if (diff < 0x200) {
-                s32 ad = (s16)angleSaved;
-                if (ad >= 0x41) {
-                    s32 s = acc9 + 0xC00;
-                    acc9 = s - diff;
-                } else if (ad < -0x40) {
-                    s32 s = acc8 + 0xC00;
-                    acc8 = s - diff;
+            if (gap < 0x200) {
+                if (side > 0x40) {
+                    blockedRight += 0xC00 - gap;
+                } else if (side < -0x40) {
+                    blockedLeft += 0xC00 - gap;
                 }
             }
-        } else {
-            if (trackMinus < diff) {
-                state->nearbyCarCount++;
-            }
+        } else if (gap > g_TrackLength - 0x400) {
+            ai->nearbyCarCount++;
         }
     }
 
-    total = sums[0] + sums[1] + sums[2];
-    sums[3] = total;
-    if (total > 0) {
-        if (acc8 == 0 && carLateralOffset >= 0x51) {
-            s32 avoidanceStrength = state->avoidanceActive;
-            state->avoidanceTargetOffset = -0x50;
-            state->avoidanceStep = -8 - (avoidanceStrength * 2);
-        } else if (acc9 == 0 && carLateralOffset < -0x50) {
-            s32 avoidanceStrength = state->avoidanceActive;
-            state->avoidanceTargetOffset = 0x50;
-            state->avoidanceStep = (avoidanceStrength * 2) + 8;
-        } else if (sums[0] <= sums[1] && sums[0] <= sums[2] && acc8 == 0) {
-            s32 avoidanceStrength = state->avoidanceActive;
-            state->avoidanceTargetOffset = -0x50;
-            state->avoidanceStep = -6 - (avoidanceStrength * 2);
-        } else if (sums[2] <= sums[1] && sums[2] <= sums[0] && acc9 == 0) {
-            s32 avoidanceStrength = state->avoidanceActive;
-            state->avoidanceTargetOffset = 0x50;
-            state->avoidanceStep = (avoidanceStrength * 2) + 6;
+    laneWeight[3] = laneWeight[0] + laneWeight[1] + laneWeight[2];
+    if (laneWeight[3] > 0) {
+        if (blockedLeft == 0 && lateral > 0x50) {
+            ai->avoidanceTargetOffset = -0x50;
+            ai->avoidanceStep = -8 - ai->avoidanceActive * 2;
+        } else if (blockedRight == 0 && lateral < -0x50) {
+            ai->avoidanceTargetOffset = 0x50;
+            ai->avoidanceStep = ai->avoidanceActive * 2 + 8;
+        } else if (laneWeight[0] <= laneWeight[1] && laneWeight[0] <= laneWeight[2] && blockedLeft == 0) {
+            ai->avoidanceTargetOffset = -0x50;
+            ai->avoidanceStep = -6 - ai->avoidanceActive * 2;
+        } else if (laneWeight[2] <= laneWeight[1] && laneWeight[2] <= laneWeight[0] && blockedRight == 0) {
+            ai->avoidanceTargetOffset = 0x50;
+            ai->avoidanceStep = ai->avoidanceActive * 2 + 6;
         }
-        if (sums[3] >= 0x3E9) {
-            s32 fv = state->accelerationLimit;
-            s32 d = (fv * 15) << 1;
-            state->accelerationLimit = d / 100;
+        if (laneWeight[3] > 1000) {
+            ai->accelerationLimit = ai->accelerationLimit * 30 / 100;
         }
     } else {
-        state->avoidanceStep = 0;
-        state->avoidanceActive = 0;
-        state->avoidanceTargetOffset = state->aiLateralOffset;
+        ai->avoidanceStep = 0;
+        ai->avoidanceActive = 0;
+        ai->avoidanceTargetOffset = ai->aiLateralOffset;
     }
 
-    state->aiLateralOffset = state->aiLateralOffset + state->avoidanceStep;
+    ai->aiLateralOffset += ai->avoidanceStep;
 }
 
 void SlowRivalAhead(GameCarRuntime *car, s32 carIndex) {
-    GameCarRuntime *entry;
-    s32 offset;
-    s32 pos0Base;
-    s32 pos0;
-    s32 pos1;
-    s32 value;
+    s32 progress = car->progressA + car->progressB;
+    GameCarRuntime *ahead = g_RankedCars[carIndex - 1];
 
-    offset = carIndex * 4;
-    pos0Base = car->progressA;
-    entry = g_RankedCars[carIndex - 1];
-    pos0 = pos0Base + car->progressB;
-    pos1 = entry->progressA + entry->progressB;
-
-    if ((pos1 - pos0) < 0x2800) {
+    if (ahead->progressA + ahead->progressB - progress < 0x2800) {
         return;
     }
-
-    if (entry->speed >= 0x385) {
-        value = entry->accelerationLimit;
-        value = ((value * 5) + ((value * 5) << 4)) / 100;
-        entry->accelerationLimit = value;
+    if (ahead->speed > 900) {
+        ahead->accelerationLimit = ahead->accelerationLimit * 85 / 100;
     }
 }
 
@@ -222,186 +149,180 @@ void SlowRivalAhead(GameCarRuntime *car, s32 carIndex) {
  */
 void RankContenders(void) {
     s32 i;
-    s32 maxValue;
-    s32 minValue;
-    s32 value;
-    s32 sums[4];
-    s32 *sumPtr;
-    s16 indices[4];
+    s32 best;
+    s32 worst;
+    s32 progress[4];
+    s16 order[4];
 
-    i = 0;
-    sumPtr = sums;
-    do {
-        *sumPtr = g_Cars[i].progressA + g_Cars[i].progressB;
-        i++;
-        sumPtr++;
-    } while (i < 4);
+    for (i = 0; i < 4; i++) {
+        progress[i] = g_Cars[i].progressA + g_Cars[i].progressB;
+    }
 
-    indices[0] = 0;
-    indices[3] = 0;
-    maxValue = sums[0];
-    minValue = sums[0];
+    order[0] = 0;
+    order[3] = 0;
+    best = progress[0];
+    worst = progress[0];
     for (i = 1; i < 4; i++) {
-        value = sums[i];
-        if (maxValue < value) {
-            maxValue = value;
-            indices[0] = i;
-        } else if (value < minValue) {
-            minValue = value;
-            indices[3] = i;
+        if (progress[i] > best) {
+            best = progress[i];
+            order[0] = i;
+        } else if (progress[i] < worst) {
+            worst = progress[i];
+            order[3] = i;
         }
     }
 
-    g_RankedCars[0] = &g_Cars[indices[0]];
-    g_RankedCars[3] = &g_Cars[indices[3]];
+    g_RankedCars[0] = &g_Cars[order[0]];
+    g_RankedCars[3] = &g_Cars[order[3]];
 
     for (i = 0; i < 4; i++) {
-        if ((i != indices[0]) && (i != indices[3])) {
-            indices[1] = i;
+        if (i != order[0] && i != order[3]) {
+            order[1] = i;
+            break;
+        }
+    }
+    for (i = 0; i < 4; i++) {
+        if (i != order[0] && i != order[3] && i != order[1]) {
+            order[2] = i;
             break;
         }
     }
 
-    for (i = 0; i < 4; i++) {
-        if ((i != indices[0]) && (i != indices[3]) && (i != indices[1])) {
-            indices[2] = i;
-            break;
-        }
-    }
-
-    if (sums[indices[1]] > sums[indices[2]]) {
-        g_RankedCars[1] = &g_Cars[indices[1]];
-        g_RankedCars[2] = &g_Cars[indices[2]];
+    if (progress[order[1]] > progress[order[2]]) {
+        g_RankedCars[1] = &g_Cars[order[1]];
+        g_RankedCars[2] = &g_Cars[order[2]];
     } else {
-        g_RankedCars[1] = &g_Cars[indices[2]];
-        g_RankedCars[2] = &g_Cars[indices[1]];
+        g_RankedCars[1] = &g_Cars[order[2]];
+        g_RankedCars[2] = &g_Cars[order[1]];
     }
 }
 
-
+/*
+ * Rubber-bands the four contenders against the player and announces them. Walks
+ * them from last to first: the first one found ahead is slowed down in
+ * proportion to its lead, and the ones already passed get the "right behind
+ * you" calls. g_RivalCueFlags keeps one said-it bit per rival in each
+ * direction so that a call is not repeated.
+ */
 void UpdateRivalRubberBand(void) {
-    s32 s6;
-    s32 s5;
-    s32 s4;
-    s32 s3;
-    s16 *s2;
-    s32 s1;
-    s32 s0;
+    s32 playerProgress;
+    s32 nearLead;
+    s32 farLead;
+    s32 rank;
+    s32 shift;
+    s32 behindBit;
+    s16 *cooldown;
 
-    s6 = g_PlayerCar.progressA + g_PlayerCar.progressB;
+    playerProgress = g_PlayerCar.progressA + g_PlayerCar.progressB;
     if ((g_CourseIndex & 3) == 3) {
-        s5 = 0xC00;
-        s4 = 0x1400;
+        nearLead = 0xC00;
+        farLead = 0x1400;
     } else {
-        s5 = 0x600;
-        s4 = 0xE00;
+        nearLead = 0x600;
+        farLead = 0xE00;
     }
 
     if (g_RacePhase >= 4) {
         return;
     }
 
-    s1 = 3;
-    s3 = 0x20;
-    s2 = &g_RivalCueCooldown3;
-    s0 = 4;
+    rank = 3;
+    behindBit = 0x20;
+    cooldown = &g_RivalCueCooldown3;
+    shift = 4;
+    for (; rank >= 0; cooldown--, shift--, rank--) {
+        s32 lead = g_RankedCars[rank]->progressA + g_RankedCars[rank]->progressB - playerProgress;
 
-    do {
-        s32 a0 = g_RankedCars[s1]->progressA + g_RankedCars[s1]->progressB - s6;
-
-        if (a0 >= 0) {
-            if (s1 == 0) {
+        if (lead >= 0) {
+            if (rank == 0) {
                 g_RivalCueFlags &= ~1;
             }
-            g_ClosestRivalRank = s1;
-            if (s4 < a0) {
-                g_RivalCueFlags &= ~(0x200 >> s0);
-                if (g_RankedCars[s1]->speed >= 0x321) {
-                    g_RankedCars[s1]->accelerationLimit = g_RankedCars[s1]->accelerationLimit * 90 / 100;
+            g_ClosestRivalRank = rank;
+            if (lead > farLead) {
+                g_RivalCueFlags &= ~(0x200 >> shift);
+                if (g_RankedCars[rank]->speed > 800) {
+                    g_RankedCars[rank]->accelerationLimit = g_RankedCars[rank]->accelerationLimit * 90 / 100;
                 }
                 return;
             }
-            if (s5 < a0) {
-                s32 counter;
+            if (lead > nearLead) {
+                s32 frames;
 
-                if (g_RankedCars[s1]->speed >= 0x3E9) {
-                    g_RankedCars[s1]->accelerationLimit = g_RankedCars[s1]->accelerationLimit * 98 / 100;
+                if (g_RankedCars[rank]->speed > 1000) {
+                    g_RankedCars[rank]->accelerationLimit = g_RankedCars[rank]->accelerationLimit * 98 / 100;
                 }
-                counter = *s2;
-                g_RivalCueFlags |= (s3 >> s0);
-                if (counter >= 0x12D) {
-                    *s2 = 0;
+                frames = *cooldown;
+                g_RivalCueFlags |= behindBit >> shift;
+                if (frames > 300) {
+                    *cooldown = 0;
                 }
                 return;
             }
-            if (!((0x200 >> s0) & g_RivalCueFlags)) {
-                s32 bit;
+            if (!(g_RivalCueFlags & (0x200 >> shift))) {
+                s32 cueBit;
                 s32 flags;
-                u32 cueVariant;
 
-                cueVariant = g_SceneTimer;
-                switch (cueVariant % 3) {
+                switch ((u32)g_SceneTimer % 3) {
                 default:
                 case 0:
-                if (g_RivalCueEnabled != 0) {
-                    PlaySoundCue(0x32);
-                }
-                bit = 0x200;
+                    if (g_RivalCueEnabled != 0) {
+                        PlaySoundCue(0x32);
+                    }
+                    cueBit = 0x200;
                     break;
                 case 1:
-                if (g_RivalCueEnabled != 0) {
-                    PlaySoundCue(0x33);
-                }
-                bit = 0x200;
+                    if (g_RivalCueEnabled != 0) {
+                        PlaySoundCue(0x33);
+                    }
+                    cueBit = 0x200;
                     break;
                 case 2:
-                if (g_RivalCueEnabled != 0) {
-                    PlaySoundCue(0x34);
+                    if (g_RivalCueEnabled != 0) {
+                        PlaySoundCue(0x34);
+                    }
+                    cueBit = 0x200;
+                    break;
                 }
-                bit = 0x200;
-                }
-
                 flags = g_RivalCueFlags;
-                *s2 = 0;
-                g_RivalCueFlags = (bit >> s0) | flags;
+                *cooldown = 0;
+                g_RivalCueFlags = (cueBit >> shift) | flags;
                 return;
             }
-            {
-                RivalCueCooldownAddress counter;
-                counter.signedCounter = s2;
-                (*counter.unsignedCounter)++;
-            }
+            (*cooldown)++;
             return;
-        } else {
-            if (s1 == 0 && !(g_RivalCueFlags % 2) && a0 < -0x1C00) {
-                if (g_RivalCueEnabled != 0 && g_RacePosition == 1) {
-                    PlaySoundCue(0x2D);
+        }
+
+        if (rank == 0 && !(g_RivalCueFlags % 2) && lead < -0x1C00) {
+            if (g_RivalCueEnabled != 0 && g_RacePosition == 1) {
+                PlaySoundCue(0x2D);
+            }
+            g_RivalCueFlags = (g_RivalCueFlags & ~0x10) | 1;
+        } else if (lead >= -0x7FF && !(g_RivalCueFlags & (behindBit >> shift))) {
+            if (g_SceneTimer % 2) {
+                if (g_RivalCueEnabled != 0) {
+                    PlaySoundCue(0x2F);
                 }
-                g_RivalCueFlags = (g_RivalCueFlags & ~0x10) | 1;
-            } else if (a0 >= -0x7FF && !((s3 >> s0) & g_RivalCueFlags)) {
-                if (g_SceneTimer % 2) {
-                    if (g_RivalCueEnabled != 0) PlaySoundCue(0x2F);
-                } else {
-                    if (g_RivalCueEnabled != 0) PlaySoundCue(0x30);
-                }
-                g_RivalCueFlags |= (s3 >> s0);
             } else {
-                if (a0 < -0x1000) {
-                    g_RivalCueFlags &= ~(s3 >> s0);
-                } else if (a0 < -0x800) {
-                    if (*s2 >= 0x12D) {
-                        if (g_SceneTimer % 2) {
-                            if (g_RivalCueEnabled != 0) PlaySoundCue(0x37);
-                        } else {
-                            if (g_RivalCueEnabled != 0) PlaySoundCue(0x36);
-                        }
-                        *s2 = 0;
+                if (g_RivalCueEnabled != 0) {
+                    PlaySoundCue(0x30);
+                }
+            }
+            g_RivalCueFlags |= behindBit >> shift;
+        } else if (lead < -0x1000) {
+            g_RivalCueFlags &= ~(behindBit >> shift);
+        } else if (lead < -0x800) {
+            if (*cooldown > 300) {
+                if (g_SceneTimer % 2) {
+                    if (g_RivalCueEnabled != 0) {
+                        PlaySoundCue(0x37);
+                    }
+                } else {
+                    if (g_RivalCueEnabled != 0) {
+                        PlaySoundCue(0x36);
                     }
                 }
+                *cooldown = 0;
             }
-            s2--;
-            s0--;
-            s1--;
         }
-    } while (s1 >= 0);
+    }
 }

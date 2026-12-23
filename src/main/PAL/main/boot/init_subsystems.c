@@ -23,7 +23,9 @@ void InitSubsystems(void) {
     SetDispMask(0);
     g_ScreenOffsetY.value = 0;
     g_ScreenOffsetX.value = 0;
+#if !defined(VERSION_NTSC)
     SetDMAInterruptState(1);
+#endif
     InitGeom();
     GameInitPad();
     RestartMemoryCard();
@@ -31,9 +33,9 @@ void InitSubsystems(void) {
     g_PadMappingIndex = 0;
     g_NegconMappingIndex = 0;
     g_NegconSteerNeutral = 0;
-    g_NegconNeutralI = 0;
-    g_NegconNeutralII = 0;
-    g_NegconNeutralL = 0;
+    g_NegconNeutral[0] = 0;
+    g_NegconNeutral[1] = 0;
+    g_NegconNeutral[2] = 0;
     g_NegconMaxTwist = 0;
     g_PadErrorState = PAD_ERROR_STATE_NONE;
     g_PadValidateCountdown = 0x21;

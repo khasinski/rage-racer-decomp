@@ -32,26 +32,21 @@ s32 OpenVabSequenceSlot(s32 slot, u8 *header, u8 *body, void *seq) {
 }
 
 s32 CloseAudioSlot(s32 slot) {
-    AudioRuntimeState *runtime = &g_AudioRuntimeState;
-    s32 *flagsPtr = &runtime->loadedSlotMask;
     s32 bit = 1;
-    s32 flags = *flagsPtr;
-    s32 ret;
-    s16 *ids;
+    s32 closed;
 
     bit <<= slot;
-    if ((bit & flags) == 0) {
-        ret = 0;
+    if (!(g_AudioRuntimeState.loadedSlotMask & bit)) {
+        closed = 0;
     } else {
-        *flagsPtr = bit ^ flags;
+        g_AudioRuntimeState.loadedSlotMask ^= bit;
         SsUtSetReverbDepth(0, 0);
         _SsVmInit(0);
         SsSeqCloseWrapper(g_SeqHandle.value);
-        ids = runtime->soundScale.vabIds;
-        SsVabClose(ids[slot]);
-        ret = 1;
+        SsVabClose(g_AudioRuntimeState.soundScale.vabIds[slot]);
+        closed = 1;
     }
-    return ret;
+    return closed;
 }
 
 void StartVabSlotVoice(s32 voice, s32 unused, s16 vabSlot) {

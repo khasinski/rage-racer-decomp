@@ -12,7 +12,7 @@
  * (AdvanceCarPosition), and detects the jump/launch trigger. The drive sub-block is
  * the GameCarDrive view beginning at offset +0xBC.
  */
-void UpdateCarDriving(PlayerCarRuntime *car, s32 unused) {
+void UpdateCarDriving(PlayerCarRuntime *car) {
     GameCarDrive *route = &car->drive;
     s32 sinA;
     s32 cosA;
@@ -52,7 +52,9 @@ void UpdateCarDriving(PlayerCarRuntime *car, s32 unused) {
     if (spec->redline + 1000 < route->engineRpm) {
         s16 v = g_SteerHoldFrames;
         if (v >= 41 && route->gear == spec->topGear
+#if !defined(VERSION_NTSC)
             && car->shiftState == 0
+#endif
         ) {
             idx = v + 24;
             if (idx >= 101) {

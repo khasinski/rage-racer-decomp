@@ -1,6 +1,7 @@
 #ifndef RAGE_PC_COMMON_H
 #define RAGE_PC_COMMON_H
 
+#include "version.h"
 #include "include_asm.h"
 #include "asm_macros.h"
 

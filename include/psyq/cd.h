@@ -50,9 +50,9 @@ void StCdInterrupt(void);
  * CdControlB additionally waits on CD_sync (blocking), CdControlF sends the
  * command without collecting a result.
  */
-long CdControl(long com, void *param, u_char *result);
-long CdControlF(long com, void *param);
-long CdControlB(long com, void *param, void *result);
+long CdControl(u_char com, void *param, u_char *result);
+long CdControlF(u_char com, void *param);
+long CdControlB(u_char com, void *param, void *result);
 long CdSync(long mode, u_char *result);
 long CdReady(long mode, u_char *result);
 /* Install a completion / data-ready callback; returns the previous one. */
@@ -156,12 +156,7 @@ void MDEC_in(volatile u_long* buf, long words);
  * header carried them. */
 
 extern long g_CdCachedShellOpenCount;
-extern u_long g_CdCommandAckHasStatus[];
-extern long g_CdCommandClearsReady[];
-extern u_long g_CdCommandHasComplete[];
 extern long g_CdCommandNeedsSetloc[];
-extern long g_CdCommandParamCount[];
-extern volatile u_char g_CdDataEndStatus;
 extern void *g_CdDebugInfo[];
 extern CdSearchDirEntry g_CdDirEntryName[];
 extern volatile u_long *g_CdDmaBcr;
@@ -172,7 +167,7 @@ extern volatile long g_CdReadExpectedSector;
 extern volatile long g_CdReadLastVSync;
 extern volatile long g_CdReadPtr;
 extern volatile long g_CdReadRemaining;
-extern CdRegisterMap *volatile g_CdSpuRegs;
+extern CdRegisterMap *g_CdSpuRegs;
 extern volatile u_long *g_CdromDelayReg;
 
 void CD_dmastart(

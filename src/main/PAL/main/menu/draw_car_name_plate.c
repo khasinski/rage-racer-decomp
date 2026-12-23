@@ -3,6 +3,9 @@
 #include "game/menu.h"
 #include "game/scratchpad.h"
 
+/* Japanese build: the name-plate captions sit on different rows of the
+ * texture atlas and two pixels over, matching the Japanese type. */
+
 /* The bottom-right plate: grade digit, manufacturer sprite and model-name sprite. */
 void DrawCarNamePlate(s32 step, s32 model, s32 grade) {
     u32 *ot;
@@ -79,7 +82,11 @@ void DrawCarNamePlate(s32 step, s32 model, s32 grade) {
                       (u8)shade, (u8)shade, 0x244, 0, 1, 0x3E);
         break;
     case 10:
+#if !defined(VERSION_JAPAN)
         DrawSprite(ot, 0xFA, 0x188, 0x2C, 0x10, 0xA4, 0x30, (u8)shade,
+#else
+        DrawSprite(ot, 0x100, 0x188, 0x26, 0x10, 0xAA, 0x30, (u8)shade,
+#endif
                       (u8)shade, (u8)shade, 0x244, 0, 1, 0x3E);
         break;
     case 3:
@@ -87,7 +94,11 @@ void DrawCarNamePlate(s32 step, s32 model, s32 grade) {
                       (u8)shade, (u8)shade, 0x244, 0, 1, 0x3E);
         break;
     case 4:
+#if !defined(VERSION_JAPAN)
         DrawSprite(ot, 0xFD, 0x188, 0x28, 0x10, 0x74, 0x50, (u8)shade,
+#else
+        DrawSprite(ot, 0xFF, 0x188, 0x26, 0x10, 0x76, 0x50, (u8)shade,
+#endif
                       (u8)shade, (u8)shade, 0x244, 0, 1, 0x3E);
         break;
     case 5:
@@ -99,7 +110,11 @@ void DrawCarNamePlate(s32 step, s32 model, s32 grade) {
                       (u8)shade, (u8)shade, 0x244, 0, 1, 0x3E);
         break;
     case 11:
+#if !defined(VERSION_JAPAN)
         DrawSprite(ot, 0xFC, 0x188, 0x2A, 0x10, 0xA, 0x60, (u8)shade,
+#else
+        DrawSprite(ot, 0x100, 0x188, 0x26, 0x10, 0xE, 0x60, (u8)shade,
+#endif
                       (u8)shade, (u8)shade, 0x244, 0, 1, 0x3E);
         break;
     case 7:
@@ -115,7 +130,11 @@ void DrawCarNamePlate(s32 step, s32 model, s32 grade) {
                       (u8)shade, (u8)shade, 0x244, 0, 1, 0x3E);
         break;
     case 12:
+#if !defined(VERSION_JAPAN)
         DrawSprite(ot, 0xF6, 0x188, 0x30, 0x10, 4, 0x50, (u8)shade,
+#else
+        DrawSprite(ot, 0xFA, 0x188, 0x2C, 0x10, 8, 0x50, (u8)shade,
+#endif
                       (u8)shade, (u8)shade, 0x244, 0, 1, 0x3E);
         break;
     }

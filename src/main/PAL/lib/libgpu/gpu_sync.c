@@ -5,59 +5,31 @@
 #include "psyq/gpu.h"
 #include "psyq/gpu_internal.h"
 
-
 long Gpu_DrawSync(long mode) {
     long pending;
 
     if (mode == 0) {
         Gpu_ArmTimeout();
-        switch (0) { default:
-        break;
-
-retry:
-        Gpu_ExecuteQueue();
-        if (Gpu_CheckTimeout() != 0) {
-            return -1;
+        while (g_GpuQueueWriteIdx != g_GpuQueueReadIdx) {
+            Gpu_ExecuteQueue();
+            if (Gpu_CheckTimeout() != 0) {
+                return -1;
+            }
         }
-
+        while ((*g_GpuDmaChcr & 0x01000000) || !(*g_GpuGp1 & 0x04000000)) {
+            if (Gpu_CheckTimeout() != 0) {
+                return -1;
+            }
         }
-        if (!(g_GpuQueueWriteIdx == g_GpuQueueReadIdx)) {
-        goto retry;
-
-waitReady:
-        if (Gpu_CheckTimeout() != 0) {
-            return -1;
-        }
-
-        }
-        if (!(*g_GpuDmaChcr & 0x01000000)) {
-
-        if (*g_GpuGp1 & 0x04000000) {
-            return 0;
-        }
-        }
-        goto waitReady;
+        return 0;
     }
 
     pending = (g_GpuQueueWriteIdx - g_GpuQueueReadIdx) & 0x3F;
-    switch (0) { default:
     if (pending != 0) {
         Gpu_ExecuteQueue();
     }
-
-    if (*g_GpuDmaChcr & 0x01000000) {
-    } else {
-
-    if (*g_GpuGp1 & 0x04000000) {
-        break;
-    }
-
-    }
-    if (pending == 0) {
-        return 1;
-    }
-    return pending;
-
+    if ((*g_GpuDmaChcr & 0x01000000) || !(*g_GpuGp1 & 0x04000000)) {
+        return pending == 0 ? 1 : pending;
     }
     return pending;
 }

@@ -27,42 +27,16 @@ long SsUtGetProgAtr(long vab_id, long program, ProgAtr *out) {
     return 0;
 }
 
-long SpuVmVSetUp(long vab_id, long program) {
-    register long raw0 asm("$6") = vab_id;
-    register long raw1 asm("$7") = program;
-    long chan;
-    long index;
-    u_char *data;
-    u_char *entry;
-
-    switch (0) { default:
-    if ((u_short)raw0 < 0x10) {
-        chan = (short)vab_id;
-        if (g_SndVabStatus[chan] != 1) {
-            return -1;
-        }
-        index = (short)program;
-        if (index < g_SndVabProgMax) {
-            break;
-        }
+long SpuVmVSetUp(short vab_id, short program) {
+    if ((u_short)vab_id >= 16 || g_SndVabStatus[vab_id] != 1 || program >= g_SndVabProgMax) {
+        return -1;
     }
-
-    return -1;
-
-    }
-    {
-        u_char *meta = (u_char *)g_SndVabHeader[chan];
-        register u_char *base asm("$4") = (u_char *)g_SndVabProgTable[chan];
-
-        data = (u_char *)g_SndVabToneTable[chan];
-        g_SndCurrentVabId = raw0;
-        g_SndCurrentProg = raw1;
-        g_SndCurrentToneTable = (VagAtr *)data;
-        entry = (u_char *)((index << 4) + (long)base);
-        g_SndCurrentVabHeader = (VabHdr *)meta;
-        g_SndCurrentProgTable = (ProgAtr *)base;
-        g_SndCurrentProgActual = entry[8];
-    }
+    g_SndCurrentVabId = vab_id;
+    g_SndCurrentProg = program;
+    g_SndCurrentVabHeader = g_SndVabHeader[vab_id];
+    g_SndCurrentProgTable = g_SndVabProgTable[vab_id];
+    g_SndCurrentToneTable = g_SndVabToneTable[vab_id];
+    g_SndCurrentProgActual = g_SndCurrentProgTable[program].reserved1;
     return 0;
 }
 

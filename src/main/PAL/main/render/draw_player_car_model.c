@@ -14,73 +14,73 @@
  * horizon from the object's y, builds a stack of rotation matrices from the
  * object's angle sets, loads each transform into the GTE at 0x1F80011C and
  * dispatches the primitive builder SubmitModel on the scratchpad OT
- * (0x1F800000) at increasing depth buckets. The m_90 negation block and the
- * m_B0[1] block build the mirrored copies (flip X/Z columns). otDepth is the
- * base OT bucket; clipHandle is the optional clip volume from GetTrackZoneBlend.
+ * (0x1F800000) at increasing depth buckets. The negated lightMatrix and
+ * frontWheelRot[1] are the mirrored copies (flip X/Z columns). otDepth is the
+ * base OT bucket; zoneLight is the lighting zone from GetTrackZoneBlend, 0 for none.
  */
 void DrawPlayerCarModel(GameRenderObject *obj) {
     CarModelAsset *view = g_CarModelAsset;
-    Matrix m_10;
-    Matrix m_30;
-    Matrix m_50;
-    Matrix m_70;
-    Matrix m_90;
-    Matrix m_B0[2];
-    Matrix m_F0;
-    s16 v_110[4];
-    s32 m_118[8];
-    s32 v_138[3];
-    s32 unused_144[4]; /* reserved stack slot present in the original */
-    s32 clipHandle;
+    Matrix rot;
+    Matrix bodyView;
+    Matrix bodyRot;
+    Matrix modelRot;
+    Matrix lightMatrix;
+    Matrix frontWheelRot[2];
+    Matrix rearWheelRot;
+    s16 wheelOffset[4];
+    s32 wheelPos[8];
+    s32 modelPos[3];
+    s32 unused[4]; /* reserved stack slot present in the original */
+    s32 zoneLight;
     s32 otDepth;
     s32 i;
 
     obj->y -= view->horizon;
     obj->modelY -= view->horizon;
-    BuildRotMatrixY(&m_10, 0x800 - obj->angleY);
-    BuildRotMatrixX(&m_30, obj->bodyPitch);
-    MulMatrix2(&m_10, &m_30);
-    MulMatrix0(&g_SceneLightMatrix, &m_30, &m_90);
+    BuildRotMatrixY(&rot, 0x800 - obj->angleY);
+    BuildRotMatrixX(&bodyView, obj->bodyPitch);
+    MulMatrix2(&rot, &bodyView);
+    MulMatrix0(&g_SceneLightMatrix, &bodyView, &lightMatrix);
 
     if (g_SceneId != 8) {
-        clipHandle = GetTrackZoneBlend(obj->trackProgress);
-        if (clipHandle != 0) {
-            ApplyZoneLighting(clipHandle, &m_90);
+        zoneLight = GetTrackZoneBlend(obj->trackProgress);
+        if (zoneLight != 0) {
+            ApplyZoneLighting(zoneLight, &lightMatrix);
         }
     }
-    SetLightMatrix(&m_90);
+    SetLightMatrix(&lightMatrix);
 
-    m_90.m[0][0] = -m_90.m[0][0];
-    m_90.m[0][2] = -m_90.m[0][2];
-    m_90.m[1][0] = -m_90.m[1][0];
-    m_90.m[1][2] = -m_90.m[1][2];
-    m_90.m[2][0] = -m_90.m[2][0];
-    m_90.m[2][2] = -m_90.m[2][2];
+    lightMatrix.m[0][0] = -lightMatrix.m[0][0];
+    lightMatrix.m[0][2] = -lightMatrix.m[0][2];
+    lightMatrix.m[1][0] = -lightMatrix.m[1][0];
+    lightMatrix.m[1][2] = -lightMatrix.m[1][2];
+    lightMatrix.m[2][0] = -lightMatrix.m[2][0];
+    lightMatrix.m[2][2] = -lightMatrix.m[2][2];
 
-    m_50 = m_30;
-    MulMatrix2(SCRATCH_VIEW_MATRIX_GTE, &m_30);
+    bodyRot = bodyView;
+    MulMatrix2(SCRATCH_VIEW_MATRIX_GTE, &bodyView);
 
-    BuildRotMatrixY(&m_10, 0x800 - obj->modelYaw);
-    BuildRotMatrixX(&m_70, obj->modelPitch);
-    MulMatrix2(&m_10, &m_70);
-    MulMatrix2(SCRATCH_VIEW_MATRIX_GTE, &m_70);
-    BuildRotMatrixZ(&m_10, obj->modelRoll);
-    MulMatrix2(&m_70, &m_10);
+    BuildRotMatrixY(&rot, 0x800 - obj->modelYaw);
+    BuildRotMatrixX(&modelRot, obj->modelPitch);
+    MulMatrix2(&rot, &modelRot);
+    MulMatrix2(SCRATCH_VIEW_MATRIX_GTE, &modelRot);
+    BuildRotMatrixZ(&rot, obj->modelRoll);
+    MulMatrix2(&modelRot, &rot);
 
-    v_138[0] = obj->x;
-    v_138[2] = obj->z;
-    v_138[1] = obj->modelY;
-    SetGteObjectMatrix(SCRATCH_OBJECT_MATRIX_WORK, v_138, &m_10);
+    modelPos[0] = obj->x;
+    modelPos[2] = obj->z;
+    modelPos[1] = obj->modelY;
+    SetGteObjectMatrix(SCRATCH_OBJECT_MATRIX_WORK, modelPos, &rot);
     g_ScratchRenderMode = 0;
     SubmitModel(SCRATCHPAD, 1);
 
-    SetGteObjectMatrix(SCRATCH_OBJECT_MATRIX_WORK, v_138, &m_10);
+    SetGteObjectMatrix(SCRATCH_OBJECT_MATRIX_WORK, modelPos, &rot);
     g_ScratchRenderMode = 0;
     SubmitModel(SCRATCHPAD, 1);
 
-    BuildRotMatrixZ(&m_70, obj->bodyRoll);
-    MulMatrix2(&m_30, &m_70);
-    SetGteObjectMatrix(SCRATCH_OBJECT_MATRIX_WORK, obj, &m_70);
+    BuildRotMatrixZ(&modelRot, obj->bodyRoll);
+    MulMatrix2(&bodyView, &modelRot);
+    SetGteObjectMatrix(SCRATCH_OBJECT_MATRIX_WORK, obj, &modelRot);
     g_ScratchRenderMode = 0;
     SubmitModel(SCRATCHPAD, g_ModelBankCount < 1);
 
@@ -88,27 +88,27 @@ void DrawPlayerCarModel(GameRenderObject *obj) {
     if (obj->wheelRotation & 0x1000) {
         otDepth += 10;
     }
-    BuildRotMatrixZ(&m_10, obj->bodyRoll - obj->bodyRollVelocity);
-    MulMatrix(&m_50, &m_10);
-    MulMatrix(&m_30, &m_10);
-    BuildRotMatrixX(&m_F0, obj->wheelRotation);
-    MulMatrix2(&m_30, &m_F0);
+    BuildRotMatrixZ(&rot, obj->bodyRoll - obj->bodyRollVelocity);
+    MulMatrix(&bodyRot, &rot);
+    MulMatrix(&bodyView, &rot);
+    BuildRotMatrixX(&rearWheelRot, obj->wheelRotation);
+    MulMatrix2(&bodyView, &rearWheelRot);
 
-    BuildRotMatrixY(&m_10, obj->steeringAngle / 12);
-    BuildRotMatrixX(&m_B0[0], obj->wheelRotation);
-    MulMatrix2(&m_10, &m_B0[0]);
-    MulMatrix2(&m_30, &m_B0[0]);
+    BuildRotMatrixY(&rot, obj->steeringAngle / 12);
+    BuildRotMatrixX(&frontWheelRot[0], obj->wheelRotation);
+    MulMatrix2(&rot, &frontWheelRot[0]);
+    MulMatrix2(&bodyView, &frontWheelRot[0]);
 
-    m_B0[1].m[0][0] = -m_B0[0].m[0][0];
-    m_B0[1].m[0][1] = m_B0[0].m[0][1];
-    m_B0[1].m[0][2] = -m_B0[0].m[0][2];
-    m_B0[1].m[1][0] = -m_B0[0].m[1][0];
-    m_B0[1].m[1][1] = m_B0[0].m[1][1];
-    m_B0[1].m[1][2] = -m_B0[0].m[1][2];
-    m_B0[1].m[2][0] = -m_B0[0].m[2][0];
-    m_B0[1].m[2][1] = m_B0[0].m[2][1];
-    m_B0[1].m[2][2] = -m_B0[0].m[2][2];
-    SetGteObjectMatrix(SCRATCH_OBJECT_MATRIX_WORK, obj, &m_F0);
+    frontWheelRot[1].m[0][0] = -frontWheelRot[0].m[0][0];
+    frontWheelRot[1].m[0][1] = frontWheelRot[0].m[0][1];
+    frontWheelRot[1].m[0][2] = -frontWheelRot[0].m[0][2];
+    frontWheelRot[1].m[1][0] = -frontWheelRot[0].m[1][0];
+    frontWheelRot[1].m[1][1] = frontWheelRot[0].m[1][1];
+    frontWheelRot[1].m[1][2] = -frontWheelRot[0].m[1][2];
+    frontWheelRot[1].m[2][0] = -frontWheelRot[0].m[2][0];
+    frontWheelRot[1].m[2][1] = frontWheelRot[0].m[2][1];
+    frontWheelRot[1].m[2][2] = -frontWheelRot[0].m[2][2];
+    SetGteObjectMatrix(SCRATCH_OBJECT_MATRIX_WORK, obj, &rearWheelRot);
     g_ScratchRenderMode = 0;
     SubmitModel(SCRATCHPAD, (otDepth + 3 < g_ModelBankCount) ? (otDepth + 3) : 1);
 
@@ -118,41 +118,41 @@ void DrawPlayerCarModel(GameRenderObject *obj) {
         if (i % 2) {
             ax = -ax;
         }
-        v_110[0] = ax;
-        v_110[1] = v->modelOffsetY;
-        v_110[2] = v->modelOffsetZ;
-        ApplyMatrix(&m_50, v_110, m_118);
-        m_118[0] += obj->x;
-        m_118[1] += obj->y;
-        m_118[2] += obj->z;
-        SetGteObjectMatrix(SCRATCH_OBJECT_MATRIX_WORK, m_118, &m_B0[i]);
+        wheelOffset[0] = ax;
+        wheelOffset[1] = v->modelOffsetY;
+        wheelOffset[2] = v->modelOffsetZ;
+        ApplyMatrix(&bodyRot, wheelOffset, wheelPos);
+        wheelPos[0] += obj->x;
+        wheelPos[1] += obj->y;
+        wheelPos[2] += obj->z;
+        SetGteObjectMatrix(SCRATCH_OBJECT_MATRIX_WORK, wheelPos, &frontWheelRot[i]);
         g_ScratchRenderMode = 0;
         SubmitModel(SCRATCHPAD, (otDepth + 2 < g_ModelBankCount) ? (otDepth + 2) : 1);
-        SetLightMatrix(&m_90);
+        SetLightMatrix(&lightMatrix);
     }
 
     obj->y += g_CarModelAsset->horizon;
     obj->modelY += g_CarModelAsset->horizon;
-    if (clipHandle != 0) {
+    if (zoneLight != 0) {
         RestoreColorMatrix();
     }
 }
 
 
 void DrawCar(GameRenderObject *obj) {
-    Matrix m_10;
-    Matrix m_30;
-    Matrix m_50;
-    Matrix m_70;
-    Matrix m_90;
-    Matrix m_B0[2];
-    Matrix m_F0;
-    s16 v_110[4];
-    s32 m_118[4];
-    s32 v_128[4];
-    s32 v_138[4];
-    s32 v_148[4];
-    s32 clipHandle;
+    Matrix rot;
+    Matrix bodyView;
+    Matrix bodyRot;
+    Matrix modelRot;
+    Matrix lightMatrix;
+    Matrix frontWheelRot[2];
+    Matrix rearWheelRot;
+    s16 wheelOffset[4];
+    s32 wheelPos[4];
+    s32 cameraDelta[4];
+    s32 modelPos[4];
+    s32 viewPos[4];
+    s32 zoneLight;
     s32 otDepth;
     s32 i;
     s32 model;
@@ -164,133 +164,127 @@ void DrawCar(GameRenderObject *obj) {
     obj->y -= g_TrackRenderTable->models[model].horizon;
     obj->modelY -= g_TrackRenderTable->models[model].horizon;
 
-    v_128[0] = obj->x - cam[2];
-    v_128[1] = 0;
-    v_128[2] = obj->z - cam[4];
-    ApplyMatrixLV(SCRATCH_VIEW_MATRIX_GTE, v_128, v_148);
-    if (v_128[0] < 0) {
-        v_128[0] = -v_128[0];
+    cameraDelta[0] = obj->x - cam[2];
+    cameraDelta[1] = 0;
+    cameraDelta[2] = obj->z - cam[4];
+    ApplyMatrixLV(SCRATCH_VIEW_MATRIX_GTE, cameraDelta, viewPos);
+    if (cameraDelta[0] < 0) {
+        cameraDelta[0] = -cameraDelta[0];
     }
-    if (v_128[2] < 0) {
-        v_128[2] = -v_128[2];
+    if (cameraDelta[2] < 0) {
+        cameraDelta[2] = -cameraDelta[2];
     }
-    otDepth = v_128[0] + v_128[2];
-    if (v_148[2] >= 0) {
+    otDepth = cameraDelta[0] + cameraDelta[2];
+    if (viewPos[2] >= 0) {
         if (otDepth < 0xD00) {
-            BuildRotMatrixY(&m_10, 0x800 - obj->angleY);
-            BuildRotMatrixX(&m_30, obj->bodyPitch);
-            MulMatrix2(&m_10, &m_30);
-            MulMatrix0(&g_SceneLightMatrix, &m_30, &m_90);
-            clipHandle = GetTrackZoneBlend(obj->trackProgress);
-            if (clipHandle != 0) {
-                ApplyZoneLighting(clipHandle, &m_90);
+            BuildRotMatrixY(&rot, 0x800 - obj->angleY);
+            BuildRotMatrixX(&bodyView, obj->bodyPitch);
+            MulMatrix2(&rot, &bodyView);
+            MulMatrix0(&g_SceneLightMatrix, &bodyView, &lightMatrix);
+            zoneLight = GetTrackZoneBlend(obj->trackProgress);
+            if (zoneLight != 0) {
+                ApplyZoneLighting(zoneLight, &lightMatrix);
             }
-            SetLightMatrix(&m_90);
+            SetLightMatrix(&lightMatrix);
 
-            m_90.m[0][0] = -m_90.m[0][0];
-            m_90.m[0][2] = -m_90.m[0][2];
-            m_90.m[1][0] = -m_90.m[1][0];
-            m_90.m[1][2] = -m_90.m[1][2];
-            m_90.m[2][0] = -m_90.m[2][0];
-            m_90.m[2][2] = -m_90.m[2][2];
+            lightMatrix.m[0][0] = -lightMatrix.m[0][0];
+            lightMatrix.m[0][2] = -lightMatrix.m[0][2];
+            lightMatrix.m[1][0] = -lightMatrix.m[1][0];
+            lightMatrix.m[1][2] = -lightMatrix.m[1][2];
+            lightMatrix.m[2][0] = -lightMatrix.m[2][0];
+            lightMatrix.m[2][2] = -lightMatrix.m[2][2];
 
-            m_50 = m_30;
-            MulMatrix2(SCRATCH_VIEW_MATRIX_GTE, &m_30);
+            bodyRot = bodyView;
+            MulMatrix2(SCRATCH_VIEW_MATRIX_GTE, &bodyView);
 
-            BuildRotMatrixY(&m_10, 0x800 - obj->modelYaw);
-            BuildRotMatrixX(&m_70, obj->modelPitch);
-            MulMatrix2(&m_10, &m_70);
-            MulMatrix2(SCRATCH_VIEW_MATRIX_GTE, &m_70);
-            BuildRotMatrixZ(&m_10, obj->modelRoll);
-            MulMatrix2(&m_70, &m_10);
+            BuildRotMatrixY(&rot, 0x800 - obj->modelYaw);
+            BuildRotMatrixX(&modelRot, obj->modelPitch);
+            MulMatrix2(&rot, &modelRot);
+            MulMatrix2(SCRATCH_VIEW_MATRIX_GTE, &modelRot);
+            BuildRotMatrixZ(&rot, obj->modelRoll);
+            MulMatrix2(&modelRot, &rot);
 
-            v_138[0] = obj->x;
-            v_138[2] = obj->z;
-            v_138[1] = obj->modelY;
-            SetGteObjectMatrix(SCRATCH_OBJECT_MATRIX_WORK, v_138, &m_10);
+            modelPos[0] = obj->x;
+            modelPos[2] = obj->z;
+            modelPos[1] = obj->modelY;
+            SetGteObjectMatrix(SCRATCH_OBJECT_MATRIX_WORK, modelPos, &rot);
             g_ScratchRenderMode = 0;
-            SubmitModel(SCRATCHPAD,
-                            (lod[0] + 1 < g_ModelBankCount) ? (lod[0] + 1) : 1);
+            SubmitModel(SCRATCHPAD, (lod[0] + 1 < g_ModelBankCount) ? (lod[0] + 1) : 1);
 
-            SetGteObjectMatrix(SCRATCH_OBJECT_MATRIX_WORK, v_138, &m_10);
+            SetGteObjectMatrix(SCRATCH_OBJECT_MATRIX_WORK, modelPos, &rot);
             g_ScratchRenderMode = 0;
-            SubmitModel(SCRATCHPAD,
-                            (lod[0] + 1 < g_ModelBankCount) ? (lod[0] + 1) : 1);
+            SubmitModel(SCRATCHPAD, (lod[0] + 1 < g_ModelBankCount) ? (lod[0] + 1) : 1);
 
-            BuildRotMatrixZ(&m_70, obj->bodyRoll);
-            MulMatrix2(&m_30, &m_70);
-            SetGteObjectMatrix(SCRATCH_OBJECT_MATRIX_WORK, obj, &m_70);
+            BuildRotMatrixZ(&modelRot, obj->bodyRoll);
+            MulMatrix2(&bodyView, &modelRot);
+            SetGteObjectMatrix(SCRATCH_OBJECT_MATRIX_WORK, obj, &modelRot);
             g_ScratchRenderMode = lod[1] << 16;
-            SubmitModel(SCRATCHPAD,
-                            (lod[0] < g_ModelBankCount) ? lod[0] : 1);
+            SubmitModel(SCRATCHPAD, (lod[0] < g_ModelBankCount) ? lod[0] : 1);
 
-            BuildRotMatrixZ(&m_10, obj->bodyRoll - obj->bodyRollVelocity);
-            MulMatrix(&m_50, &m_10);
-            MulMatrix(&m_30, &m_10);
-            BuildRotMatrixX(&m_F0, obj->wheelRotation);
-            MulMatrix2(&m_30, &m_F0);
+            BuildRotMatrixZ(&rot, obj->bodyRoll - obj->bodyRollVelocity);
+            MulMatrix(&bodyRot, &rot);
+            MulMatrix(&bodyView, &rot);
+            BuildRotMatrixX(&rearWheelRot, obj->wheelRotation);
+            MulMatrix2(&bodyView, &rearWheelRot);
 
-            BuildRotMatrixY(&m_10, obj->steeringAngle * 2);
-            BuildRotMatrixX(&m_B0[0], obj->wheelRotation);
-            MulMatrix2(&m_10, &m_B0[0]);
-            MulMatrix2(&m_30, &m_B0[0]);
+            BuildRotMatrixY(&rot, obj->steeringAngle * 2);
+            BuildRotMatrixX(&frontWheelRot[0], obj->wheelRotation);
+            MulMatrix2(&rot, &frontWheelRot[0]);
+            MulMatrix2(&bodyView, &frontWheelRot[0]);
 
-            m_B0[1].m[0][0] = -m_B0[0].m[0][0];
-            m_B0[1].m[0][1] = m_B0[0].m[0][1];
-            m_B0[1].m[0][2] = -m_B0[0].m[0][2];
-            m_B0[1].m[1][0] = -m_B0[0].m[1][0];
-            m_B0[1].m[1][1] = m_B0[0].m[1][1];
-            m_B0[1].m[1][2] = -m_B0[0].m[1][2];
-            m_B0[1].m[2][0] = -m_B0[0].m[2][0];
-            m_B0[1].m[2][1] = m_B0[0].m[2][1];
-            m_B0[1].m[2][2] = -m_B0[0].m[2][2];
-            SetGteObjectMatrix(SCRATCH_OBJECT_MATRIX_WORK, obj, &m_F0);
+            frontWheelRot[1].m[0][0] = -frontWheelRot[0].m[0][0];
+            frontWheelRot[1].m[0][1] = frontWheelRot[0].m[0][1];
+            frontWheelRot[1].m[0][2] = -frontWheelRot[0].m[0][2];
+            frontWheelRot[1].m[1][0] = -frontWheelRot[0].m[1][0];
+            frontWheelRot[1].m[1][1] = frontWheelRot[0].m[1][1];
+            frontWheelRot[1].m[1][2] = -frontWheelRot[0].m[1][2];
+            frontWheelRot[1].m[2][0] = -frontWheelRot[0].m[2][0];
+            frontWheelRot[1].m[2][1] = frontWheelRot[0].m[2][1];
+            frontWheelRot[1].m[2][2] = -frontWheelRot[0].m[2][2];
+            SetGteObjectMatrix(SCRATCH_OBJECT_MATRIX_WORK, obj, &rearWheelRot);
             g_ScratchRenderMode = 0;
-            SubmitModel(SCRATCHPAD,
-                            (lod[0] + 3 < g_ModelBankCount) ? (lod[0] + 3) : 1);
+            SubmitModel(SCRATCHPAD, (lod[0] + 3 < g_ModelBankCount) ? (lod[0] + 3) : 1);
 
             for (i = 0; i < 2; i++) {
                 s32 ax = g_TrackRenderTable->models[model].axis0;
                 if (i % 2) {
                     ax = -ax;
                 }
-                v_110[0] = ax;
-                v_110[1] = g_TrackRenderTable->models[model].axis1;
-                v_110[2] = g_TrackRenderTable->models[model].axis2;
-                ApplyMatrix(&m_50, v_110, m_118);
-                m_118[0] += obj->x;
-                m_118[1] += obj->y;
-                m_118[2] += obj->z;
-                SetGteObjectMatrix(SCRATCH_OBJECT_MATRIX_WORK, m_118, &m_B0[i]);
+                wheelOffset[0] = ax;
+                wheelOffset[1] = g_TrackRenderTable->models[model].axis1;
+                wheelOffset[2] = g_TrackRenderTable->models[model].axis2;
+                ApplyMatrix(&bodyRot, wheelOffset, wheelPos);
+                wheelPos[0] += obj->x;
+                wheelPos[1] += obj->y;
+                wheelPos[2] += obj->z;
+                SetGteObjectMatrix(SCRATCH_OBJECT_MATRIX_WORK, wheelPos, &frontWheelRot[i]);
                 g_ScratchRenderMode = 0;
-                SubmitModel(SCRATCHPAD,
-                                (lod[0] + 2 < g_ModelBankCount) ? (lod[0] + 2) : 1);
-                SetLightMatrix(&m_90);
+                SubmitModel(SCRATCHPAD, (lod[0] + 2 < g_ModelBankCount) ? (lod[0] + 2) : 1);
+                SetLightMatrix(&lightMatrix);
             }
         } else if (otDepth < 0x2500) {
-            BuildRotMatrixY(&m_10, 0x800 - obj->angleY);
-            BuildRotMatrixX(&m_50, obj->bodyPitch);
-            MulMatrix2(&m_10, &m_50);
-            MulMatrix0(&g_SceneLightMatrix, &m_50, &m_90);
-            clipHandle = GetTrackZoneBlend(obj->trackProgress);
-            if (clipHandle != 0) {
-                ApplyZoneLighting(clipHandle, &m_90);
+            BuildRotMatrixY(&rot, 0x800 - obj->angleY);
+            BuildRotMatrixX(&bodyRot, obj->bodyPitch);
+            MulMatrix2(&rot, &bodyRot);
+            MulMatrix0(&g_SceneLightMatrix, &bodyRot, &lightMatrix);
+            zoneLight = GetTrackZoneBlend(obj->trackProgress);
+            if (zoneLight != 0) {
+                ApplyZoneLighting(zoneLight, &lightMatrix);
             }
-            SetLightMatrix(&m_90);
+            SetLightMatrix(&lightMatrix);
 
-            BuildRotMatrixZ(&m_10, obj->bodyRoll);
-            MulMatrix2(&m_50, &m_10);
-            MulMatrix2(SCRATCH_VIEW_MATRIX_GTE, &m_10);
-            SetGteObjectMatrix(SCRATCH_OBJECT_MATRIX_WORK, obj, &m_10);
+            BuildRotMatrixZ(&rot, obj->bodyRoll);
+            MulMatrix2(&bodyRot, &rot);
+            MulMatrix2(SCRATCH_VIEW_MATRIX_GTE, &rot);
+            SetGteObjectMatrix(SCRATCH_OBJECT_MATRIX_WORK, obj, &rot);
             g_ScratchRenderMode = lod[1] << 16;
-            SubmitModel(SCRATCHPAD,
-                            (lod[0] + 4 < g_ModelBankCount) ? (lod[0] + 4) : 1);
+            SubmitModel(SCRATCHPAD, (lod[0] + 4 < g_ModelBankCount) ? (lod[0] + 4) : 1);
         }
     }
 
     obj->y += g_TrackRenderTable->models[model].horizon;
     obj->modelY += g_TrackRenderTable->models[model].horizon;
-    if (clipHandle != 0) {
+    if (zoneLight != 0) {
         RestoreColorMatrix();
     }
 }

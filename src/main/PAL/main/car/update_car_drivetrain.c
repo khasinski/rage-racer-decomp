@@ -8,834 +8,454 @@
 #include "game/track_internal.h"
 #include "game/render.h"
 
+/* The PAL release scales down how much a neGcon's wheel angle slows the car. */
+#if defined(VERSION_NTSC)
+#define NEGCON_STEER_DRAG(steer) (steer)
+#else
+#define NEGCON_STEER_DRAG(steer) ((steer) * 5 / 6)
+#endif
 
-/*
- * Note on `gearCurve`: m2c merged two values into one temporary, so it starts
- * out as the per-gear torque curve pointer and is later reused to carry the
- * shift target speed. Splitting it changes the register assignment.
- */
-void UpdateCarDrivetrain(PlayerCarRuntime *carArg) {
-  GearCurveAddress gearCurve;
-  s16 curveModeNow;
-  s16 revLimit;
-  s16 targetGear;
-  s32 bandEnd;
-  s16 bandStart;
-  s16 lossStart;
-  s16 targetGearAgain;
-  int assistArmed;
-  int steeringNonnegative;
-  int secondNonnegative;
-  s16 shiftTimer;
-  s16 shiftTimerNext;
-  s32 assistEnabled;
-  s16 gear;
-  s16 targetGearCheck;
-  s16 leftWheelState;
-  s16 rightWheelState;
-  s16 driveCurveMode;
-  s16 steerBias;
-  s32 camber;
-  s32 bandTorque;
-  s32 lossTorque;
-  s32 shiftRemaining;
-  s32 trackHeadingError;
-  s32 pointIndex;
-  s32 wheelSpeed;
-  s32 lateralOffset;
-  s32 gearTorque;
-  s32 dragProduct;
-  s32 toCentreX;
-  s32 gearTorqueLate;
-  s32 cosCentreAngle;
-  s32 toCentreZ;
-  s32 engineSpeed;
-  s32 engineSpeedLoss;
-  s32 bandIndex;
-  s32 frontLoad;
-  s32 speedForPath;
-  s32 centreAngle;
-  s32 radialDistance;
-  s32 shiftTargetRpm;
-  s32 pointCurveMode;
-  GameCarSpecAddress gearRatioSlot;
-  s32 headingError;
-  s32 shiftMode;
-  s32 gradeScale;
-  s32 sideForce;
-  s32 roadSpeed;
-  s32 arcPointIndex;
-  s32 speedA;
-  s32 torqueShifted;
-  s32 speedB;
-  s32 driveModeLate;
-  s32 loadTorque;
-  s32 driveMode;
-  s32 frontLoadScaled;
-  s32 shiftTargetSpeed;
-  s32 downforceScale;
-  s32 downforce;
-  s32 gripBudget;
-  s32 bandSlot;
-  s32 bandCurve;
-  s32 assistStep;
-#define LOSS_BAND_CURSOR assistStep
-  int shiftTimerActive;
-  s32 lossCurve;
-  s32 dragTerm;
-  s32 slipAngle;
-  s32 accel;
-  s32 bandScale;
-  s32 steerLoad;
-  s32 throttleAccel;
-  s32 gearRatio;
-  s32 *gearRatios;
-  s32 netTorque;
-  s32 gradePenalty;
-  s32 lateralSum;
-  s32 dragBase;
-  s32 camberLean;
-  s32 netTorqueRoundedA;
-  s32 netTorqueRoundedC;
-  s32 lossBelowLimit;
-  s32 shiftedSpeed;
-  s32 netTorqueRoundedB;
-  s32 bandBase;
-  s32 lossBase;
-  s32 throttleTorque;
-  s32 speedScaled;
-  s32 torqueLate;
-  s32 coefficientBase;
-  s32 coefficient;
-  SignedWord wheelSpeedScaled;
-  u16 arcFlags;
-  u16 currentSpeed;
-  u16 steerBiasNext;
-  GameCarDrive *drive;
-  GameTrackArcCenter *arcCentre;
-  GameTrackPoint *trackPoint;
-  GearCurveAddress curveSlot;
-  GameCarSpecAddress specSlot;
-  PlayerCarRuntime *car;
-  GameCarSpecAddress config;
-  GearCurveAddress base;
-  car = carArg;
-  base.rowPointer = g_GearTorqueCurve;
-  config.pointer = g_CarSpec;
-  gear = car->drive.gear;
-  gearRatioSlot.value = config.value + (gear * 4);
-  gearCurve.valuePointer = base.rowPointer[gear].values;
-  gearRatio = gearRatioSlot.pointer->gearLoad[0];
-  drive = &car->drive;
-  if (g_RacePhase < 2)
-  {
-    car->drive.gearDisp = gear;
-    gearRatio = config.pointer->gearLoad[1];
-    gearCurve.valuePointer = base.rowPointer[0].values;
-  }
-  else
-    if ((car->drive.motionState == CAR_MOTION_STANDING_START) && ((car->drive.acceleratorInput.value < 0x40) || (car->drive.brakeInput >= 0x80)))
-  {
-    gearCurve.valuePointer = base.rowPointer[0].values;
-  }
-  leftWheelState = drive->acceleratorLatch;
-  if (leftWheelState == 0)
-  {
-    if (drive->acceleratorInput.value >= 0x85)
-    {
-      drive->acceleratorLatch = 1;
-    }
-  }
-  else
-    if (leftWheelState == 1)
-  {
-    drive->acceleratorLatch = 2;
-  }
-  else
-    if (drive->acceleratorInput.value < 0x7C)
-  {
-    drive->acceleratorLatch = 0;
-  }
-  rightWheelState = drive->brakeLatch;
-  if (rightWheelState == 0)
-  {
-    if (drive->brakeInput >= 0x85)
-    {
-      drive->brakeLatch = 1;
-    }
-  }
-  else
-    if (rightWheelState == 1)
-  {
-    drive->brakeLatch = 2;
-  }
-  else
-    if (drive->brakeInput < 0x7C)
-  {
-    drive->brakeLatch = 0;
-  }
-  frontLoad = drive->acceleratorInput.value * 0x64;
-  frontLoadScaled = frontLoad >> 8;
-  if (frontLoad < 0)
-  {
-    frontLoadScaled = (frontLoad + 0xFF) >> 8;
-  }
-  gripBudget = 0x17C - frontLoadScaled;
-  gripBudget += (drive->brakeInput * 0x64) / 256;
-  if (drive->motionState == CAR_MOTION_TAKEOFF)
-  {
-    driveCurveMode = drive->trackCurveMode;
-    pointCurveMode = g_TrackPoints[car->trackPointIndex].arcRef & 3;
-    if (driveCurveMode != pointCurveMode)
-    {
-      if (driveCurveMode != 0)
-      {
-        steerBiasNext = (u16)drive->trackCurveBias - 1;
-        goto block_29;
-      }
-      if (pointCurveMode == 0)
-      {
-        goto block_27;
-      }
-    }
-    else
-    {
-      block_27:
-      if (drive->trackCurveMode != 0)
-      {
-        steerBiasNext = (u16)drive->trackCurveBias + 2;
-        block_29:
-        drive->trackCurveBias = steerBiasNext;
+/* A corner wider than this counts as the car's reference radius. With a limit
+ * of 0 the measured radius never has any effect. */
+#if defined(VERSION_NTSC) && !defined(VERSION_USA)
+#define MAX_TURN_RADIUS 5049
+#else
+#define MAX_TURN_RADIUS 0
+#endif
 
-      }
+/* Pedal latch: 1 on the frame the pedal goes down, 2 while it stays down. */
+static inline void UpdatePedalLatch(s16 *latch, s16 *input) {
+    if (*latch == 0) {
+        if (*input > 0x84) {
+            *latch = 1;
+        }
+    } else if (*latch == 1) {
+        *latch = 2;
+    } else if (*input < 0x7C) {
+        *latch = 0;
+    }
+}
 
-    }
-    steerBias = drive->trackCurveBias;
-    if (steerBias >= 0x1F)
-    {
-      drive->trackCurveBias = 0x1E;
-    }
-    else if (steerBias < (-0x1E))
-    {
-      drive->trackCurveBias = -0x1E;
-    }
-    gripBudget += g_CarSpec->baseSteeringGrip - drive->trackCurveBias * 0xA;
-    drive->steeringGrip = (s16)gripBudget;
-  }
-  else
-  {
-    trackPoint = &g_TrackPoints[car->trackPointIndex];
-    curveModeNow = drive->trackCurveMode;
-    if ((curveModeNow != (trackPoint->arcRef & 3)) && (curveModeNow != 0))
-    {
-      camber = trackPoint->crossSlope;
-      if (camber < (-0x32))
-      {
-        camber = -0x32;
-      }
-      else
-        if (camber >= 0x33)
-      {
-        camber = 0x32;
-      }
-      if ((g_TrackPoints[car->trackPointIndex].arcRef & 3) == 1)
-      {
-        camberLean = (-(camber * 0x3C)) / 20;
-      }
-      else
-      {
-        camberLean = camber * 3;
-      }
-      gripBudget += camberLean;
-    }
-    drive->steeringGrip = (s16)((drive->steeringGrip + (gripBudget * drive->steeringGripResponse) / 1000) / 2);
-  }
-  gearTorque = gearRatio * drive->engineRpm;
-  steerLoad = 0;
-  loadTorque = drive->drivetrainTorque;
-  netTorque = gearTorque - loadTorque;
-  driveMode = drive->motionState;
-  accel = 0;
-  if (driveMode == 1)
-  {
-    netTorqueRoundedA = netTorque;
-    if (netTorque < 0)
-    {
-      netTorqueRoundedA = netTorque + 0xFFF;
-    }
-    accel = netTorqueRoundedA;
-    accel = accel >> 0xC;
-  }
-  else
-    if (netTorque >= (-0x30D3))
-  {
-    if (netTorque > 0x186A0)
-    {
-      netTorqueRoundedB = netTorque;
-      if (netTorque < 0)
-      {
-        netTorqueRoundedB = netTorque + 0xFF;
-      }
-      accel = ((netTorqueRoundedB >> 8) * 0x46) / 200;
-    }
-  }
-  else
-    if (driveMode == 3)
-  {
-    accel = (gearTorque - loadTorque) / 768;
-  }
-  else
-  {
-    netTorqueRoundedC = netTorque;
-    if (netTorque < 0)
-    {
-      netTorqueRoundedC = netTorque + 0x7FF;
-    }
-    accel = netTorqueRoundedC >> 0xB;
-  }
-  revLimit = config.pointer->revLimit;
-  if (drive->engineRpm >= revLimit)
-  {
-    bandScale = 0;
-    netTorque = ((revLimit - drive->engineRpm) * 4) / 5;
-  }
-  else
-  {
-    bandIndex = drive->engineRpm / 1000;
-    if (bandIndex == 0)
-    {
-      bandBase = 0;
-    }
-    else
-    {
-      bandStart = *((&g_TorqueBandStart) + bandIndex);
-      if (bandStart == 0)
-      {
-        bandBase = 0;
-      }
-      else
-      {
-        bandBase = bandStart - 1;
-      }
-    }
-    bandEnd = g_TorqueBandEnd[bandIndex];
-    bandSlot = bandBase;
-    if (bandSlot < bandEnd)
-    {
-      engineSpeed = drive->engineRpm;
-      curveSlot.value = (bandSlot * 4) + gearCurve.value;
-      specSlot.value = (bandSlot * 4) + config.value;
-      loop_68:
-      bandTorque = specSlot.pointer->torqueBand.values[0];
+/* Steering grip: throttle unloads the front wheels, braking loads them. */
+static inline void UpdateSteeringGrip(PlayerCarRuntime *car, GameCarDrive *drive) {
+    s32 grip;
 
-      if ((engineSpeed >= bandTorque) && ((gearCurve.value = specSlot.pointer->torqueBand.values[1], (gearCurve.value < engineSpeed) == 0)))
-      {
-        s32 *curveValues = curveSlot.valuePointer;
-        bandCurve = gearCurve.value - bandTorque;
-        if (bandCurve <= 0)
-        {
-          bandCurve = 1;
-        }
-        frontLoadScaled = (engineSpeed - bandTorque) * curveValues[1];
-        frontLoadScaled += (gearCurve.value - engineSpeed) * curveValues[0];
-        netTorque = frontLoadScaled / (bandCurve * 0xA);
-      }
-      else
-      {
-        curveSlot.valuePointer++;
-        bandSlot += 1;
-        specSlot.wordPointer++;
-        if (bandSlot < bandEnd)
-        {
-          goto loop_68;
-        }
-      }
-    }
-    if (netTorque < 0)
-    {
-      netTorque = 0;
-    }
-    if (bandIndex == 0)
-    {
-      lossBase = 0;
-    }
-    else
-    {
-      lossStart = *((&g_TorqueLossBandStart) + bandIndex);
-      lossBase = 0;
-      if (lossStart != 0)
-      {
-        lossBase = lossStart - 1;
-      }
-    }
-    bandEnd = g_TorqueLossBandEnd[bandIndex];
-    LOSS_BAND_CURSOR = lossBase;
-    bandScale = 0;
-    if (LOSS_BAND_CURSOR < bandEnd)
-    {
-      engineSpeedLoss = drive->engineRpm;
-      gearCurve.value = (LOSS_BAND_CURSOR * 4) + config.value;
-      loop_83:
-      lossTorque = gearCurve.specPointer->torqueLossRpm[0];
+    grip = 380 - drive->acceleratorInput.value * 100 / 256;
+    grip += drive->brakeInput * 100 / 256;
+    if (drive->motionState == CAR_MOTION_TAKEOFF) {
+        s32 curve = g_TrackPoints[car->trackPointIndex].arcRef & 3;
 
-      if (engineSpeedLoss >= lossTorque)
-      {
-        curveSlot.value = gearCurve.specPointer->torqueLossRpm[1];
-        LOSS_BAND_CURSOR += 1;
-        if (curveSlot.value >= engineSpeedLoss)
-        {
-          lossCurve = curveSlot.value - lossTorque;
-          if (lossCurve <= 0)
-          {
-            lossCurve = 1;
-          }
-          bandScale = (((engineSpeedLoss - lossTorque) * gearCurve.specPointer->torqueLossValue[1]) + ((curveSlot.value - engineSpeedLoss) * gearCurve.specPointer->torqueLossValue[0])) / lossCurve;
-          lossBelowLimit = bandScale < 0x64;
+        if (drive->trackCurveMode != curve && drive->trackCurveMode != 0) {
+            drive->trackCurveBias--;
+        } else if (drive->trackCurveMode == curve || curve == 0) {
+            if (drive->trackCurveMode != 0) {
+                drive->trackCurveBias += 2;
+            }
         }
-        else
-        {
-          goto block_89;
+        if (drive->trackCurveBias > 30) {
+            drive->trackCurveBias = 30;
+        } else if (drive->trackCurveBias < -30) {
+            drive->trackCurveBias = -30;
         }
-      }
-      else
-      {
-        LOSS_BAND_CURSOR = LOSS_BAND_CURSOR + 1;
-        block_89:
-        gearCurve.valuePointer++;
+        grip += g_CarSpec->baseSteeringGrip - drive->trackCurveBias * 10;
+        drive->steeringGrip = grip;
+    } else {
+        if (drive->trackCurveMode != (g_TrackPoints[car->trackPointIndex].arcRef & 3) &&
+            drive->trackCurveMode != 0) {
+            s32 camber = g_TrackPoints[car->trackPointIndex].crossSlope;
 
-        if (LOSS_BAND_CURSOR >= bandEnd)
-        {
-          goto block_90;
+            if (camber < -50) {
+                camber = -50;
+            } else if (camber > 50) {
+                camber = 50;
+            }
+            if ((g_TrackPoints[car->trackPointIndex].arcRef & 3) == 1) {
+                grip += -(camber * 60) / 20;
+            } else {
+                grip += camber * 60 / 20;
+            }
         }
-        goto loop_83;
-      }
+        drive->steeringGrip = (drive->steeringGrip + grip * drive->steeringGripResponse / 1000) / 2;
     }
-    else
-    {
-      block_90:
-      lossBelowLimit = bandScale < 0x64;
+}
 
-    }
-    if (lossBelowLimit == 0)
-    {
-      bandScale = 0x64;
-    }
-    else
-      if (bandScale <= 0)
-    {
-      bandScale = 0;
-    }
-    if ((drive->gear == 1) && (drive->engineRpm < g_CarSpec->redline))
-    {
-      bandScale *= 2;
-    }
-  }
-  shiftMode = drive->motionState;
-  if ((shiftMode == 1) || (shiftMode == 3))
-  {
-    drive->jumpTimer = 0;
-    drive->clutch = 0;
-  }
-  else
-  {
-    if (shiftMode == 2)
-    {
-      shiftTimer = drive->jumpTimer;
-      shiftTimerActive = shiftTimer >= 0;
-      if (shiftTimerActive)
-      {
-        shiftTimerNext = shiftTimer - 1;
-        drive->jumpTimer = shiftTimerNext;
-        accel = 0;
-        if (shiftTimerNext < 0)
-        {
-          drive->jumpTimer = 0;
-        }
-        targetGear = drive->gear;
-        if (drive->gearDisp != targetGear)
-        {
-          gearRatios = g_CarSpec->gearRatio;
-          shiftTargetRpm = (((car->speed * 0xA0) / 1168) * 0x2710) /
-                           gearRatios[targetGear];
-          currentSpeed = (u16)drive->engineRpm;
-          g_ShiftTargetRpm = shiftTargetRpm;
-          drive->shiftRpmDelta = (s16)((u16)g_ShiftTargetRpm - currentSpeed);
-        }
-        bandEnd = drive->shiftRpmDelta * drive->jumpTimer / 20;
-        shiftedSpeed = bandEnd;
-        shiftedSpeed = shiftedSpeed + g_ShiftTargetRpm;
-        goto block_129;
-      }
-    }
-    targetGearAgain = drive->gear;
-    if (drive->gearDisp != targetGearAgain)
-    {
-      gearRatios = config.pointer->gearRatio;
-      gearCurve.value = (car->speed * 0x2710) /
-                            (gearRatios[targetGearAgain] * 0x490 / 160);
-      wheelSpeed = (u16)car->acceleration;
-      wheelSpeedScaled.value = wheelSpeed;
-      assistEnabled = drive->manual;
-      drive->engineLoad = wheelSpeedScaled.value;
-      g_ShiftTargetSpeed = gearCurve.value;
-      if (assistEnabled != 0)
-      {
-        targetGearCheck = drive->gear;
-        if ((drive->gearDisp < targetGearCheck) && (g_RoadGrade < 0))
-        {
-          if (targetGearCheck < 4)
-          {
-            goto grade_adjust_done;
-          }
-          if (targetGearCheck == 4)
-          {
-            gradePenalty = (-g_RoadGrade) / 120;
-      wheelSpeedScaled.unsignedValue <<= 16;
-            wheelSpeedScaled.value >>= 16;
-          }
-          else
-            if (targetGearCheck == 5)
-          {
-            gradePenalty = (-g_RoadGrade) / 48;
-      wheelSpeedScaled.unsignedValue <<= 16;
-            wheelSpeedScaled.value >>= 16;
-          }
-          else
-            if (targetGearCheck >= 6)
-          {
-            gradePenalty = (g_RoadGrade * (-7)) / 240;
-        wheelSpeedScaled.unsignedValue <<= 16;
-            wheelSpeedScaled.value >>= 16;
-          }
-          else
-          {
-            goto grade_adjust_done;
-          }
-          gradeScale = 0x64 - gradePenalty;
-          drive->engineLoad = (u16)((wheelSpeedScaled.value * gradeScale) / 100);
-          g_ShiftTargetSpeed = (gradeScale * gearCurve.value) / 100;
-        }
-      }
-grade_adjust_done:
-      shiftTargetSpeed = g_ShiftTargetSpeed;
+/* Hand over to the handler of the current motion state; no movement before the start. */
+static inline void RunMotionState(PlayerCarRuntime *car, GameCarDrive *drive) {
+    if (g_RacePhase >= 2) {
+        s32 motionState = drive->motionState;
 
-      accel = 0;
-      if (drive->gearDisp > drive->gear)
-      {
-        shiftTargetSpeed += 0x1F4;
-      }
-      g_ShiftTargetSpeed = shiftTargetSpeed;
-      {
-        u16 targetSpeed = (u16) g_ShiftTargetSpeed;
-        u16 currentSpeed = (u16)drive->engineRpm;
-        drive->clutch = 0xA;
-        drive->drivetrainCoupled = 0;
-        drive->shiftSpeedDelta = (s16)(targetSpeed - currentSpeed);
-      }
+        switch (motionState) {
+        case CAR_MOTION_DRIVING:
+            UpdateCarDriving(car);
+            break;
+        case CAR_MOTION_TAKEOFF:
+            UpdateCarLaunch(car);
+            break;
+        case CAR_MOTION_AIRBORNE:
+            UpdateCarAirborne(car);
+            break;
+        case CAR_MOTION_STANDING_START:
+            UpdateCarStandingStart(car);
+            break;
+        }
+    } else {
+        car->speed = 0;
     }
-    else
-    {
-      {
-        s32 countdown = --drive->clutch;
-      if (((s16) countdown) <= 0)
-      {
+}
+
+/* Radius of the corner the car is in, or the reference radius on a straight. */
+static inline s32 GetTurnRadius(PlayerCarRuntime *car) {
+    s32 radius;
+    s32 arc;
+    u16 arcRef = g_TrackPoints[car->trackPointIndex].arcRef;
+
+    arc = arcRef & 3;
+    if (arc > 0) {
+        GameTrackArcCenter *centre = &g_TrackArcCenters[(s16)arcRef >> 4];
+        s32 dx = car->x - centre->x;
+        s32 dz = car->z - centre->z;
+        s32 angle = Atan2(dx, dz);
+
+        radius = (rcos(angle) * dx + rsin(angle) * dz) / 4096;
+    } else {
+        radius = g_CarSpec->referenceTurnRadius * 100;
+    }
+    if (radius > MAX_TURN_RADIUS) {
+        radius = g_CarSpec->referenceTurnRadius * 100;
+    }
+    if (radius <= 0) {
+        radius = g_CarSpec->referenceTurnRadius * 100;
+    }
+    return radius;
+}
+
+/* The gear changed: cut the drive and aim the revs at the new gear. */
+static inline void BeginGearShift(PlayerCarRuntime *car, GameCarDrive *drive, GameCarSpec *spec) {
+    s32 *gearRatio = spec->gearRatio;
+    s32 targetSpeed;
+    s16 load;
+
+    g_ShiftTargetSpeed = car->speed * 10000 / (gearRatio[drive->gear] * 1168 / 160);
+    load = car->acceleration;
+    drive->engineLoad = load;
+    if (drive->manual != 0 && drive->gearDisp < drive->gear && g_RoadGrade < 0) {
+        /* Shifting up on a climb costs speed in the high gears. */
+        if (drive->gear >= 4) {
+            if (drive->gear == 4) {
+                drive->engineLoad = load * (100 - -g_RoadGrade / 120) / 100;
+                g_ShiftTargetSpeed = (100 - -g_RoadGrade / 120) * g_ShiftTargetSpeed / 100;
+            } else if (drive->gear == 5) {
+                drive->engineLoad = load * (100 - -g_RoadGrade / 48) / 100;
+                g_ShiftTargetSpeed = (100 - -g_RoadGrade / 48) * g_ShiftTargetSpeed / 100;
+            } else if (drive->gear >= 6) {
+                drive->engineLoad = load * (100 - g_RoadGrade * -7 / 240) / 100;
+                g_ShiftTargetSpeed = (100 - g_RoadGrade * -7 / 240) * g_ShiftTargetSpeed / 100;
+            }
+        }
+    }
+    targetSpeed = g_ShiftTargetSpeed;
+    if (drive->gearDisp > drive->gear) {
+        targetSpeed += 500;
+    }
+    g_ShiftTargetSpeed = targetSpeed;
+    drive->shiftSpeedDelta = g_ShiftTargetSpeed - drive->engineRpm;
+    drive->clutch = 10;
+    drive->drivetrainCoupled = 0;
+}
+
+/* Slide the revs to the new gear's speed, then reconnect the drive. */
+static inline void ContinueGearShift(GameCarDrive *drive) {
+    drive->clutch--;
+    if (drive->clutch <= 0) {
         drive->drivetrainCoupled = 1;
         drive->engineLoad = 0;
         drive->clutch = 0;
-      }
-      else
-        if (drive->manual != 0)
-      {
-        drive->engineRpm = g_ShiftTargetSpeed - drive->shiftSpeedDelta * (s16)countdown / 15;
-      }
-      else
-      {
-        shiftRemaining = drive->shiftSpeedDelta * (s16)countdown;
-        lossBase = shiftRemaining / 10;
-        drive->engineRpm = g_ShiftTargetSpeed - lossBase;
-        goto shift_interpolation_done;
-        block_129:
-        drive->engineRpm = shiftedSpeed;
-shift_interpolation_done:
+    } else if (drive->manual != 0) {
+        drive->engineRpm = g_ShiftTargetSpeed - drive->shiftSpeedDelta * drive->clutch / 15;
+    } else {
+        drive->engineRpm = g_ShiftTargetSpeed - drive->shiftSpeedDelta * drive->clutch / 10;
+    }
+}
 
-      }
-      }
+/* In the air the revs glide towards the speed of the selected gear. */
+static inline void UpdateAirborneRpm(PlayerCarRuntime *car, GameCarDrive *drive) {
+    drive->jumpTimer--;
+    if (drive->jumpTimer < 0) {
+        drive->jumpTimer = 0;
     }
-  }
-  throttleTorque = netTorque * drive->acceleratorInput.value * drive->drivetrainCoupled;
-  if (throttleTorque < 0)
-  {
-    throttleTorque += 0xFF;
-  }
-  throttleAccel = throttleTorque >> 8;
-  if (g_GripLossTimer > 0)
-  {
-    g_GripLossTimer -= 1;
-  }
-  else
-  {
-    g_GripLossTimer = 0;
-  }
-  if (car->shiftState == 0)
-  {
-    steerLoad += drive->engineRpm / 256;
-  }
-  accel += drive->brakeInput * drive->engineRpm / 8192;
-  if (netTorque > 0)
-  {
-    if (drive->acceleratorInput.value < 0x7F)
-    {
-      accel += netTorque / 2;
+    if (drive->gearDisp != drive->gear) {
+        s32 *gearRatio = g_CarSpec->gearRatio;
+
+        g_ShiftTargetRpm = car->speed * 160 / 1168 * 10000 / gearRatio[drive->gear];
+        drive->shiftRpmDelta = g_ShiftTargetRpm - drive->engineRpm;
     }
-  }
-  else
-  {
-    accel -= netTorque / 2;
-  }
-  headingError = GetAngleDistance(car->bodyYaw, car->headingAngle, gearCurve.value, curveSlot.value);
-  drive->steeringLoadAngle = headingError;
-  if (headingError >= 0x401)
-  {
-    drive->steeringLoadAngle = 0x800 - headingError;
-  }
-  steerLoad += drive->steeringLoadAngle / 256;
-  if ((drive->motionState != CAR_MOTION_TAKEOFF) && (g_PadType == 0x41))
-  {
-    assistStep = g_CarSpec->negconSteeringAssistScale * drive->steeringGripResponse / 1000;
-    if (assistStep <= 0)
-    {
-      assistStep = 1;
-    }
-    shiftRemaining = drive->steerPos;
-    assistArmed = shiftRemaining >= 0;
-    if (assistArmed)
-    {
-      steerLoad += ((shiftRemaining * 5) / 6) / assistStep;
-    }
-    else
-    {
-      steerLoad -= ((shiftRemaining * 5) / 6) / assistStep;
-    }
-  }
-  trackHeadingError = GetAngleDistance(car->headingAngle,
-                                       0xC00 - g_TrackPoints[car->trackPointIndex].angle);
-  frontLoadScaled = trackHeadingError;
-  pointIndex = car->trackPointIndex;
-  lateralOffset = car->segmentFraction;
-  engineSpeed = g_TrackPoints[pointIndex].surfacePitch * (0x400 - lateralOffset);
-  pointIndex += 1;
-  lateralSum = engineSpeed +
-               g_TrackPoints[pointIndex % g_TrackPointCount].surfacePitch * lateralOffset;
-  secondNonnegative = lateralSum >= 0;
-  if (!secondNonnegative)
-  {
-    lateralSum += 0x3FF;
-  }
-  slipAngle = lateralSum >> 0xA;
-  dragProduct = slipAngle * rcos(frontLoadScaled);
-  slipAngle = dragProduct >> 0xC;
-  if (dragProduct < 0)
-  {
-    slipAngle = (dragProduct + 0xFFF) >> 0xC;
-  }
-  if (slipAngle < (-0xEE))
-  {
-    slipAngle = -0xEE;
-  }
-  else
-    if (slipAngle >= 0xEF)
-  {
-    slipAngle = 0xEE;
-  }
-  sideForce = (-rsin(slipAngle)) * 0x708;
-  g_RoadGrade = slipAngle;
-  frontLoadScaled = sideForce / 0xA000;
-  steeringNonnegative = slipAngle >= 0;
-  if (!steeringNonnegative)
-  {
-    steerLoad += frontLoadScaled;
-  }
-  else
-  {
-    steerLoad += frontLoadScaled / 10;
-  }
-  if ((g_RacePhase == 2) && (drive->motionState == CAR_MOTION_STANDING_START))
-  {
-    steerLoad += (g_StandingStartSpin & 0x1F) * 5;
-  }
-  {
-    s32 counter = g_DriveBoostTimer;
-    if (counter > 0)
-    {
-      s32 baseValue = steerLoad + 0xC8;
-      steerLoad = baseValue + (counter * 0x14);
-      g_DriveBoostTimer = counter - 1;
-    }
-  }
-  if (drive->motionState == CAR_MOTION_TAKEOFF)
-  {
-    throttleAccel = (throttleAccel * 4) / 5;
-  }
-  shiftTargetSpeed = (roadSpeed = car->speed * 0xA0 / 1168);
-  dragBase = g_CarSpec->speedDragDivisor * 0x3E8;
-  dragTerm = dragBase / ((s16) g_DragScale);
-  if (dragTerm <= 0)
-  {
-    dragTerm = 1;
-  }
-  steerLoad += (roadSpeed * roadSpeed) / dragTerm;
-  g_DragScale = 0x3E8;
-  if (car->shiftState == 0)
-  {
-    steerLoad = (steerLoad * (0x64 - bandScale)) / 100;
-  }
-  else
-  {
-    throttleAccel *= 2;
-    steerLoad = 0;
-  }
-  if ((drive->jumpTimer <= 0) && (drive->clutch <= 0))
-  {
-    drive->engineRpm = throttleAccel - accel - steerLoad + drive->engineRpm;
-  }
-  speedForPath = drive->engineRpm;
-  if (speedForPath < 0)
-  {
-    drive->engineRpm = 0;
-  }
-  else
-    if (speedForPath >= 0x3A99)
-  {
-    drive->engineRpm = 0x3A98;
-  }
-  gearTorqueLate = gearRatio * drive->engineRpm;
-  drive->drivetrainTorque = gearTorqueLate;
-  if (drive->motionState == CAR_MOTION_TAKEOFF)
-  {
-    arcPointIndex = car->trackPointIndex;
-    arcFlags = g_TrackPoints[arcPointIndex].arcRef;
-    dragBase = arcFlags % 4;
-    if (dragBase > 0)
-    {
-      arcCentre = &g_TrackArcCenters[(s16)arcFlags >> 4];
-      toCentreX = car->x - arcCentre->x;
-      toCentreZ = car->z - arcCentre->z;
-      centreAngle = Atan2(toCentreX, toCentreZ);
-      cosCentreAngle = rcos(centreAngle);
-      radialDistance = (cosCentreAngle * toCentreX) + (rsin(centreAngle) * toCentreZ);
-      frontLoadScaled = radialDistance >> 0xC;
-      if (radialDistance < 0)
-      {
-        frontLoadScaled = (radialDistance + 0xFFF) >> 0xC;
-      }
-    }
-    else
-    {
-      frontLoadScaled = (g_CarSpec->referenceTurnRadius) * 0x64;
-    }
-    if ((frontLoadScaled <= 0) || ((downforceScale = (g_CarSpec->referenceTurnRadius) * 0x64, downforceScale <= 0)))
-    {
-      downforceScale = (g_CarSpec->referenceTurnRadius) * 0x64;
-    }
-    downforce = (g_CarSpec->referenceTurnRadius * 0x64) / downforceScale;
-    if (downforce <= 0)
-    {
-      downforce = 1;
-    }
-    dragTerm = drive->brakeInput * 0x14;
-    coefficientBase = 0x26FC - downforce;
-    coefficient = coefficientBase - (steerLoad * 2);
-    if (dragTerm < 0)
-    {
-      dragTerm += 0xFF;
-    }
-    car->speed = (coefficient - (dragTerm >> 8)) * car->speed / 10000;
-    arcPointIndex = drive->drivetrainTorque;
-    if (arcPointIndex < 0)
-    {
-      arcPointIndex += 0x1FFFFF;
-    }
-    dragBase = arcPointIndex >> 0x15;
-    car->acceleration = dragBase;
-  }
-  else
-  {
-    if (car->shiftState != 0)
-    {
-      speedA = car->speed;
-      car->acceleration = 0;
-      speedScaled = (speedA * 0x3E7) / 1000;
-    }
-    else
-    {
-      if (drive->clutch > 0)
-      {
+    drive->engineRpm = drive->shiftRpmDelta * drive->jumpTimer / 20 + g_ShiftTargetRpm;
+}
+
+/* Acceleration from the drive torque; none reaches the wheels mid-shift. */
+static inline void UpdateGroundedSpeed(PlayerCarRuntime *car, GameCarDrive *drive) {
+    if (drive->clutch > 0) {
         car->acceleration = drive->engineLoad;
-      }
-      else
-      {
-        torqueLate = gearTorqueLate;
-        if (drive->jumpTimer > 0)
-        {
-          car->acceleration = drive->engineLoad;
+    } else if (drive->jumpTimer > 0) {
+        car->acceleration = drive->engineLoad;
+    } else {
+        car->acceleration = drive->drivetrainTorque / 0x20000;
+        if (drive->manual == 0) {
+            car->acceleration = car->acceleration * g_CarSpec->automaticAccelerationScale / 1000;
         }
-        else
-        {
-          if (torqueLate < 0)
-          {
-            torqueLate += 0x1FFFF;
-          }
-          torqueShifted = torqueLate >> 0x11;
-          car->acceleration = torqueShifted;
-          if (drive->manual == 0)
-          {
-            car->acceleration = g_CarSpec->automaticAccelerationScale * torqueShifted / 1000;
-          }
-        }
-      }
-      if (g_GripLossTimer > 0)
-      {
+    }
+    if (g_GripLossTimer > 0) {
         car->acceleration /= 2;
-      }
-      speedB = car->speed;
-      speedScaled = (speedB * 0x5E) / 100;
     }
-    car->speed = speedScaled;
-  }
-  if (car->speed < 8)
-  {
-    car->headingAngle = car->bodyYaw;
-  }
-  if (g_RacePhase >= 2)
-  {
-    driveModeLate = drive->motionState;
-    switch (driveModeLate)
+    car->speed = car->speed * 94 / 100;
+}
+
+/* Per-frame engine, gearbox and speed update of the player's car. */
+void UpdateCarDrivetrain(PlayerCarRuntime *car) {
+    GameCarDrive *drive = &car->drive;
+    GameCarSpec *spec = g_CarSpec;
+    s32 *torqueCurve = g_GearTorqueCurve[car->drive.gear].values;
+    s32 *gearLoads = spec->gearLoad;
+    s32 gearLoad = gearLoads[car->drive.gear];
+    s32 resistance;
+    s32 torque;
+    s32 rpmLoss;
+    s32 lossScale;
+    s32 rpmGain;
+    s32 dragDivisor;
+    s32 pitch;
+    s32 value; /* angle, slope force, then corner drag */
+    s32 i;
+    s32 unused[8];
+
+    if (g_RacePhase < 2) {
+        /* Before the start the engine revs freely on its own curve. */
+        car->drive.gearDisp = car->drive.gear;
+        gearLoad = spec->gearLoad[1];
+        torqueCurve = g_GearTorqueCurve[0].values;
+    } else if (car->drive.motionState == CAR_MOTION_STANDING_START &&
+               (car->drive.acceleratorInput.value < 0x40 || car->drive.brakeInput >= 0x80)) {
+        torqueCurve = g_GearTorqueCurve[0].values;
+    }
+
+    UpdatePedalLatch(&drive->acceleratorLatch, &drive->acceleratorInput.value);
+    UpdatePedalLatch(&drive->brakeLatch, &drive->brakeInput);
+    UpdateSteeringGrip(car, drive);
+
+    /* The gap between the engine's and the wheels' torque drags the revs. */
+    torque = gearLoad * drive->engineRpm - drive->drivetrainTorque;
+    resistance = 0;
+    rpmLoss = 0;
+    if (drive->motionState == CAR_MOTION_TAKEOFF) {
+        rpmLoss = torque / 4096;
+    } else if (torque >= -12499) {
+        if (torque > 100000) {
+            rpmLoss = torque / 256 * 70 / 200;
+        }
+    } else if (drive->motionState == CAR_MOTION_STANDING_START) {
+        rpmLoss = torque / 768;
+    } else {
+        rpmLoss = torque / 2048;
+    }
+
+    if (drive->engineRpm >= spec->revLimit) {
+        lossScale = 0;
+        torque = (spec->revLimit - drive->engineRpm) * 4 / 5;
+    } else {
+        s32 rpmBand = drive->engineRpm / 1000;
+        s32 first;
+        s32 last;
+
+        if (rpmBand == 0 || g_TorqueBandEnd[rpmBand - 1] == 0) {
+            first = 0;
+        } else {
+            first = g_TorqueBandEnd[rpmBand - 1] - 1;
+        }
+        last = g_TorqueBandEnd[rpmBand];
+        for (i = first; i < last; i++) {
+            if (drive->engineRpm >= spec->torqueBand.values[i] &&
+                drive->engineRpm <= spec->torqueBand.values[i + 1]) {
+                s32 width = spec->torqueBand.values[i + 1] - spec->torqueBand.values[i];
+
+                if (width <= 0) {
+                    width = 1;
+                }
+                torque = ((drive->engineRpm - spec->torqueBand.values[i]) * torqueCurve[i + 1] +
+                          (spec->torqueBand.values[i + 1] - drive->engineRpm) * torqueCurve[i]) /
+                         (width * 10);
+                break;
+            }
+        }
+        if (torque < 0) {
+            torque = 0;
+        }
+
+        if (rpmBand == 0) {
+            first = 0;
+        } else {
+            first = 0;
+            if (g_TorqueLossBandEnd[rpmBand - 1] != 0) {
+                first = g_TorqueLossBandEnd[rpmBand - 1] - 1;
+            }
+        }
+        last = g_TorqueLossBandEnd[rpmBand];
+        lossScale = 0;
+        for (i = first; i < last; i++) {
+            if (drive->engineRpm >= spec->torqueLossRpm[i] &&
+                drive->engineRpm <= spec->torqueLossRpm[i + 1]) {
+                s32 width = spec->torqueLossRpm[i + 1] - spec->torqueLossRpm[i];
+
+                if (width <= 0) {
+                    width = 1;
+                }
+                lossScale = ((drive->engineRpm - spec->torqueLossRpm[i]) * spec->torqueLossValue[i + 1] +
+                             (spec->torqueLossRpm[i + 1] - drive->engineRpm) * spec->torqueLossValue[i]) /
+                            width;
+                break;
+            }
+        }
+        if (lossScale >= 100) {
+            lossScale = 100;
+        } else if (lossScale <= 0) {
+            lossScale = 0;
+        }
+        if (drive->gear == 1 && drive->engineRpm < g_CarSpec->redline) {
+            lossScale *= 2;
+        }
+    }
+
+    if (drive->motionState == CAR_MOTION_TAKEOFF || drive->motionState == CAR_MOTION_STANDING_START) {
+        drive->jumpTimer = 0;
+        drive->clutch = 0;
+    } else if (drive->motionState == CAR_MOTION_AIRBORNE && drive->jumpTimer >= 0) {
+        rpmLoss = 0;
+        UpdateAirborneRpm(car, drive);
+    } else if (drive->gearDisp != drive->gear) {
+        BeginGearShift(car, drive, spec);
+        rpmLoss = 0;
+    } else {
+        ContinueGearShift(drive);
+    }
+
+    rpmGain = torque * drive->acceleratorInput.value * drive->drivetrainCoupled / 256;
+    if (g_GripLossTimer > 0) {
+        g_GripLossTimer--;
+    } else {
+        g_GripLossTimer = 0;
+    }
+    if (car->shiftState == 0) {
+        resistance += drive->engineRpm / 256;
+    }
+    rpmLoss += drive->brakeInput * drive->engineRpm / 8192;
+    if (torque > 0) {
+        if (drive->acceleratorInput.value < 0x7F) {
+            rpmLoss += torque / 2;
+        }
+    } else {
+        rpmLoss -= torque / 2;
+    }
+
+    /* Sliding sideways and turning the wheel both slow the car down. */
+    drive->steeringLoadAngle = GetAngleDistance(car->bodyYaw, car->headingAngle);
+    if (drive->steeringLoadAngle > 0x400) {
+        drive->steeringLoadAngle = 0x800 - drive->steeringLoadAngle;
+    }
+    resistance += drive->steeringLoadAngle / 256;
+    if (drive->motionState != CAR_MOTION_TAKEOFF && g_PadType == 0x41) {
+        s32 assist = g_CarSpec->negconSteeringAssistScale * drive->steeringGripResponse / 1000;
+
+        if (assist <= 0) {
+            assist = 1;
+        }
+        if (drive->steerPos >= 0) {
+            resistance += NEGCON_STEER_DRAG(drive->steerPos) / assist;
+        } else {
+            resistance -= NEGCON_STEER_DRAG(drive->steerPos) / assist;
+        }
+    }
+
+    /* Road grade under the car, along its heading. */
+    value = GetAngleDistance(car->headingAngle, 0xC00 - g_TrackPoints[car->trackPointIndex].angle);
+    pitch = (g_TrackPoints[car->trackPointIndex].surfacePitch * (0x400 - car->segmentFraction) +
+             g_TrackPoints[(car->trackPointIndex + 1) % g_TrackPointCount].surfacePitch *
+                 car->segmentFraction) /
+            1024;
+    pitch = pitch * rcos(value) / 4096;
+    if (pitch < -238) {
+        pitch = -238;
+    } else if (pitch > 238) {
+        pitch = 238;
+    }
+    value = -rsin(pitch) * 1800 / 0xA000;
+    g_RoadGrade = pitch;
+    if (pitch < 0) {
+        resistance += value;
+    } else {
+        resistance += value / 10;
+    }
+
+    if (g_RacePhase == 2 && drive->motionState == CAR_MOTION_STANDING_START) {
+        resistance += (g_StandingStartSpin & 0x1F) * 5;
+    }
+    if (g_DriveBoostTimer > 0) {
+        resistance += g_DriveBoostTimer * 20 + 200;
+        g_DriveBoostTimer--;
+    }
+    if (drive->motionState == CAR_MOTION_TAKEOFF) {
+        rpmGain = rpmGain * 4 / 5;
+    }
+
+    /* Air drag grows with the square of the speed. */
     {
-      case 0:
-        UpdateCarDriving(car, dragTerm);
-        break;
+        s32 roadSpeed = car->speed * 160 / 1168;
 
-      case 1:
-        UpdateCarLaunch(car, dragTerm);
-        break;
-
-      case 2:
-        UpdateCarAirborne(car, dragTerm);
-        break;
-
-      case 3:
-        UpdateCarStandingStart(car, dragTerm);
-        break;
-
+        dragDivisor = g_CarSpec->speedDragDivisor * 1000 / g_DragScale;
+        if (dragDivisor <= 0) {
+            dragDivisor = 1;
+        }
+        resistance += roadSpeed * roadSpeed / dragDivisor;
+    }
+    g_DragScale = 1000;
+    if (car->shiftState == 0) {
+        resistance = resistance * (100 - lossScale) / 100;
+    } else {
+        rpmGain *= 2;
+        resistance = 0;
     }
 
-  }
-  else
-  {
-    car->speed = 0;
-  }
-  if (car->speed < 8)
-  {
-    car->headingAngle = car->bodyYaw;
-  }
+    if (drive->jumpTimer <= 0 && drive->clutch <= 0) {
+        drive->engineRpm += rpmGain - rpmLoss - resistance;
+    }
+    if (drive->engineRpm < 0) {
+        drive->engineRpm = 0;
+    } else if (drive->engineRpm > 15000) {
+        drive->engineRpm = 15000;
+    }
+    drive->drivetrainTorque = gearLoad * drive->engineRpm;
+
+    if (drive->motionState == CAR_MOTION_TAKEOFF) {
+        s32 speedScale;
+        s32 radius = GetTurnRadius(car);
+
+        value = g_CarSpec->referenceTurnRadius * 100 / radius;
+        if (value <= 0) {
+            value = 1;
+        }
+        speedScale = 9980 - value;
+        car->speed = (speedScale - resistance * 2 - drive->brakeInput * 20 / 256) * car->speed / 10000;
+        car->acceleration = drive->drivetrainTorque / 0x200000;
+    } else if (car->shiftState != 0) {
+        car->acceleration = 0;
+        car->speed = car->speed * 999 / 1000;
+    } else {
+        UpdateGroundedSpeed(car, drive);
+    }
+
+    if (car->speed < 8) {
+        car->headingAngle = car->bodyYaw;
+    }
+    RunMotionState(car, drive);
+    if (car->speed < 8) {
+        car->headingAngle = car->bodyYaw;
+    }
 }

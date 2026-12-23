@@ -82,14 +82,24 @@ s32 WriteMemoryCardSaveSlot(s32 slot, GameSaveHeaderRow *header) {
     u8 block1[MC_BLOCK_SIZE];
     s32 i;
 
+#if !defined(VERSION_JAP10)
+    /* New in the 1.1 revision, kept by PAL: 1.0 wrote whatever the stack
+     * held into the padding of the first card block. */
     for (i = 0x1FF; i >= 0; i--) {
         block0[i] = 0;
     }
+#endif
 
     GameMenuLoadPhase = 0x1000;
     return WriteMemoryCardSaveFile(
         g_SaveFilePath + slot * 0x1A,
+#if defined(VERSION_PAL)
         g_SaveTitleSjis + slot * 0x46,
+#elif defined(VERSION_USA)
+        g_SaveTitleSjis + slot * 0x3C,
+#else
+        g_SaveTitleSjis + slot * 0x32,
+#endif
         block0,
         header,
         block1);

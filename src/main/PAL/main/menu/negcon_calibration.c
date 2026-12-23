@@ -30,20 +30,36 @@ void DrawNegconSteerPlayScreen(void) {
     s32 y;
 
     unused = g_NegconSteerPlayUvQuad;
+#if !defined(VERSION_JAPAN)
     DrawSpriteString(0x18, 0x30, g_MsgNegconSteerPlay, 0x7F81);
+#endif
     ot = g_DrawBuffer + 0xCC;
     prim = SCRATCH_PRIM_CURSOR_AS(u8);
     prim = DrawLeftArrow(ot, prim, 0x28, 0xE0, g_NegconSteerPlay != 0);
     prim = DrawRightArrow(ot, prim, 0x108, 0xE0, g_NegconSteerPlay != 3);
     prim = GameQueueSpriteTrans(
+#if !defined(VERSION_JAPAN)
         ot, prim, 0x70, 0x30, 0xC, 0x18, 0x8C, 0x18, 0x7F81);
+#else
+        ot, prim, 0x18, 0x30, 0x3C, 0x18, 0, 0, 0x7F81);
+    prim = GameQueueSpriteTrans(
+        ot, prim, 0x50, 0x30, 0x40, 0x18, 0x58, 0x18, 0x7F81);
+#endif
     prim = GameQueueSpriteTrans(
         ot, prim,
+#if !defined(VERSION_JAPAN)
         0x7C,
+#else
+        0x90,
+#endif
         0x30, 0xC, 0x18, g_NegconSteerPlay * 12 + 152, 0x18, 0x7F81);
     prim = GameQueueSpriteTrans(
         ot, prim,
+#if !defined(VERSION_JAPAN)
         0x88,
+#else
+        0x9C,
+#endif
         0x30, 0xC, 0x18, 0x6C, 0x30, 0x7F81);
     prim = QueueDrawModePrim(ot, prim, 0x3F);
     prim = AddTilePrim(ot, prim, 0, 0x28, 0x124, 0x40, 0, 0, 0);
@@ -60,6 +76,7 @@ void DrawNegconSteerPlayScreen(void) {
     SCRATCH_PRIM_CURSOR_AS(u8) =
         GameQueueLine(ot, prim, 0x94, 0xE7, 0xA8, 0xE7, 0, 0, 0);
 }
+
 
 
 /*
@@ -117,11 +134,19 @@ void DrawNegconMaxTwistScreen(void) {
     s32 w;
 
     unused = g_NegconMaxTwistUvQuad;
+#if !defined(VERSION_JAPAN)
     DrawSpriteString(0x18, 0x30, g_MsgNegconMaxTwist, 0x7F81);
+#endif
     ot = g_DrawBuffer + 0xCC;
     prim = SCRATCH_PRIM_CURSOR_AS(u8);
     prim = DrawLeftArrow(ot, prim, 0x28, 0xE0, g_NegconMaxTwist != 0);
     prim = DrawRightArrow(ot, prim, 0x108, 0xE0, g_NegconMaxTwist != 3);
+#if defined(VERSION_JAPAN)
+    prim = GameQueueSpriteTrans(
+        ot, prim, 0x18, 0x30, 0x24, 0x18, 0, 0, 0x7F81);
+    prim = GameQueueSpriteTrans(
+        ot, prim, 0x3C, 0x30, 0x18, 0x18, 0xC8, 0x18, 0x7F81);
+#endif
     if (g_NegconMaxTwist == 3) {
         xoff = 0;
         w = 0x24;
@@ -131,10 +156,18 @@ void DrawNegconMaxTwistScreen(void) {
     }
     prim = GameQueueSpriteTrans(
         ot, prim,
+#if !defined(VERSION_JAPAN)
         xoff + 0x88,
+#else
+        xoff + 0x54,
+#endif
         0x30, w, 0x18, g_NegconMaxTwist * 24, 0x30, 0x7F81);
     prim = GameQueueSpriteTrans(ot, prim,
+#if !defined(VERSION_JAPAN)
         0xAC,
+#else
+        0x78,
+#endif
         0x30, 4, 0x18, 0x78, 0x30, 0x7F81);
     prim = QueueDrawModePrim(ot, prim, 0x3F);
     prim = AddTilePrim(ot, prim, 0, 0x28, 0x124, 0x40, 0, 0, 0);

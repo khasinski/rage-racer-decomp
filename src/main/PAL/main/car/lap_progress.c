@@ -32,188 +32,133 @@ void BeginCarStandingStart(PlayerCarRuntime *car, s32 sceneTimer) {
 /*
  * Walks the track-point ring from the event's start point to the car's current
  * point, summing segment lengths into progressA. `mode` picks which way round
- * to walk; the backwards arm then reuses the parameter as its own cursor.
+ * to walk.
  */
 void SeedCarLapProgress(GameCarRuntime *car, s32 mode) {
-    GameCarRuntime *obj = car;
-    s32 state = g_RaceSeries;
-    s32 cur = obj->trackPointIndex;
-    s32 total = 0;
+    s32 direction = g_RaceSeries;
+    s32 target = car->trackPointIndex;
+    s32 progress = 0;
     s32 index;
+    s32 wrapped;
 
-    obj->progressA = 0;
-    if (state != 0) {
+    car->progressA = 0;
+    if (direction != 0) {
         index = g_TrackEventData->trackWalkStart;
         if (mode == 1) {
-            s32 count;
-            GameTrackPoint *table;
-            s32 wrapped;
+            s32 next;
 
-            count = g_TrackPointCount;
-            table = g_TrackPoints;
-while (1) {
-            index++;
-            wrapped = index % count;
-            if (cur == wrapped) {
-                break;
-            }
-            total += (s16)table[wrapped].segmentLength;
+            while (1) {
+                index++;
+                next = index % g_TrackPointCount;
+                if (target == next) {
+                    break;
+                }
+                progress += (s16)g_TrackPoints[next].segmentLength;
             }
         } else {
-            s32 count;
-            GameTrackPoint *table;
-            s32 wrapped;
-            s32 mod;
-
-            count = g_TrackPointCount;
-            table = g_TrackPoints;
-while (1) {
-            if (index < 0) {
-                wrapped = index + count;
-            } else {
-                wrapped = index;
-            }
-            mod = wrapped % count;
-            total -= (s16)table[mod].segmentLength;
-            if (cur == wrapped) {
-                break;
-            }
-            index--;
+            while (1) {
+                wrapped = index < 0 ? index + g_TrackPointCount : index;
+                progress -= (s16)g_TrackPoints[wrapped % g_TrackPointCount].segmentLength;
+                if (target == wrapped) {
+                    break;
+                }
+                index--;
             }
         }
     } else {
         index = g_TrackEventData->trackWalkStart;
         if (mode == 0) {
-            s32 count;
-            GameTrackPoint *table;
-            s32 wrapped;
+            s32 next;
 
-            count = g_TrackPointCount;
-            table = g_TrackPoints;
             do {
                 index++;
-                wrapped = index % count;
-                total -= (s16)table[wrapped].segmentLength;
-            } while (cur != wrapped);
-
+                next = index % g_TrackPointCount;
+                progress -= (s16)g_TrackPoints[next].segmentLength;
+            } while (target != next);
         } else {
-            s32 count;
-            GameTrackPoint *table;
-            s32 mod;
-
-            count = g_TrackPointCount;
-            table = g_TrackPoints;
-            do {
-                if (index < 0) {
-                    mode = index + count;
-                } else {
-                    mode = index;
-                }
-                if (cur == mode) {
+            while (1) {
+                wrapped = index < 0 ? index + g_TrackPointCount : index;
+                if (target == wrapped) {
                     break;
                 }
-                mod = mode % count;
-                total += (s16)table[mod].segmentLength;
+                progress += (s16)g_TrackPoints[wrapped % g_TrackPointCount].segmentLength;
                 index--;
-            } while (1);
+            }
         }
     }
-    obj->progressA = total;
+    car->progressA = progress;
 }
 
+static inline s32 WrapNegativePointIndex(s32 index) {
+    if (index < 0) {
+        index += g_TrackPointCount;
+    }
+    return index;
+}
 
 /*
  * Lap-progress accumulator. Relocates the car's trackPointIndex to the segment
  * that now contains it (FindTrackSegment), then walks the intervening points and
  * adds (forward) or subtracts (backward) their segmentLength into
  * car->progressA (progress). The two mirror-image branches select forward vs
- * reverse lap direction from the direction flag g_RaceSeries. Register-pinned
- * locals (bv/ir) are load-bearing for the match.
+ * reverse lap direction from the direction flag g_RaceSeries.
  */
 void AccumulateLapProgress(GameCarRuntime *car) {
-    s32 r;
-    s32 n;
+    s32 newIndex;
+    s32 distance;
     s32 i;
-    s32 j;
-    s32 idx;
-    s32 fwd;
-    s32 back;
-    register s32 bv asm("$2");
-    s32 count;
-    GameTrackPoint *array;
+    s32 behind;
+    s32 ahead;
 
-    n = 1;
-    r = FindTrackSegment(car, car->trackPointIndex);
-    if (r < 0) {
+    distance = 1;
+    newIndex = FindTrackSegment(car, car->trackPointIndex);
+    if (newIndex < 0) {
         car->activeFlag = -1;
         return;
     }
 
     if (g_RaceSeries == 0) {
-        if (r != car->trackPointIndex) {
-            count = g_TrackPointCount;
-            array = g_TrackPoints;
-            do {
-                j = car->trackPointIndex - n;
-                back = j;
-                if (j < 0) {
-                    back = j + count;
+        while (newIndex != car->trackPointIndex) {
+            behind = car->trackPointIndex - distance;
+            behind = WrapNegativePointIndex(behind);
+            ahead = (car->trackPointIndex + distance) % g_TrackPointCount;
+            if (newIndex == behind) {
+                for (i = 0; i < distance; i++) {
+                    behind = car->trackPointIndex - i;
+                    behind = WrapNegativePointIndex(behind);
+                    car->progressA += (s16)g_TrackPoints[behind].segmentLength;
                 }
-                fwd = (car->trackPointIndex + n) % count;
-                if (r == back) {
-                    s32 ir;
-                    for (i = 0; i < n; i++) {
-                        j = car->trackPointIndex - i;
-                        ir = j;
-                        if (j < 0) {
-                            ir = j + count;
-                        }
-                        car->progressA += (s16)array[ir].segmentLength;
-                    }
-                    break;
+                break;
+            }
+            if (newIndex == ahead) {
+                for (i = 1; i <= distance; i++) {
+                    car->progressA -= (s16)g_TrackPoints[(car->trackPointIndex + i) % g_TrackPointCount].segmentLength;
                 }
-                if (r == fwd) {
-                    for (i = 1; i <= n; i++) {
-                        car->progressA -= (s16)array[(car->trackPointIndex + i) % count].segmentLength;
-                    }
-                    break;
-                }
-                n++;
-            } while (r != car->trackPointIndex);
+                break;
+            }
+            distance++;
         }
     } else {
-        if (r != car->trackPointIndex) {
-            count = g_TrackPointCount;
-            array = g_TrackPoints;
-            do {
-                j = car->trackPointIndex - n;
-                back = j;
-                if (j < 0) {
-                    back = j + count;
+        while (newIndex != car->trackPointIndex) {
+            behind = car->trackPointIndex - distance;
+            behind = WrapNegativePointIndex(behind);
+            ahead = (car->trackPointIndex + distance) % g_TrackPointCount;
+            if (newIndex == ahead) {
+                for (i = 0; i < distance; i++) {
+                    car->progressA += (s16)g_TrackPoints[(car->trackPointIndex + i) % g_TrackPointCount].segmentLength;
                 }
-                fwd = (car->trackPointIndex + n) % count;
-                bv = back;
-                if (r == fwd) {
-                    for (i = 0; i < n; i++) {
-                        car->progressA += (s16)array[(car->trackPointIndex + i) % count].segmentLength;
-                    }
-                    break;
+                break;
+            }
+            if (newIndex == behind) {
+                for (i = 1; i <= distance; i++) {
+                    behind = car->trackPointIndex - i;
+                    behind = WrapNegativePointIndex(behind);
+                    car->progressA -= (s16)g_TrackPoints[behind].segmentLength;
                 }
-                if (r == bv) {
-                    register s32 ir asm("$3");
-                    for (i = 1; i <= n; i++) {
-                        j = car->trackPointIndex - i;
-                        ir = j;
-                        if (j < 0) {
-                            ir = j + count;
-                        }
-                        car->progressA -= (s16)array[ir].segmentLength;
-                    }
-                    break;
-                }
-                n++;
-            } while (r != car->trackPointIndex);
+                break;
+            }
+            distance++;
         }
     }
-    car->trackPointIndex = r;
+    car->trackPointIndex = newIndex;
 }

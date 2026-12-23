@@ -13,81 +13,63 @@
  * the unit must not expose a prototype for it.
  */
 s32 SelectTrackTexturePage(section)
-s32 section;
+    s32 section;
 {
-    s32 ret;
-    s32 one;
+    s32 targetRow;
 
-    ret = 0;
-    if (section >= g_TrackTextureSectionLo) {
-        ret = 0x100;
-        if (section >= g_TrackTextureSectionHi) {
-            ret = 0;
-        } else {
-            one = 1;
-            g_TrackTexturePageWanted = one;
-            goto texture_page_selected;
-        }
+    if (section < g_TrackTextureSectionLo) {
+        targetRow = 0;
+        g_TrackTexturePageWanted = 0;
+    } else if (section < g_TrackTextureSectionHi) {
+        targetRow = 0x100;
+        g_TrackTexturePageWanted = 1;
+    } else {
+        targetRow = 0;
+        g_TrackTexturePageWanted = 0;
     }
-    g_TrackTexturePageWanted = 0;
-texture_page_selected:
-    return ret;
+    return targetRow;
 }
 
 void SwapTrackTexturePageNow(void) {
     s32 buffer[0xE0];
-    s32 page = 0;
-    s16 *rectY = &g_TrackTextureRowRect.y;
-    Rect *rect = &g_TrackTextureRowRect;
-    TrackTextureShadowRow **basePtr = &g_TrackTextureShadow;
-    s32 value;
+    TrackTextureShadowRow **rows;
+    s32 newPage;
     s32 *src;
     s32 *dst;
-    s32 count;
+    s32 i;
+    s32 row;
 
-    do {
-        *rectY = page + 0x100;
-        value = 1 - g_TrackTextureShadowPage[page];
-        if (g_TrackTextureShadowPage[page] == g_TrackTexturePageWanted) {
-            StoreImage(rect, buffer);
+    for (row = 0; row < 0x100; row++) {
+        g_TrackTextureRowRect.y = row + 0x100;
+        newPage = 1 - g_TrackTextureShadowPage[row];
+        if (g_TrackTextureShadowPage[row] == g_TrackTexturePageWanted) {
+            StoreImage(&g_TrackTextureRowRect, buffer);
             DrawSync(0);
-            LoadImage(rect, (*basePtr)[page]);
+            rows = &g_TrackTextureShadow;
+            LoadImage(&g_TrackTextureRowRect, (*rows)[row]);
             DrawSync(0);
 
             src = buffer;
-            dst = (*basePtr)[page];
-            count = 0;
-            do {
+            dst = (*rows)[row];
+            for (i = 0; i < 0xE0; i++) {
                 *dst++ = *src++;
-                count++;
-            } while (count < 0xE0);
-
-            g_TrackTextureShadowPage[page] = value;
+            }
+            g_TrackTextureShadowPage[row] = newPage;
         }
-        page++;
-    } while (page < 0x100);
+    }
 }
 
 void SetTrackTexturePageNow(s32 trackSection) {
-    s32 temp;
-
-    temp = SelectTrackTexturePage();
-    g_TrackTextureTargetRow = temp;
-    g_TrackTextureCursorRow = temp;
+    g_TrackTextureCursorRow = g_TrackTextureTargetRow = SelectTrackTexturePage();
     SwapTrackTexturePageNow();
 }
 
 void ResetTrackTextureSwap(void) {
-    s32 value = 1;
-    s32 i = 0xFF;
-    u8 *ptr = &g_TrackTextureShadowPageLast;
+    s32 i;
 
-    do {
-        *ptr = value;
-        i--;
-        ptr--;
-    } while (i >= 0);
-
+    for (i = 0; i < 0x100; i++) {
+        g_TrackTextureShadowPage[i] = 1;
+    }
     g_TrackTexturePageWanted = 0;
     g_TrackTextureTargetRow = 0;
     g_TrackTextureCursorRow = 0;
@@ -97,44 +79,30 @@ void RequestTrackTexturePage(void) {
     g_TrackTextureTargetRow = SelectTrackTexturePage();
 }
 
+/* Exchanges one texture row between VRAM and its shadow copy in main RAM. */
 void SwapTrackTextureRow(void) {
     s32 buffer[0xE0];
-    s16 *rectY;
-    s32 value;
-    s32 one;
-    s32 *dst;
+    TrackTextureShadowRow **rows;
+    s32 newPage;
     s32 *src;
-    s32 count;
-    TrackTextureShadowRow **basePtr;
-    Rect *rect;
-    s32 copyIndex;
-    s32 index;
+    s32 *dst;
+    s32 i;
 
-    rectY = &g_TrackTextureRowRect.y;
-    *rectY = (u16)g_TrackTextureCursorRow + 0x100;
-    one = 1;
-    value = one - g_TrackTextureShadowPage[g_TrackTextureCursorRow];
+    g_TrackTextureRowRect.y = g_TrackTextureCursorRow + 0x100;
+    newPage = 1 - g_TrackTextureShadowPage[g_TrackTextureCursorRow];
     if (g_TrackTextureShadowPage[g_TrackTextureCursorRow] == g_TrackTexturePageWanted) {
-        rect = &g_TrackTextureRowRect;
-        StoreImage(rect, buffer);
+        StoreImage(&g_TrackTextureRowRect, buffer);
         DrawSync(0);
-
-        index = g_TrackTextureCursorRow;
-        rect = &g_TrackTextureRowRect;
-        basePtr = &g_TrackTextureShadow;
-        LoadImage(rect, (*basePtr)[index]);
+        rows = &g_TrackTextureShadow;
+        LoadImage(&g_TrackTextureRowRect, (*rows)[g_TrackTextureCursorRow]);
         DrawSync(0);
 
         src = buffer;
-        copyIndex = g_TrackTextureCursorRow;
-        count = 0;
-        dst = (*basePtr)[copyIndex];
-        do {
+        dst = (*rows)[g_TrackTextureCursorRow];
+        for (i = 0; i < 0xE0; i++) {
             *dst++ = *src++;
-            count++;
-        } while (count < 0xE0);
-
-        g_TrackTextureShadowPage[g_TrackTextureCursorRow] = value;
+        }
+        g_TrackTextureShadowPage[g_TrackTextureCursorRow] = newPage;
     }
 }
 
@@ -155,20 +123,15 @@ void StepTrackTextureSwap(void) {
 }
 
 s32 CycleBgmSelectCameraCar(s32 mask, s32 current) {
-    s32 random;
     s32 candidate;
-    s32 first;
 
     if (mask & g_SceneTimer) {
         return current;
     }
-    if ((g_TrackTextureCursorRow == 0) || (g_TrackTextureCursorRow == 0x100)) {
-        random = Random15() & 0x7FFF;
-        candidate = random % 11;
-
-        first = SelectTrackTexturePage(g_Cars[current].trackSection);
-
-        if (first == SelectTrackTexturePage(g_Cars[candidate].trackSection)) {
+    if (g_TrackTextureCursorRow == 0 || g_TrackTextureCursorRow == 0x100) {
+        candidate = (Random15() & 0x7FFF) % 11;
+        if (SelectTrackTexturePage(g_Cars[current].trackSection)
+            == SelectTrackTexturePage(g_Cars[candidate].trackSection)) {
             return candidate;
         }
     }
@@ -176,20 +139,15 @@ s32 CycleBgmSelectCameraCar(s32 mask, s32 current) {
 }
 
 s32 CycleAttractCameraCar(s32 mask, s32 current) {
-    s32 random;
     s32 candidate;
-    s32 first;
 
     if (mask & g_SceneTimer) {
         return current;
     }
-    if ((g_TrackTextureCursorRow == 0) || (g_TrackTextureCursorRow == 0x100)) {
-        random = Random15() & 0x7FFF;
-        candidate = random % 4;
-
-        first = SelectTrackTexturePage(g_Cars[current].trackSection);
-
-        if (first == SelectTrackTexturePage(g_Cars[candidate].trackSection)) {
+    if (g_TrackTextureCursorRow == 0 || g_TrackTextureCursorRow == 0x100) {
+        candidate = (Random15() & 0x7FFF) % 4;
+        if (SelectTrackTexturePage(g_Cars[current].trackSection)
+            == SelectTrackTexturePage(g_Cars[candidate].trackSection)) {
             return candidate;
         }
     }

@@ -7,6 +7,7 @@
 #include "game/audio.h"
 #include "game/menu.h"
 #include "game/save_internal.h"
+#include "game/test_mode.h"
 
 void UpdateBgmTrackCount(void) {
     s32 index;
@@ -154,6 +155,9 @@ void UpdateRaceEndScreen(void) {
         RequestSelectBgmAssets();
         ResetCourseProgress(g_GrandPrixClass);
         g_SceneId = 6;
+#if defined(VERSION_DEMO)
+        g_TestFrameCount = -1;
+#endif
     }
     DrawRaceEndBanner(g_SceneTimer);
 }

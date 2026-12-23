@@ -30,12 +30,9 @@ void DrawControllerConfigScreen(void) {
     } else {
         selection = g_PadMappingIndex;
     }
-    /* The arrows light while the selection can still move that way; the xor
-     * is folded into `selection` because retail lets it clobber the loaded
-     * value rather than allocating a second register. */
+    /* The arrows light while the selection can still move that way. */
     leftLit = selection != 0;
-    selection ^= 7;
-    rightLit = selection != 0;
+    rightLit = selection != 7;
     if (g_PadErrorState != PAD_ERROR_STATE_NONE) {
         if (g_PadErrorState == PAD_ERROR_STATE_DISCONNECTED) {
             DrawProportionalText(0x3A, 0xEA, g_MsgInsertController, 0x7812);
@@ -136,10 +133,17 @@ void DrawNegconNeutralScreen(void) {
     u8 *ot;
     u8 *prim;
 
+#if !defined(VERSION_JAPAN)
     DrawSpriteString(0x18, 0x30, g_MsgNegconUntwistedLine1, 0x7F81);
     DrawSpriteString(0x18, 0x48, g_MsgNegconUntwistedLine2, 0x7F81);
+#endif
     ot = g_DrawBuffer + 0xD0;
     prim = *cursor;
+#if defined(VERSION_JAPAN)
+    prim = GameQueueSpriteTrans(ot, prim, 0x18, 0x30, 0x100, 0x18, 0, 0, 0x7F81);
+    prim = GameQueueSpriteTrans(ot, prim, 0x18, 0x48, 0x5C, 0x18, 0, 0x18, 0x7F81);
+    prim = QueueDrawModePrim(ot, prim, 0x3F);
+#endif
     prim = AddTilePrim(ot, prim, 0, 0x28, 0x124, 0x40, 0, 0, 0);
     *cursor = AddTilePrim(ot, prim, 0, 0x26, 0x125, 0x44, 0xFF, 0xFF, 0xFF);
 }
@@ -154,39 +158,24 @@ void DrawNegconNeutralScreen(void) {
  * settings, clears the three the neutral/twist screens are about to measure
  * along with the screen counters, and enters game mode 9 (the "hold the
  * controller still" screen).
- *
- * The pins and the empty barrier only hold the reads ahead of the clears and
- * keep the last two snapshots in the registers retail used; the code itself is
- * ordinary C.
  */
 void BeginNegconCalibration(void) {
-    register u16 twist asm("$3");
-    register u16 mode asm("$4");
-    NegconCalibrationValue *neutral = &g_NegconNeutralI;
-    u16 steer = g_NegconSteerNeutral;
-    u16 neutral0 = *neutral;
-    u16 neutral1 = g_NegconNeutralII;
-    u16 neutral2 = g_NegconNeutralL;
+    g_NegconSteerNeutralSaved = g_NegconSteerNeutral;
+    g_NegconNeutralISaved = g_NegconNeutral[0];
+    g_NegconNeutralIISaved = g_NegconNeutral[1];
+    g_NegconNeutralLSaved = g_NegconNeutral[2];
+    g_NegconSteerPlaySaved = g_NegconSteerPlay;
+    g_NegconMaxTwistSaved = g_NegconMaxTwist;
 
-    twist = g_NegconSteerPlay;
-    mode = g_NegconMaxTwist;
-    asm("");
-
-    *neutral = 0;
+    g_NegconNeutral[0] = 0;
     g_ControllerSceneAngleY = 0;
     g_ControllerSceneAngleX = 0;
     g_PadConfigFlipTimer = 0;
     g_PadConfigFlipPhase = 0;
     g_NegconSteerNeutral = 0;
-    g_NegconNeutralII = 0;
-    g_NegconNeutralL = 0;
+    g_NegconNeutral[1] = 0;
+    g_NegconNeutral[2] = 0;
     g_GameMode = 9;
-    g_NegconSteerNeutralSaved = steer;
-    g_NegconNeutralISaved = neutral0;
-    g_NegconNeutralIISaved = neutral1;
-    g_NegconNeutralLSaved = neutral2;
-    g_NegconSteerPlaySaved = twist;
-    g_NegconMaxTwistSaved = mode;
 }
 
 /*
@@ -200,9 +189,9 @@ void UpdateNegconNeutralScreen(void) {
         PlaySoundCue(2);
         g_GameMode = 10;
         g_NegconSteerNeutral = g_NegconAxisSteer - 128;
-        g_NegconNeutralI = g_NegconAxisI;
-        g_NegconNeutralII = g_NegconAxisII;
-        g_NegconNeutralL = g_NegconAxisL;
+        g_NegconNeutral[0] = g_NegconAxisI;
+        g_NegconNeutral[1] = g_NegconAxisII;
+        g_NegconNeutral[2] = g_NegconAxisL;
     }
     if (g_PadType != 0x23) {
         g_GameMode = 1;

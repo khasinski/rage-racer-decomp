@@ -9,16 +9,6 @@
 #include "game/track.h"
 #include "psyq/gpu.h"
 
-typedef union ModelBankCountValue {
-    s32 value;
-    s32 *wordPointer;
-    ModelBankHeader *bank;
-} ModelBankCountValue;
-
-/* Kept local: this unit only stores an address into them, while track/ and
- * render/ read them as u32[] rows, Vec4[] entries and plain s32, four
- * incompatible element types across seven files. */
-
 s32 GetCarAssetIndex(s32 model, s32 grade) {
     return g_CarModelBaseIndex[model] + grade;
 }
@@ -74,59 +64,25 @@ void UnrelocateModelBank(ModelBankHeader *base, s32 offset) {
     }
 }
 
-/*
- * Point the scratchpad model-bank cursor at one registered bank. The bank
- * pointer is re-read from the table before each store because the stores go
- * to the scratchpad, which cse has no reason to believe does not alias it.
- * The two-step address (base into a local, then index it) is what gives
- * retail's base-first addu; `&g_ModelBanks[index]` loses it.
- */
+/* Points the renderer's scratchpad model cursor at one registered bank. */
 void SelectModelBank(s32 index) {
-    ModelBankTableAddress banks;
-    ModelBankHeader **entry;
-    ModelBankHeader *bank;
-    ModelBankCountValue count;
-
-    banks.pointer = g_ModelBanks;
-    banks.byteAddress += index * sizeof(*entry);
-    entry = banks.pointer;
-    count.bank = *entry;
-    count.value = *count.wordPointer;
-    bank = *entry;
-    SCRATCH_MODEL_TABLE1 = bank->table.pointer;
-    bank = *entry;
-    SCRATCH_MODEL_NORMALS = bank->normals.pointer;
-    bank = *entry;
-    g_ModelBankCount = count.value;
-    SCRATCH_MODEL_MODELS = bank->models;
+    g_ModelBankCount = g_ModelBanks[index]->modelCount;
+    SCRATCHPAD->modelTable = g_ModelBanks[index]->table.pointer;
+    SCRATCHPAD->modelNormals = g_ModelBanks[index]->normals.pointer;
+    SCRATCHPAD->models = g_ModelBanks[index]->models;
 }
 
 void RegisterCourseModels(CourseModelAssetHeader *base) {
-    CourseModelAssetEntry *entry;
-    s32 count;
+    CourseModelAssetEntry *entry = base->models;
+    s32 count = base->modelCount;
     s32 i;
-    s32 limit;
-    /* The 8-byte frame retail has. Its three sibling loops here get it from
-     * being pre-test loops (gcc 2.6.3 spills a dead ST_REGS pseudo after
-     * duplicate_loop_exit_test); this one cannot, because every pre-test
-     * spelling of a two-pointer loop costs 29 instructions of induction
-     * variables. So the frame is asked for directly. */
-    s32 pad[2];
 
-    (void)&pad;
-    entry = base->models;
-    count = base->modelCount;
     SCRATCH_COURSE_BANK = entry;
     g_CourseModelCount = count;
-    i = 0;
-    if (count > 0) {
-        limit = count;
-        do {
-            entry->geometry.pointer = ResolveAssetAddress(base, entry->geometry.offset);
-            entry->model.pointer = ResolveAssetAddress(base, entry->model.offset);
-            entry++;
-            i++;
-        } while (i < limit);
+    for (i = 0; i < g_CourseModelCount; i++) {
+        entry->geometry.pointer = ResolveAssetAddress(base, entry->geometry.offset);
+        entry->model.pointer = ResolveAssetAddress(base, entry->model.offset);
+        entry++;
     }
 }
 

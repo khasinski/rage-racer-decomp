@@ -62,7 +62,11 @@ void DrawMinuteSecondTime(s32 x, s32 y, s32 ticks, s32 color) {
     s32 tens2;
 
     savedY = y;
+#if !defined(VERSION_NTSC)
     sec = ticks / 25;
+#else
+    sec = ticks / 30;
+#endif
     tmp = sec / 60;
     min = tmp;
     tmp = sec - min * 60;

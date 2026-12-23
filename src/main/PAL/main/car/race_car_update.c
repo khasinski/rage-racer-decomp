@@ -11,518 +11,391 @@
 #include "game/vector.h"
 #include "psyq/gte.h"
 
-
-
-
-
-void UpdateRaceCars(void) {
-    Vec4 vpos;
-    /*
-     * GCC 2.6.3 keeps these two Matrix-sized source workspaces in the debug
-     * frame even though their high-level scratch values are optimized away.
-     */
-    Matrix matrixScratch0;
-    CarTrackLimits limits;
-    Matrix m1;
-    Matrix m2;
-    SVec sv;
-    Matrix matrixScratch3;
-    /* These pins reproduce the retail induction and matrix registers. */
-    register GameCarRuntime *base asm("$18");
-    register GameCarAiBlock *drive;
-    register Matrix *pm1;
-    register Matrix *pm2;
-    s16 i;
-    GameCarRuntime *q;
-    s32 t;
-    i = 0;
-    q = g_Cars;
-    do {
-        q->reservedF8 = 0;
-        q->bodyYaw = q->baseBodyYaw;
-        q->collisionFlag = (u16)q->collisionFlag & 1;
-        i++;
-        q++;
-    } while ((s16)i < 11);
-    RankContenders();
-    for (i = 0; i < 11; i++) {
-        s32 j = (s16)i;
-        if (j >= 4 && (i & 1) != (g_AnimTimer & 1)) {
-            continue;
+/* Ramps the acceleration up to its limit; a collision or slipstream boost ramps it faster. */
+static inline void UpdateBoostedAcceleration(GameCarRuntime *car, GameCarAiBlock *ai) {
+    if (car->boostTimer > 0) {
+        if (car->boostTimer > car->boostAccelerationThreshold && car->speed > 800) {
+            car->acceleration = 0;
+        } else if (car->acceleration <= ai->accelerationLimit) {
+            car->acceleration += ai->boostAcceleration;
+        } else {
+            car->acceleration = ai->accelerationLimit;
         }
-        if (g_Cars[j].activeFlag != -1) {
-            UpdateCarTrafficAvoidance(&g_Cars[j], j);
-        }
-    }
-    i = 0;
-    base = g_Cars;
-    do {
-        CollideRivalCars(base, (s16)i);
-        i++;
-        base++;
-    } while ((s16)i < 10);
-    i = 0;
-    base = g_Cars;
-    do {
-        s32 j = (s16)i;
-        UpdateCarAiTargetSpeed(base, j);
-        ApplyCarRacingLineHint(base, j);
-        ClampCarLateralOffset(base, j);
-        SteerCarAlongRoute(base);
-        i++;
-        base++;
-    } while ((s16)i < 11);
-    UpdateRivalRubberBand();
-    i = (s16)g_ClosestRivalRank;
-    if (i > 0) {
-        do {
-            s32 j = (s16)i;
-            SlowRivalAhead(g_RankedCars[j], j);
-            i--;
-        } while ((s16)i > 0);
-    }
-    {
-    GameCarRuntime *walk;
-    i = 0;
-    base = g_Cars;
-    walk = g_Cars;
-    do {
-        if (walk->activeFlag != -1) {
-            drive = GetCarAiBlock(base);
-            if (walk->boostTimer > 0) {
-                if (walk->boostAccelerationThreshold < walk->boostTimer && walk->speed >= 0x321) {
-                    walk->acceleration = 0;
-                } else if (drive->accelerationLimit >= walk->acceleration) {
-                    walk->acceleration = drive->boostAcceleration + walk->acceleration;
-                } else {
-                    walk->acceleration = drive->accelerationLimit;
-                }
-                drive->boostTimer = drive->boostTimer - 1;
-            } else if (walk->accelerationLimit >= walk->acceleration) {
-                walk->acceleration = walk->accelerationStep + walk->acceleration;
-            } else {
-                walk->acceleration = walk->accelerationLimit;
-            }
-            walk->speed = walk->speed * 0x5E / 100;
-            walk->speed = walk->speed + walk->acceleration;
-            walk->bodyYaw =
-                GetAngleDelta(walk->bodyYaw, drive->targetYaw) / 5 + walk->bodyYaw;
-        }
-        i++;
-        walk++;
-        base++;
-    } while ((s16)i < 11);
-    }
-    {
-    GameCarRuntime *walk;
-    i = 0;
-    base = g_Cars;
-    pm1 = &m1;
-    pm2 = &m2;
-    walk = g_Cars;
-    do {
-        drive = GetCarAiBlock(base);
-        if (walk->activeFlag != -1) {
-            walk->baseBodyYaw = walk->bodyYaw;
-            t = rsin(walk->headingAngle) * walk->speed;
-            if (t < 0) {
-                t += 0xFF;
-            }
-            walk->worldVelocityX = t >> 8;
-            t = rcos(walk->headingAngle) * walk->speed;
-            if (t < 0) {
-                t += 0xFF;
-            }
-            walk->worldVelocityZ = t >> 8;
-            if ((s16)i < 4) {
-                s32 sixth;
-                s32 yawStep;
-                base->x = base->x - walk->motionX;
-                yawStep = walk->yawRate;
-                walk->z = walk->z - walk->motionZ;
-                if (yawStep < 0) {
-                    sixth = -yawStep / 6;
-                } else {
-                    sixth = yawStep / 6;
-                }
-                BuildRotMatrixY(pm1, walk->bodyYaw);
-                BuildRotMatrixX(pm2, walk->bodyPitch);
-                MulMatrix2(pm2, pm1);
-                BuildRotMatrixZ(pm2, walk->bodyRoll);
-                MulMatrix2(pm2, pm1);
-                sv.vx = 0;
-                sv.vy = 0;
-                sv.vz = -sixth - 0x32;
-                m2.m[0][0] = m1.m[0][0];
-                m2.m[0][1] = m1.m[1][0];
-                m2.m[0][2] = m1.m[2][0];
-                m2.m[1][0] = m1.m[0][1];
-                m2.m[1][1] = m1.m[1][1];
-                m2.m[1][2] = m1.m[2][1];
-                m2.m[2][0] = m1.m[0][2];
-                m2.m[2][1] = m1.m[1][2];
-                m2.m[2][2] = m1.m[2][2];
-                ApplyMatrix(pm2, &sv, &base->motionX);
-                base->x = base->x + walk->motionX;
-                walk->z = walk->z + walk->motionZ;
-            }
-            vpos.x = (drive->worldVelocityX * 6 / 1280) + base->x;
-            vpos.z = (drive->worldVelocityZ * 6 / 1280) + walk->z;
-            /*
-             * Retail only initializes x and z before copying all four words.
-             * Its uninitialized y and w stores are intentionally preserved.
-             */
-            *GetCarVector4(base) = vpos;
-            if (walk->steeringAngle >= 0x41) {
-                walk->bodyRollVelocity = walk->bodyRollVelocity - 6;
-            } else if (walk->steeringAngle < -0x40) {
-                walk->bodyRollVelocity = walk->bodyRollVelocity + 6;
-            }
-            if (walk->bodyRollVelocity != 0) {
-                walk->bodyRollVelocity = walk->bodyRollVelocity * 7 / 8;
-            }
-            walk->steeringAngle = walk->steeringAngle + drive->yawRate;
-            if (walk->steeringAngle >= 0x12C) {
-                walk->steeringAngle = 0x12C;
-            } else if (walk->steeringAngle < -0x12B) {
-                walk->steeringAngle = -0x12C;
-            }
-            walk->bodyYaw = walk->bodyYaw + drive->yawRate;
-        }
-        i++;
-        walk++;
-        base++;
-    } while ((s16)i < 11);
-    }
-    limits.rightInset = 0x3C;
-    limits.leftInset = -0x3C;
-    for (i = 0; i < 11; i++) {
-        if (g_Cars[(s16)i].activeFlag != -1) {
-            AccumulateLapProgress(&g_Cars[(s16)i]);
-        }
-    }
-    for (i = 0; i < 11; i++) {
-        if (g_Cars[(s16)i].activeFlag != -1) {
-            if ((s16)g_Cars[(s16)i].motionTimer > 0) {
-                ApplyCarKnockback(&g_Cars[(s16)i]);
-            }
-            UpdateCarTrackState(
-                &g_Cars[(s16)i],
-                g_Cars[(s16)i].trackPointIndex,
-                &limits);
-        }
-    }
-    {
-        GameCarRuntime *lastBase;
-        i = 0;
-        base = g_Cars;
-        lastBase = g_Cars;
-        do {
-        if (lastBase->activeFlag != -1) {
-            register s16 step asm("$17");
-            register s32 spin asm("$2");
-            s32 scaled;
-            s32 limit;
-            scaled = lastBase->speed * 3;
-            step = scaled;
-            if ((s16)scaled >= 0x1001) {
-                step = 0x249;
-            }
-            spin = (step + lastBase->wheelRotation) & 0xFFF;
-            lastBase->wheelRotation = spin;
-            if (lastBase->speed >= 0x321) {
-                lastBase->wheelRotation = spin | 0x1000;
-            }
-            limit = lastBase->y - 8;
-            CopyCarBodyRotationToModel(lastBase);
-            lastBase->bodyRoll = lastBase->bodyRoll + lastBase->bodyRollVelocity;
-            lastBase->modelY = lastBase->y;
-            if (lastBase->verticalMotionState != 0) {
-                s32 tick;
-                s32 state;
-                tick = (u16)lastBase->verticalMotionTimer + 1;
-                lastBase->verticalMotionTimer = tick;
-                state = lastBase->verticalMotionState;
-                if (state == 1) {
-                    s32 n = (s16)tick;
-                    lastBase->y =
-                        lastBase->verticalMotionRate * n + n * n * 72 / 100
-                        + lastBase->y;
-                    if (lastBase->y >= limit) {
-                        lastBase->verticalMotionState = 0;
-                    }
-                } else if (state == 2) {
-                    if (lastBase->verticalTargetY >= limit - lastBase->verticalMotionRate) {
-                        lastBase->y = lastBase->verticalTargetY;
-                    } else {
-                        lastBase->verticalMotionState = 3;
-                        lastBase->verticalMotionRate = lastBase->verticalMotionTimer;
-                        lastBase->y = lastBase->verticalTargetY;
-                    }
-                } else {
-                    s16 n = tick - (u16)lastBase->verticalMotionRate;
-                    lastBase->y = lastBase->verticalTargetY + n * n * 216 / 100;
-                    if (lastBase->y >= limit) {
-                        lastBase->verticalMotionState = 0;
-                    }
-                }
-                if (lastBase->verticalMotionState == 0) {
-                    lastBase->y = limit + 8;
-                    lastBase->verticalPitch = 0;
-                    lastBase->verticalRoll = 0;
-                    lastBase->verticalMotionState = 0;
-                    StartCarBodyKick(1, base);
-                }
-            }
-            if (lastBase->collisionFlag == 0) {
-                UpdateCarBodyKick(base);
-                UpdateCarCrestHop(base);
-            } else {
-                lastBase->speed = lastBase->speed * 97 / 100 * 97 / 100;
-            }
-        }
-        i++;
-        lastBase++;
-        base++;
-        } while (i < 11);
+        ai->boostTimer--;
+    } else if (car->acceleration <= car->accelerationLimit) {
+        car->acceleration += car->accelerationStep;
+    } else {
+        car->acceleration = car->accelerationLimit;
     }
 }
 
-/* Runs the corresponding all-cars pass for attract and replay scenes. */
-void UpdateAttractCars(void) {
-    Vec4 vTmp;
-    /* See UpdateRaceCars: these two Matrix workspaces shape retail's frame. */
-    Matrix matrixScratch0;
+static inline void SetInverseRotation(Matrix *out, const Matrix *in) {
+    out->m[0][0] = in->m[0][0];
+    out->m[0][1] = in->m[1][0];
+    out->m[0][2] = in->m[2][0];
+    out->m[1][0] = in->m[0][1];
+    out->m[1][1] = in->m[1][1];
+    out->m[1][2] = in->m[2][1];
+    out->m[2][0] = in->m[0][2];
+    out->m[2][1] = in->m[1][2];
+    out->m[2][2] = in->m[2][2];
+}
+
+/* Rolls the body away from the turn, damped by 7/8 a frame, and applies the yaw rate to the wheels. */
+static inline void UpdateSteeringRoll(GameCarRuntime *car, GameCarAiBlock *ai) {
+    if (car->steeringAngle > 0x40) {
+        car->bodyRollVelocity -= 6;
+    } else if (car->steeringAngle < -0x40) {
+        car->bodyRollVelocity += 6;
+    }
+    if (car->bodyRollVelocity != 0) {
+        car->bodyRollVelocity = car->bodyRollVelocity * 7 / 8;
+    }
+    car->steeringAngle += ai->yawRate;
+    if (car->steeringAngle >= 300) {
+        car->steeringAngle = 300;
+    } else if (car->steeringAngle <= -300) {
+        car->steeringAngle = -300;
+    }
+}
+
+/* Follows the crest height until the ground drops away faster than the car was rising. */
+static inline void HoldCrestHeight(GameCarRuntime *car, s32 ground) {
+    if (car->verticalTargetY >= ground - car->verticalMotionRate) {
+        car->y = car->verticalTargetY;
+    } else {
+        car->verticalMotionState = 3;
+        car->verticalMotionRate = car->verticalMotionTimer;
+        car->y = car->verticalTargetY;
+    }
+}
+
+/*
+ * One frame of the rival field in an interactive race. Cars 4..10 split their
+ * traffic-avoidance work across alternating frames.
+ */
+void UpdateRaceCars(void) {
+    Vec4 position;
+    Matrix unusedMatrix;  /* never referenced, but the frame has room for it */
     CarTrackLimits limits;
-    Matrix m1;
-    Matrix m2;
-    SVec sv1;
-    Matrix matrixScratch3;
-    /* These pins reproduce the retail induction registers. */
-    register GameCarRuntime *car;
-    GameCarRuntime *sub;
+    Matrix rotation;
+    Matrix work;
+    SVec tailOffset;
+    Matrix unusedMatrix2;
+    s16 step;
     s16 i;
-    GameCarRuntime *c0;
-    c0 = g_Cars;
-    for (i = 0; i < 11; i++) {
-        c0->reservedF8 = 0;
-        c0->collisionFlag = 0;
-        c0->bodyYaw = c0->baseBodyYaw;
-        c0->progressA = ((c0->progressA) % (g_TrackLength));
-        c0++;
+    GameCarRuntime *car;
+    GameCarAiBlock *ai;
+
+    for (i = 0, car = g_Cars; i < 11; i++, car++) {
+        car->reservedF8 = 0;
+        car->bodyYaw = car->baseBodyYaw;
+        car->collisionFlag &= 1;
     }
+    RankContenders();
+
     for (i = 0; i < 11; i++) {
-        if (((g_Cars[(s16)i]).activeFlag != -1)) {
-            UpdateCarTrafficAvoidance(&g_Cars[(s16)i], (s16)i);
+        if (i >= 4 && (i & 1) != (g_AnimTimer & 1)) {
+            continue;
+        }
+        if (g_Cars[i].activeFlag != -1) {
+            UpdateCarTrafficAvoidance(&g_Cars[i], i);
         }
     }
-    i = 0;
-    car = g_Cars;
-    do {
-        CollideRivalCars(car, (s16)i);
-        i++;
-        car++;
-    } while (i < 10);
-    i = 0;
-    car = g_Cars;
-    do {
-        UpdateCarAiTargetSpeed(car, (s16)i);
-        ApplyCarRacingLineHint(car, (s16)i);
-        ClampCarLateralOffset(car, (s16)i);
+    for (i = 0, car = g_Cars; i < 10; i++, car++) {
+        CollideRivalCars(car, i);
+    }
+    for (i = 0, car = g_Cars; i < 11; i++, car++) {
+        UpdateCarAiTargetSpeed(car, i);
+        ApplyCarRacingLineHint(car, i);
+        ClampCarLateralOffset(car, i);
         SteerCarAlongRoute(car);
-        i++;
-        car++;
-    } while (i < 11);
-    {
-        register GameCarAiBlock *drive;
-        i = 0;
-        car = g_Cars;
-        sub = g_Cars;
-        do {
-        if (sub->activeFlag != -1) {
-            drive = GetCarAiBlock(car);
+    }
 
-            if (sub->acceleration < sub->accelerationLimit) {
-                sub->acceleration = sub->accelerationStep + sub->acceleration;
-            } else {
-                sub->acceleration = sub->accelerationLimit;
-            }
-            sub->speed = sub->speed * 94 / 100;
-            sub->speed = sub->speed + sub->acceleration;
-            sub->bodyYaw =
-                GetAngleDelta(sub->bodyYaw, drive->targetYaw) / 5 + sub->bodyYaw;
+    UpdateRivalRubberBand();
+    for (i = g_ClosestRivalRank; i > 0; i--) {
+        SlowRivalAhead(g_RankedCars[i], i);
+    }
+
+    for (i = 0, car = g_Cars; i < 11; i++, car++) {
+        if (car->activeFlag != -1) {
+            ai = GetCarAiBlock(car);
+            UpdateBoostedAcceleration(car, ai);
+            car->speed = car->speed * 94 / 100;
+            car->speed += car->acceleration;
+            car->bodyYaw += GetAngleDelta(car->bodyYaw, ai->targetYaw) / 5;
         }
-        i++;
-        sub++;
-        car++;
-        } while (i < 11);
-        {
-        GameCarRuntime *base;
-        i = 0;
-        car = g_Cars;
-        base = g_Cars;
-        do {
-        drive = GetCarAiBlock(car);
+    }
 
-        if (base->activeFlag != -1) {
-            s32 t;
-            base->baseBodyYaw = base->bodyYaw;
-            t = rsin(base->headingAngle) * base->speed;
-            if (t < 0) {
-                t += 0xFF;
-            }
-            base->worldVelocityX = t >> 8;
-            base->worldVelocityZ = rcos(base->headingAngle) * base->speed / 256;
-            if ((s16)i < 4) {
-                s32 sixth;
-                s32 yawStep;
-                car->x = car->x - base->motionX;
-                yawStep = base->yawRate;
-                base->z = base->z - base->motionZ;
-                if (yawStep < 0) {
-                    sixth = -yawStep / 6;
+    for (i = 0, car = g_Cars; i < 11; i++, car++) {
+        ai = GetCarAiBlock(car);
+        if (car->activeFlag != -1) {
+            car->baseBodyYaw = car->bodyYaw;
+            car->worldVelocityX = rsin(car->headingAngle) * car->speed / 256;
+            car->worldVelocityZ = rcos(car->headingAngle) * car->speed / 256;
+            if (i < 4) {
+                car->x -= car->motionX;
+                car->z -= car->motionZ;
+                if (car->yawRate < 0) {
+                    step = -car->yawRate / 6;
                 } else {
-                    sixth = yawStep / 6;
+                    step = car->yawRate / 6;
                 }
-                BuildRotMatrixY(&m1, base->bodyYaw);
-                BuildRotMatrixX(&m2, base->bodyPitch);
-                MulMatrix2(&m2, &m1);
-                BuildRotMatrixZ(&m2, base->bodyRoll);
-                MulMatrix2(&m2, &m1);
-                sv1.vx = 0;
-                sv1.vy = 0;
-                sv1.vz = -sixth - 0x32;
-                m2.m[0][0] = m1.m[0][0];
-                m2.m[0][1] = m1.m[1][0];
-                m2.m[0][2] = m1.m[2][0];
-                m2.m[1][0] = m1.m[0][1];
-                m2.m[1][1] = m1.m[1][1];
-                m2.m[1][2] = m1.m[2][1];
-                m2.m[2][0] = m1.m[0][2];
-                m2.m[2][1] = m1.m[1][2];
-                m2.m[2][2] = m1.m[2][2];
-                ApplyMatrix(&m2, &sv1, &car->motionX);
-                car->x = car->x + base->motionX;
-                base->z = base->z + base->motionZ;
+                BuildRotMatrixY(&rotation, car->bodyYaw);
+                BuildRotMatrixX(&work, car->bodyPitch);
+                MulMatrix2(&work, &rotation);
+                BuildRotMatrixZ(&work, car->bodyRoll);
+                MulMatrix2(&work, &rotation);
+                tailOffset.vx = 0;
+                tailOffset.vy = 0;
+                tailOffset.vz = -step - 50;
+                SetInverseRotation(&work, &rotation);
+                ApplyMatrix(&work, &tailOffset, &car->motionX);
+                car->x += car->motionX;
+                car->z += car->motionZ;
             }
-            vTmp.x = (drive->worldVelocityX * 6 / 1280) + car->x;
-            vTmp.z = (drive->worldVelocityZ * 6 / 1280) + base->z;
-            /*
-             * Retail only initializes x and z before copying all four words.
-             * Its uninitialized y and w stores are intentionally preserved.
-             */
-            *GetCarVector4(car) = vTmp;
-            if (base->steeringAngle >= 0x41) {
-                base->bodyRollVelocity = base->bodyRollVelocity - 6;
-            } else if (base->steeringAngle < -0x40) {
-                base->bodyRollVelocity = base->bodyRollVelocity + 6;
-            }
-            if (base->bodyRollVelocity != 0) {
-                base->bodyRollVelocity = base->bodyRollVelocity * 7 / 8;
-            }
-            base->steeringAngle = base->steeringAngle + drive->yawRate;
-            if (base->steeringAngle >= 0x12C) {
-                base->steeringAngle = 0x12C;
-            } else if (base->steeringAngle < -0x12B) {
-                base->steeringAngle = -0x12C;
-            }
-            base->bodyYaw = base->bodyYaw + drive->yawRate;
-        }
-        i++;
-        base++;
-        car++;
-        } while (i < 11);
+            position.x = ai->worldVelocityX * 6 / 1280 + car->x;
+            position.z = ai->worldVelocityZ * 6 / 1280 + car->z;
+            /* y and w of `position` are never set: UpdateCarTrackState recomputes y. */
+            *GetCarVector4(car) = position;
+            UpdateSteeringRoll(car, ai);
+            car->bodyYaw += ai->yawRate;
         }
     }
-    limits.rightInset = 0x3C;
-    limits.leftInset = -0x3C;
+
+    limits.rightInset = 60;
+    limits.leftInset = -60;
     for (i = 0; i < 11; i++) {
-        if (((g_Cars[(s16)i]).activeFlag != -1)) {
-            AccumulateLapProgress(&g_Cars[(s16)i]);
+        if (g_Cars[i].activeFlag != -1) {
+            AccumulateLapProgress(&g_Cars[i]);
         }
     }
     for (i = 0; i < 11; i++) {
-        if (((g_Cars[(s16)i]).activeFlag != -1)) {
-            if ((s16)g_Cars[(s16)i].motionTimer > 0) {
-                ApplyCarKnockback(&g_Cars[(s16)i]);
+        if (g_Cars[i].activeFlag != -1) {
+            if ((s16)g_Cars[i].motionTimer > 0) {
+                ApplyCarKnockback(&g_Cars[i]);
             }
-            UpdateCarTrackState(
-                &g_Cars[(s16)i],
-                g_Cars[(s16)i].trackPointIndex,
-                &limits);
+            UpdateCarTrackState(&g_Cars[i], g_Cars[i].trackPointIndex, &limits);
         }
     }
-    {
-    GameCarRuntime *base;
-    i = 0;
-    car = g_Cars;
-    base = g_Cars;
-    do {
-        if (base->activeFlag != -1) {
-            register s16 step asm("$17");
-            register s32 spin asm("$2");
-            s32 scaled;
-            s32 limit;
-            scaled = base->speed * 3;
-            step = scaled;
-            if ((s16)scaled >= 0x1001) {
+
+    for (i = 0, car = g_Cars; i < 11; i++, car++) {
+        if (car->activeFlag != -1) {
+            s32 ground;
+
+            step = car->speed * 3;
+            if (step > 0x1000) {
                 step = 0x249;
             }
-            spin = (step + base->wheelRotation) & 0xFFF;
-            base->wheelRotation = spin;
-            if (base->speed >= 0x321) {
-                base->wheelRotation = spin | 0x1000;
+            car->wheelRotation = (car->wheelRotation + step) & 0xFFF;
+            if (car->speed > 800) {
+                car->wheelRotation |= 0x1000;
             }
-            limit = base->y - 8;
-            CopyCarBodyRotationToModel(base);
-            base->bodyRoll = base->bodyRoll + base->bodyRollVelocity;
-            base->modelY = base->y;
-            if (base->verticalMotionState != 0) {
-                s32 tick;
-                s32 state;
-                tick = (u16)base->verticalMotionTimer + 1;
-                base->verticalMotionTimer = tick;
-                state = base->verticalMotionState;
-                if (state == 1) {
-                    s32 t = (s16)tick;
-                    base->y =
-                        base->verticalMotionRate * t + t * t * 72 / 100 + base->y;
-                    if (base->y >= limit) {
-                        base->verticalMotionState = 0;
+            ground = car->y - 8;
+            CopyCarBodyRotationToModel(car);
+            car->bodyRoll += car->bodyRollVelocity;
+            car->modelY = car->y;
+            if (car->verticalMotionState != 0) {
+                s16 frame;
+
+                car->verticalMotionTimer++;
+                if (car->verticalMotionState == 1) {
+                    frame = car->verticalMotionTimer;
+                    car->y += car->verticalMotionRate * frame + frame * frame * 72 / 100;
+                    if (car->y >= ground) {
+                        car->verticalMotionState = 0;
                     }
-                } else if (state == 2) {
-                    if (base->verticalTargetY >= limit - base->verticalMotionRate) {
-                        base->y = base->verticalTargetY;
-                    } else {
-                        base->verticalMotionState = 3;
-                        base->verticalMotionRate = base->verticalMotionTimer;
-                        base->y = base->verticalTargetY;
-                    }
+                } else if (car->verticalMotionState == 2) {
+                    HoldCrestHeight(car, ground);
                 } else {
-                    s16 n = tick - (u16)base->verticalMotionRate;
-                    base->y = base->verticalTargetY + n * n * 216 / 100;
-                    if (base->y >= limit) {
-                        base->verticalMotionState = 0;
+                    frame = car->verticalMotionTimer - car->verticalMotionRate;
+                    car->y = car->verticalTargetY + frame * frame * 216 / 100;
+                    if (car->y >= ground) {
+                        car->verticalMotionState = 0;
                     }
                 }
-                if (base->verticalMotionState == 0) {
-                    base->y = limit + 8;
-                    base->verticalPitch = 0;
-                    base->verticalRoll = 0;
-                    base->verticalMotionState = 0;
+                if (car->verticalMotionState == 0) {
+                    car->y = ground + 8;
+                    car->verticalPitch = 0;
+                    car->verticalRoll = 0;
+                    car->verticalMotionState = 0;
                     StartCarBodyKick(1, car);
                 }
             }
-            if (base->collisionFlag == 0) {
+            if (car->collisionFlag == 0) {
                 UpdateCarBodyKick(car);
                 UpdateCarCrestHop(car);
             } else {
-                base->speed = base->speed * 97 / 100 * 97 / 100;
+                car->speed = car->speed * 97 / 100 * 97 / 100;
             }
         }
-        i++;
-        base++;
-        car++;
-    } while (i < 11);
+    }
+}
+
+/* Fall per frame squared, in 1/100 units, of a car thrown up by a crest: 6/5 larger
+ * in the PAL build, matching its 50 Hz frame. */
+#if defined(VERSION_PAL)
+#define ATTRACT_JUMP_GRAVITY 72
+#else
+#define ATTRACT_JUMP_GRAVITY 60
+#endif
+
+/* Runs the corresponding all-cars pass for attract and replay scenes. */
+void UpdateAttractCars(void) {
+    Vec4 position;
+    Matrix unusedMatrix;  /* never referenced, but the frame has room for it */
+    CarTrackLimits limits;
+    Matrix rotation;
+    Matrix work;
+    SVec tailOffset;
+    Matrix unusedMatrix2;
+    s16 step;
+    s16 i;
+    GameCarRuntime *car;
+    GameCarAiBlock *ai;
+
+    for (i = 0, car = g_Cars; i < 11; i++, car++) {
+        car->reservedF8 = 0;
+        car->collisionFlag = 0;
+        car->bodyYaw = car->baseBodyYaw;
+        car->progressA %= g_TrackLength;
+    }
+
+    for (i = 0; i < 11; i++) {
+        if (g_Cars[i].activeFlag != -1) {
+            UpdateCarTrafficAvoidance(&g_Cars[i], i);
+        }
+    }
+    for (i = 0, car = g_Cars; i < 10; i++, car++) {
+        CollideRivalCars(car, i);
+    }
+    for (i = 0, car = g_Cars; i < 11; i++, car++) {
+        UpdateCarAiTargetSpeed(car, i);
+        ApplyCarRacingLineHint(car, i);
+        ClampCarLateralOffset(car, i);
+        SteerCarAlongRoute(car);
+    }
+
+    for (i = 0, car = g_Cars; i < 11; i++, car++) {
+        if (car->activeFlag != -1) {
+            ai = GetCarAiBlock(car);
+            if (car->acceleration < car->accelerationLimit) {
+                car->acceleration += car->accelerationStep;
+            } else {
+                car->acceleration = car->accelerationLimit;
+            }
+            car->speed = car->speed * 94 / 100;
+            car->speed += car->acceleration;
+            car->bodyYaw += GetAngleDelta(car->bodyYaw, ai->targetYaw) / 5;
+        }
+    }
+
+    for (i = 0, car = g_Cars; i < 11; i++, car++) {
+        ai = GetCarAiBlock(car);
+        if (car->activeFlag != -1) {
+            car->baseBodyYaw = car->bodyYaw;
+            car->worldVelocityX = rsin(car->headingAngle) * car->speed / 256;
+            car->worldVelocityZ = rcos(car->headingAngle) * car->speed / 256;
+            if (i < 4) {
+                car->x -= car->motionX;
+                car->z -= car->motionZ;
+                if (car->yawRate < 0) {
+                    step = -car->yawRate / 6;
+                } else {
+                    step = car->yawRate / 6;
+                }
+                BuildRotMatrixY(&rotation, car->bodyYaw);
+                BuildRotMatrixX(&work, car->bodyPitch);
+                MulMatrix2(&work, &rotation);
+                BuildRotMatrixZ(&work, car->bodyRoll);
+                MulMatrix2(&work, &rotation);
+                tailOffset.vx = 0;
+                tailOffset.vy = 0;
+                tailOffset.vz = -step - 50;
+                SetInverseRotation(&work, &rotation);
+                ApplyMatrix(&work, &tailOffset, &car->motionX);
+                car->x += car->motionX;
+                car->z += car->motionZ;
+            }
+#if defined(VERSION_PAL)
+            position.x = ai->worldVelocityX * 6 / 1280 + car->x;
+            position.z = ai->worldVelocityZ * 6 / 1280 + car->z;
+#else
+            position.x = ai->worldVelocityX / 256 + car->x;
+            position.z = ai->worldVelocityZ / 256 + car->z;
+#endif
+            /* y and w of `position` are never set: UpdateCarTrackState recomputes y. */
+            *GetCarVector4(car) = position;
+            UpdateSteeringRoll(car, ai);
+            car->bodyYaw += ai->yawRate;
+        }
+    }
+
+    limits.rightInset = 60;
+    limits.leftInset = -60;
+    for (i = 0; i < 11; i++) {
+        if (g_Cars[i].activeFlag != -1) {
+            AccumulateLapProgress(&g_Cars[i]);
+        }
+    }
+    for (i = 0; i < 11; i++) {
+        if (g_Cars[i].activeFlag != -1) {
+            if ((s16)g_Cars[i].motionTimer > 0) {
+                ApplyCarKnockback(&g_Cars[i]);
+            }
+            UpdateCarTrackState(&g_Cars[i], g_Cars[i].trackPointIndex, &limits);
+        }
+    }
+
+    for (i = 0, car = g_Cars; i < 11; i++, car++) {
+        if (car->activeFlag != -1) {
+            s32 ground;
+
+            step = car->speed * 3;
+            if (step > 0x1000) {
+                step = 0x249;
+            }
+            car->wheelRotation = (car->wheelRotation + step) & 0xFFF;
+            if (car->speed > 800) {
+                car->wheelRotation |= 0x1000;
+            }
+            ground = car->y - 8;
+            CopyCarBodyRotationToModel(car);
+            car->bodyRoll += car->bodyRollVelocity;
+            car->modelY = car->y;
+            if (car->verticalMotionState != 0) {
+                s16 frame;
+
+                car->verticalMotionTimer++;
+                if (car->verticalMotionState == 1) {
+                    frame = car->verticalMotionTimer;
+                    car->y += car->verticalMotionRate * frame + frame * frame * ATTRACT_JUMP_GRAVITY / 100;
+                    if (car->y >= ground) {
+                        car->verticalMotionState = 0;
+                    }
+                } else if (car->verticalMotionState == 2) {
+                    HoldCrestHeight(car, ground);
+                } else {
+                    frame = car->verticalMotionTimer - car->verticalMotionRate;
+                    car->y = car->verticalTargetY + frame * frame * (ATTRACT_JUMP_GRAVITY * 3) / 100;
+                    if (car->y >= ground) {
+                        car->verticalMotionState = 0;
+                    }
+                }
+                if (car->verticalMotionState == 0) {
+                    car->y = ground + 8;
+                    car->verticalPitch = 0;
+                    car->verticalRoll = 0;
+                    car->verticalMotionState = 0;
+                    StartCarBodyKick(1, car);
+                }
+            }
+            if (car->collisionFlag == 0) {
+                UpdateCarBodyKick(car);
+                UpdateCarCrestHop(car);
+            } else {
+                car->speed = car->speed * 97 / 100 * 97 / 100;
+            }
+        }
     }
 }

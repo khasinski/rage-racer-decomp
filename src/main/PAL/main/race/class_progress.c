@@ -129,6 +129,7 @@ void AdvanceGrandPrixClass(void) {
 
     if (g_ClassCompleted != 0) {
         if (g_SeriesCleared != 0) {
+#if !defined(VERSION_JAPAN)
             s32 magic;
             GameRaceProgress *afterPtr;
 
@@ -139,6 +140,9 @@ void AdvanceGrandPrixClass(void) {
             afterPtr = g_RaceProgress;
             afterPtr->money.value = magic;
             afterPtr->maxClassReached = oldValue;
+#else
+            ResetProgressSlot(g_CarTable, g_RaceProgress);
+#endif
             ResetCourseProgress(0);
             BeginEndingFmv(0x21);
         } else {

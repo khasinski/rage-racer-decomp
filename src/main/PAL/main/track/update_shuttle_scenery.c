@@ -8,128 +8,57 @@
 #include "psyq/gte.h"
 
 void UpdateShuttleScenery(s32 instance) {
-    GameShuttleScenery *entry;
-    s32 phase;
-    s32 side;
-    s32 step;
-    s32 baseIndex;
-    s32 altIndex;
-    s32 phaseShift;
-    s16 *limitPtr;
-    s16 *tailLimitPtr;
-    s16 denom;
-    ShuttlePathPointAddress basePointAddress;
-    ShuttlePathPointAddress altPointAddress;
+    GameShuttleScenery *entry = &g_ShuttleScenery[instance];
+    s32 phase = entry->pathIndex;
+    s32 side = entry->startEndpoint;
+    s32 step = entry->travelStep;
 
-    entry = &g_ShuttleScenery[instance];
-    asm("" : "=r"(entry) : "0"(entry));
-    limitPtr = g_ShuttlePathTravelMax;
-    side = entry->startEndpoint;
-    phase = entry->pathIndex;
-    step = entry->travelStep;
-    baseIndex = side << 4;
-    phaseShift = phase * 32;
-    baseIndex += phaseShift;
-    limitPtr = &limitPtr[phase];
-    denom = *limitPtr;
-    altIndex = (1 - side) << 4;
-    altIndex += phaseShift;
-    basePointAddress.pointer = g_ShuttlePathPoints->endpoint;
-    basePointAddress.bytes += baseIndex;
-    altPointAddress.pointer = g_ShuttlePathPoints->endpoint;
-    altPointAddress.bytes += altIndex;
-    entry->position.x = ((denom - step) * basePointAddress.pointer->x +
-                         step * altPointAddress.pointer->x) / denom;
+    entry->position.x =
+        (g_ShuttlePathPoints[phase].endpoint[side].x * (g_ShuttlePathTravelMax[phase] - step) +
+         step * g_ShuttlePathPoints[phase].endpoint[1 - side].x) /
+        g_ShuttlePathTravelMax[phase];
+    entry->position.y =
+        ((g_ShuttlePathTravelMax[phase] - step) *
+             g_ShuttlePathPoints[phase].endpoint[side].y +
+         step * g_ShuttlePathPoints[phase].endpoint[1 - side].y) /
+        g_ShuttlePathTravelMax[phase];
+    entry->position.z =
+        ((g_ShuttlePathTravelMax[phase] - step) *
+             g_ShuttlePathPoints[phase].endpoint[side].z +
+         step * g_ShuttlePathPoints[phase].endpoint[1 - side].z) /
+        g_ShuttlePathTravelMax[phase];
 
-    denom = *limitPtr;
-    basePointAddress.pointer = g_ShuttlePathPoints->endpoint;
-    basePointAddress.bytes += baseIndex;
-    altPointAddress.pointer = g_ShuttlePathPoints->endpoint;
-    altPointAddress.bytes += altIndex;
-    entry->position.y = ((denom - step) * basePointAddress.pointer->y +
-                         step * altPointAddress.pointer->y) / denom;
-
-    denom = *limitPtr;
-    basePointAddress.pointer = g_ShuttlePathPoints->endpoint;
-    basePointAddress.bytes += baseIndex;
-    altPointAddress.pointer = g_ShuttlePathPoints->endpoint;
-    altPointAddress.bytes += altIndex;
-    entry->position.z = ((denom - step) * basePointAddress.pointer->z +
-                         step * altPointAddress.pointer->z) / denom;
-
-    if (entry->travelStep >= *limitPtr) {
+    if (entry->travelStep >= g_ShuttlePathTravelMax[phase]) {
         entry->travelStep = 0;
         entry->dwellCounter = 0;
         entry->startEndpoint ^= 1;
-        return;
+    } else if (entry->dwellCounter >= g_ShuttlePathDwellMax[phase]) {
+        entry->travelStep++;
+        entry->dwellCounter = g_ShuttlePathDwellMax[phase];
+    } else {
+        entry->dwellCounter++;
     }
-
-    tailLimitPtr = &g_ShuttlePathDwellMax[phase];
-    if (entry->dwellCounter >= *tailLimitPtr) {
-        entry->travelStep = entry->travelStep + 1;
-        entry->dwellCounter = *tailLimitPtr;
-        return;
-    }
-    entry->dwellCounter = entry->dwellCounter + 1;
 }
 
 
 void DrawShuttleScenery(s32 instance) {
-    s32 drawArg;
-    Matrix mtx0;
-    Matrix mtx1;
-    GameShuttleScenery *state;
-    Matrix *mtx1Ptr;
-    s32 drawValue;
-    s32 wordIndex;
-    s32 bitIndex;
-    s32 bit;
-    s32 firstValue;
-    s32 value;
-    u32 *visibility;
-    u32 *wordPtr;
-    VisibilityMaskAddress visibilityAddress;
-    s32 visible;
-    s32 frameValue;
+    Matrix yaw;
+    Matrix roll;
+    GameShuttleScenery *entry = &g_ShuttleScenery[instance];
+    s32 model;
 
-    state = &g_ShuttleScenery[instance];
-    firstValue = state->position.z;
-    wordIndex = firstValue + 0x400;
-    if (wordIndex < 0) {
-        wordIndex = firstValue + 0xBFF;
-    }
-    wordIndex >>= 11;
-    value = state->position.x;
-    visibility = g_VisibleCellMask;
-    bit = value + 0x400;
-    visibilityAddress.pointer = visibility;
-    visibilityAddress.value =
-        (wordIndex << 2) + visibilityAddress.value;
-    wordPtr = visibilityAddress.pointer;
-    if (bit < 0) {
-        bit = value + 0xBFF;
-    }
-    bitIndex = bit >> 11;
-    visible = 1 << bitIndex;
-    visible &= *wordPtr;
-
-    if ((visible != 0) || (g_CourseIndex == 2)) {
-        drawArg = 0x3F;
-        BuildRotMatrixY(&mtx0, state->angleY);
-        mtx1Ptr = &mtx1;
-        BuildRotMatrixZ(mtx1Ptr, state->angleZ);
-        MulMatrix2(&mtx0, mtx1Ptr);
-        MulMatrix2(SCRATCH_VIEW_MATRIX_GTE, mtx1Ptr);
+    if ((g_VisibleCellMask[(entry->position.z + 0x400) / 0x800] & (1 << ((entry->position.x + 0x400) / 0x800))) ||
+        g_CourseIndex == 2) {
+        model = 0x3F;
+        BuildRotMatrixY(&yaw, entry->angleY);
+        BuildRotMatrixZ(&roll, entry->angleZ);
+        MulMatrix2(&yaw, &roll);
+        MulMatrix2(SCRATCH_VIEW_MATRIX_GTE, &roll);
         if ((g_CourseIndex & 3) >= 2) {
-            drawArg = 0x3C;
+            model = 0x3C;
         }
-        SetGteObjectMatrix(SCRATCH_OBJECT_MATRIX_WORK, &state->position, mtx1Ptr);
-        frameValue = g_CourseModelCount;
+        SetGteObjectMatrix(SCRATCH_OBJECT_MATRIX_WORK, &entry->position, &roll);
         SCRATCH_ENV_MODE4 = 0;
-        drawValue = 1;
-        if (drawArg < frameValue) {
-            drawValue = drawArg;
-        }
-        SubmitCourseModel(SCRATCHPAD, drawValue);
+        SubmitCourseModel(SCRATCHPAD, model < g_CourseModelCount ? model : 1);
     }
 }

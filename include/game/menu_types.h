@@ -116,7 +116,7 @@ typedef struct TeamLogoTexturePos {
 } TeamLogoTexturePos;
 
 typedef struct MenuLightBurstBand {
-    s16 values[33];
+    u16 values[33];
 } MenuLightBurstBand;
 
 enum MenuPalette {

@@ -39,7 +39,13 @@ void MainLoop(void) {
     InitCdAudio();
     g_FrameSyncThreshold = 0x80;
     SetDispMask(0);
+#if defined(VERSION_PAL)
     SetupDisplay240(0, 0, 0);
+#else
+    /* NTSC-U alone hands the frame to the 480-line setup here; PAL and both
+     * Japanese builds use the 240-line path. */
+    SetupDisplay480(0, 0, 0);
+#endif
     g_SceneTimer = 0;
     g_SceneId = 1;
     RequestBootAssets();

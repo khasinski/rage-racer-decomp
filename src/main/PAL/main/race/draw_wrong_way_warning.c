@@ -18,57 +18,32 @@ typedef union TachometerColorAddress {
 } TachometerColorAddress;
 
 void DrawWrongWayWarning(void) {
-    register SPRT *packet __asm("$16");
-    SPRT *next;
+    u8 *cursor;
+    SPRT *sprite;
+    u8 *next;
     s32 i;
-    s32 x;
-    s32 u;
-    u8 *ot;
-    SPRT *oldPacket;
-    s32 temp;
-    s32 uvOffset;
-    u8 *ret;
-    RenderBufferAddress nextAddress;
+    s32 stretch;
 
-    next = SCRATCH_PRIM_CURSOR_AS(SPRT);
-    i = 0;
-    u = 0x48;
-    x = 0x6C;
-    packet = next;
+    cursor = SCRATCH_PRIM_CURSOR_AS(u8);
+    sprite = (SPRT *)cursor;
+    for (i = 0; i < 3; i++) {
+        SetSprt(cursor);
+        SetShadeTex(cursor, 1);
+        sprite->x0 = 0x6C + i * 0x10;
+        sprite->y0 = 0x78;
+        stretch = (i & 2) * 28;
+        sprite->u0 = 0xF0 - stretch;
+        sprite->v0 = 0x48 + i * 0x10;
+        sprite->w = stretch + 0x10;
+        sprite->h = 0x10;
+        sprite->clut = 0x788C;
+        AddPrim(g_DrawBuffer + 0xCC, sprite++);
+        cursor += sizeof(SPRT);
+    }
 
-    do {
-        SetSprt(next);
-        SetShadeTex(next, 1);
-
-        temp = 0x78;
-        packet->y0 = temp;
-        __asm__ volatile("" : :);
-        uvOffset = (((i & 2) << 3) - (i & 2)) << 2;
-        temp = -0x10 - uvOffset;
-        uvOffset += 0x10;
-        packet->u0 = temp;
-        temp = 0x10;
-        packet->h = temp;
-        temp = 0x788C;
-        oldPacket = packet;
-        packet->x0 = x;
-        packet->v0 = u;
-        packet->w = uvOffset;
-        packet->clut = temp;
-
-        packet++;
-        next++;
-        u += 0x10;
-        x += 0x10;
-        ot = g_DrawBuffer;
-        i++;
-        AddPrim(ot + 0xCC, oldPacket);
-    } while (i < 3);
-
-    nextAddress.sprite = next;
-    ret = GameQueueTileTrans(g_DrawBuffer + 0xCC, nextAddress.bytes, 0x64, 0x70, 0x78, 0x20, 8, 8, 8);
-    SCRATCH = ret;
-    SCRATCH = QueueDrawModePrim(g_DrawBuffer + 0xCC, ret, 9);
+    next = GameQueueTileTrans(g_DrawBuffer + 0xCC, cursor, 0x64, 0x70, 0x78, 0x20, 8, 8, 8);
+    SCRATCH = next;
+    SCRATCH = QueueDrawModePrim(g_DrawBuffer + 0xCC, next, 9);
 }
 
 
@@ -181,7 +156,13 @@ s32 DrawTachometer(s32 rpm, s32 flash, s32 type, s32 amt) {
          * reloaded, which changes the output. */
         u8 *q = DrawHudDigit(SCRATCH_PRIM_CURSOR_VOLATILE, x, y, g_PlayerGear, g_HudGlyphClut);
         SCRATCH = q;
+#if !defined(VERSION_USA)
         DrawSpeedDigits(cx, cy, g_PlayerSpeed * 160 / 1168);
+#else
+        /* The US release shows miles per hour: the same internal speed, then
+         * km/h times 100/160. */
+        DrawSpeedDigits(cx, cy, ((g_PlayerSpeed * 160 / 1168) * 100) / 160);
+#endif
     }
 
     {
@@ -267,39 +248,13 @@ void DrawFullscreenFadeTile(s32 color, s32 tpage) {
 }
 
 u8 *DrawHudDigit(u8 *prim, s32 x, s32 y, s32 digit, u16 clut) {
-    RenderBufferAddress cursor;
-    register SPRT_8 *out asm("$16");
-    s32 xReg = x;
-    s32 yReg = y;
-    register s32 codeReg asm("$17");
-    register s32 clutReg asm("$20");
-
-    cursor.bytes = prim;
-    out = cursor.sprite8;
-    asm("" : "=r"(xReg), "=r"(yReg) : "0"(xReg), "1"(yReg) : "$17");
-    codeReg = digit;
-    clutReg = clut;
-    SetSprt8(out);
-    SetShadeTex(out, 1);
-
-    codeReg <<= 3;
-    out->u0 = codeReg;
-    out->v0 = 0x10;
-
-    {
-        u8 *ot = g_DrawBuffer;
-        register SPRT_8 *oldPrim asm("$5") = out;
-
-        out->x0 = xReg;
-        out->y0 = yReg;
-        out->clut = clutReg;
-        out++;
-        AddPrim(ot + 0xCC, oldPrim);
-    }
-
-    {
-        RenderBufferAddress cursor;
-        cursor.sprite8 = out;
-        return cursor.bytes;
-    }
+    SetSprt8(prim);
+    SetShadeTex(prim, 1);
+    ((SPRT_8 *)prim)->x0 = x;
+    ((SPRT_8 *)prim)->y0 = y;
+    ((SPRT_8 *)prim)->u0 = digit * 8;
+    ((SPRT_8 *)prim)->v0 = 0x10;
+    ((SPRT_8 *)prim)->clut = clut;
+    AddPrim(g_DrawBuffer + 0xCC, ((SPRT_8 *)prim)++);
+    return prim;
 }

@@ -1,39 +1,25 @@
 #include "psyq/kernel.h"
 
-void *InitKernelInterrupts(void) {
-    register u_short *state asm("$16");
-    volatile u_short *clearMask;
-    volatile u_short *mask;
-    volatile u_long *status;
+/* The register save is setjmp, and has to be called by that name for the
+ * compiler to treat it as one. */
+long setjmp(void *env) __asm__("SaveKernelRegisters");
 
-    state = g_IntrState;
-    if (state[0] != 0) {
+void *InitKernelInterrupts(void) {
+    if (g_IntrEnv.initialized) {
         return 0;
     }
-
-    clearMask = g_IrqStatus;
-    mask = g_IrqMask;
-    *mask = 0;
-    *clearMask = *mask;
-    status = g_KernelDpcr;
-    *status = 0x33333333;
-
-    clearKernelInterruptState((u_long *)state, 0x41A);
-    if (SaveKernelRegisters(&state[0x1C]) != 0) {
+    *g_IrqStatus = *g_IrqMask = 0;
+    *g_KernelDpcr = 0x33333333;
+    clearKernelInterruptState((u_long *)&g_IntrEnv, sizeof(IntrEnv) / 4);
+    if (setjmp(g_IntrEnv.jmpBuf) != 0) {
         intrDispatch();
     }
-
-    state = g_IntrJmpBufSp;
-    asm("" : "=r"(state) : "0"(state));
-    *(u_long *)state = (long)state + 0xFDC;
-    HookEntryInt(state - 2);
-    *(state - 0x1E) = 1;
-
+    g_IntrEnv.jmpBuf[1] = (u_long)&g_IntrEnv.stack[1004];
+    HookEntryInt(g_IntrEnv.jmpBuf);
+    g_IntrEnv.initialized = 1;
     g_IntrRpNode[5] = (KernelCallback)startIntrVSync();
     g_IntrRpNode[1] = (KernelCallback)startIntrDMA();
     SysEnqIntRP(g_IntrRpNode);
-    state -= 0x1E;
     ExitCriticalSection();
-
-    return state;
+    return &g_IntrEnv;
 }

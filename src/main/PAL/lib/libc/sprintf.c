@@ -23,24 +23,16 @@ typedef struct LibcFormatWork {
 #define LIBC_LONG       0x40
 #define LIBC_LDOUBLE    0x80
 
-#define LIBC_NEXT_ARG(type) (args += 4, *(type *)(args - 4))
-#define LIBC_NEXT_NUM_ARG(type) ({ \
-    oldArgs = args; \
-    args = oldArgs + 4; \
-    *(type *)oldArgs; \
-})
+#define LIBC_NEXT_ARG(type) (*(*(type **)&args)++)
 #define LIBC_LOCAL_ZERO ({ s32 zero = '0'; zero; })
 
 s32 sprintf(char *dest, const char *format, ...) {
     LibcFormatWork work;
-    u8 *argState[2];
-#define args argState[0]
+    u8 *args;
     u8 *src;
     u8 *end;
     u8 *digits;
     u32 value;
-    u8 *oldArgs;
-    u32 nflags;
     s32 length;
     s32 count;
     s32 width;
@@ -150,8 +142,11 @@ conversion:
 
         case 'd':
         case 'i':
-            value = LIBC_NEXT_NUM_ARG(s32);
-            asm("" : "=r"(value) : "0"(value));
+            if (work.spec.header.flags & LIBC_LONG) {
+                value = LIBC_NEXT_ARG(long);
+            } else {
+                value = LIBC_NEXT_ARG(s32);
+            }
             if (work.spec.header.flags & LIBC_SHORT) {
                 value = (s16)value;
             }
@@ -164,8 +159,11 @@ conversion:
             goto decimal;
 
         case 'u':
-            value = LIBC_NEXT_NUM_ARG(u32);
-            asm("" : "=r"(value) : "0"(value));
+            if (work.spec.header.flags & LIBC_LONG) {
+                value = LIBC_NEXT_ARG(u_long);
+            } else {
+                value = LIBC_NEXT_ARG(u32);
+            }
             if (work.spec.header.flags & LIBC_SHORT) {
                 value &= 0xFFFF;
             }
@@ -200,8 +198,11 @@ decimal:
             break;
 
         case 'o':
-            value = LIBC_NEXT_NUM_ARG(u32);
-            asm("" : "=r"(value) : "0"(value));
+            if (work.spec.header.flags & LIBC_LONG) {
+                value = LIBC_NEXT_ARG(u_long);
+            } else {
+                value = LIBC_NEXT_ARG(u32);
+            }
             if (work.spec.header.flags & LIBC_SHORT) {
                 value &= 0xFFFF;
             }
@@ -242,8 +243,11 @@ decimal:
             digits = g_LibcLowerDigits;
 
 hexadecimal:
-            value = LIBC_NEXT_NUM_ARG(u32);
-            asm("" : "=r"(value) : "0"(value));
+            if (work.spec.header.flags & LIBC_LONG) {
+                value = LIBC_NEXT_ARG(u_long);
+            } else {
+                value = LIBC_NEXT_ARG(u32);
+            }
             if (work.spec.header.flags & LIBC_SHORT) {
                 value &= 0xFFFF;
             }
@@ -302,11 +306,11 @@ hexadecimal:
 
         case 'n':
             src = LIBC_NEXT_ARG(u8 *);
-            nflags = work.spec.header.flags;
-            if (nflags & LIBC_SHORT) {
+            if (work.spec.header.flags & LIBC_SHORT) {
                 *(s16 *)src = length;
+            } else if (work.spec.header.flags & LIBC_LONG) {
+                *(long *)src = length;
             } else {
-                asm("" : : "r"(nflags));
                 *(s32 *)src = length;
             }
             continue;
@@ -342,5 +346,4 @@ hexadecimal:
 finished:
     dest[length] = 0;
     return length;
-#undef args
 }

@@ -10,6 +10,9 @@
 #include "game/player_car_internal.h"
 #include "game/track_internal.h"
 
+/* Japanese build: the replay cut points scale with the frame rate,
+ * 0x384/0x606 against PAL's 0x2EE/0x505. */
+
 #define AVG(a, b) (((a) + (b)) / 2)
 
 
@@ -46,7 +49,11 @@ void ApplyReplayFrame(s32 subframe, ReplayCarState *playerObj, ReplayCarState *r
         } else {
             subframe = subframe >> 1;
             subframe += 1;
+#if defined(VERSION_PAL)
             if (subframe == 0x2EE) {
+#else
+            if (subframe == 0x384) {
+#endif
                 subframe = 0;
             }
             big = &g_ReplayFramesGp[subframe];
@@ -87,7 +94,11 @@ void ApplyReplayFrame(s32 subframe, ReplayCarState *playerObj, ReplayCarState *r
         } else {
             subframe = subframe >> 1;
             subframe += 1;
+#if defined(VERSION_PAL)
             if (subframe == 0x505) {
+#else
+            if (subframe == 0x606) {
+#endif
                 subframe = 0;
             }
             small = &g_ReplayFramesTimeAttack[subframe];
@@ -105,55 +116,48 @@ void ApplyReplayFrame(s32 subframe, ReplayCarState *playerObj, ReplayCarState *r
     }
 }
 
-void ApplyReplayFrameAndTilt(s32 subframe, ReplayCarState *playerObj,
-                             ReplayCarState *rivalObj) {
-    register s32 index asm("s0");
-    ReplayCarState *primary;
-    ReplayCarState *secondary;
-    register s32 next asm("a0");
-    register s32 offset asm("v0");
-    register ReplayFrameAddress base asm("v1");
+#if defined(VERSION_PAL)
+#define REPLAY_GP_FRAMES 0x2EE
+#define REPLAY_TIME_ATTACK_FRAMES 0x505
+#else
+#define REPLAY_GP_FRAMES 0x384
+#define REPLAY_TIME_ATTACK_FRAMES 0x606
+#endif
 
-    index = subframe;
-    primary = playerObj;
-    secondary = rivalObj;
+void ApplyReplayFrameAndTilt(s32 subframe, ReplayCarState *playerObj, ReplayCarState *rivalObj) {
+    s32 next;
+    ReplayGrandPrixFrame *gpFrame;
+    ReplayTimeAttackFrame *timeAttackFrame;
 
-    ApplyReplayFrame(index, primary, secondary);
+    ApplyReplayFrame(subframe, playerObj, rivalObj);
 
     if (g_GrandPrixMode != 0) {
-        if ((index & 1) == 0) {
-            index >>= 1;
-            offset = index * 3;
+        if ((subframe & 1) == 0) {
+            subframe >>= 1;
+            gpFrame = &g_ReplayFramesGp[subframe];
         } else {
-            index >>= 1;
-            next = index + 1;
-            if (next == 0x2EE) {
+            subframe >>= 1;
+            next = subframe + 1;
+            if (next == REPLAY_GP_FRAMES) {
                 next = 0;
             }
-            offset = next * 3;
+            gpFrame = &g_ReplayFramesGp[next];
         }
-        base.grandPrixPointer = g_ReplayFramesGp;
-        base.value = (offset << 4) + base.value;
-        primary->trackPointIndex = base.grandPrixPointer->trackPointIndex0;
-        secondary->trackPointIndex = base.grandPrixPointer->trackPointIndex1;
+        playerObj->trackPointIndex = gpFrame->trackPointIndex0;
+        rivalObj->trackPointIndex = gpFrame->trackPointIndex1;
     } else {
-        if ((index & 1) == 0) {
-            index >>= 1;
-            offset = index * (sizeof(ReplayTimeAttackFrame) / sizeof(u32));
+        if ((subframe & 1) == 0) {
+            subframe >>= 1;
+            timeAttackFrame = &g_ReplayFramesTimeAttack[subframe];
         } else {
-            index >>= 1;
-            next = index + 1;
-            if (next == 0x505) {
+            subframe >>= 1;
+            next = subframe + 1;
+            if (next == REPLAY_TIME_ATTACK_FRAMES) {
                 next = 0;
             }
-            offset = next * (sizeof(ReplayTimeAttackFrame) / sizeof(u32));
+            timeAttackFrame = &g_ReplayFramesTimeAttack[next];
         }
-        {
-            ReplayFrameAddress frame;
-            frame.timeAttackPointer = g_ReplayFramesTimeAttack;
-            frame.value = (offset << 2) + frame.value;
-            primary->trackPointIndex = frame.timeAttackPointer->trackPointIndex;
-        }
+        playerObj->trackPointIndex = timeAttackFrame->trackPointIndex;
     }
 }
 

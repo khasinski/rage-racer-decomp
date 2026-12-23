@@ -2,11 +2,19 @@
 #include "psyq/cd.h"
 #include "game/cd.h"
 #include "game/cd_internal.h"
+#include "game/test_mode.h"
 
 typedef union CdTrackRequestAddress {
     s32 *state;
     u8 *track;
 } CdTrackRequestAddress;
+#if defined(VERSION_DEMO)
+/* A pre-release test-harness hook: g_TestParam (see main_loop.c) doubles as
+ * the CD track-table index here, and track 15 is a sentinel that selects
+ * the table's second row instead of its first -- a debug-build quirk this
+ * file's retail descendant (src/main/PAL/main/cd/cd_track_requests.c) no
+ * longer has. */
+#endif
 
 void StepCdTrackRequest(void) {
     CdTrackRequestAddress requestAddress;
@@ -22,9 +30,21 @@ void StepCdTrackRequest(void) {
         g_CdFadeFrames = 0;
         g_CdTrackStep = 1;
     case 1:
+#if !defined(VERSION_DEMO)
         if (CdControl(0x16, &g_CdTrackLocs[g_CdTrackPending], 0) == 0) {
             break;
         }
+#else
+        if (g_CdTrackPending == 15) {
+            if (CdControl(0x16, &g_CdTrackLocs[g_TestParam + 1], 0) == 0) {
+                break;
+            }
+        } else {
+            if (CdControl(0x16, &g_CdTrackLocs[g_TestParam], 0) == 0) {
+                break;
+            }
+        }
+#endif
         g_CdTrackStep = 2;
         break;
     case 2:
@@ -52,9 +72,21 @@ void StepCdTrackRequest(void) {
         }
         g_CdTrackStep = 5;
     case 5:
+#if !defined(VERSION_DEMO)
         if (CdControl(0x16, &g_CdTrackLocs[g_CdTrackPending], 0) == 0) {
             break;
         }
+#else
+        if (g_CdTrackPending == 15) {
+            if (CdControl(0x16, &g_CdTrackLocs[g_TestParam + 1], 0) == 0) {
+                break;
+            }
+        } else {
+            if (CdControl(0x16, &g_CdTrackLocs[g_TestParam], 0) == 0) {
+                break;
+            }
+        }
+#endif
         g_CdTrackStep = 6;
         break;
     case 6:

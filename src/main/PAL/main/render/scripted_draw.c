@@ -4,752 +4,316 @@
 #include "game/scratchpad.h"
 #include "game/state.h"
 
-typedef union FadingMenuTableAddress {
-    TimedDrawCommand *commands;
-    s32 *timers;
-} FadingMenuTableAddress;
+/* Script velocities pack two signed 16-bit components, in 1/32 pixel per tick. */
+#define VELOCITY_X(packed) \
+    ((packed) & 0x8000 ? (packed) | 0xFFFF0000 : (packed) & 0x7FFF)
+#define VELOCITY_Y(packed) \
+    ((packed) < 0 ? ((packed) >> 16) | 0xFFFF0000 : ((packed) >> 16) & 0x7FFF)
 
-
-void DrawScriptedSprite(s32 elapsed, ScriptedSpriteShape *shape, ScriptedSpriteMotion *motion, s32 type) {
-    register ScriptedSpriteMotion *motionReg asm("$10") = motion;
-    register ScriptedSpriteShape *shapeReg asm("$9");
-    s32 flags8;
-    u32 *otBase;
-    s32 mode;
-    s32 flags4;
-    register s32 limit asm("$8");
-    s32 packed;
-    s32 x;
-    s32 y;
-    s32 temp;
-    s32 interp;
-    u32 interpProduct;
-    s32 flagByte;
-    s32 alpha;
-
-    /* Match note: materialize motionReg in $t2 before the first load. */
-    limit = motionReg->limit;
-    otBase = SCRATCH_OT_BASE_AS(u32);
-    packed = motionReg->packedVelocity;
-    shapeReg = shape;
-    if (limit < elapsed) {
-        elapsed = limit;
-    }
-
-    x = motionReg->x;
-    if (packed & 0x8000) {
-        temp = packed | 0xFFFF0000;
-    } else {
-        temp = packed & 0x7FFF;
-    }
-    interpProduct = elapsed * temp;
-    interp = interpProduct / 32;
-
-    asm volatile("");
-    y = motionReg->y;
-    x += interp;
-    if (packed < 0) {
-        s32 hi;
-        register s32 mask asm("$3");
-
-        hi = packed >> 16;
-        mask = 0xFFFF0000;
-        temp = hi | mask;
-    } else {
-        temp = (packed >> 16) & 0x7FFF;
-    }
-    interpProduct = elapsed * temp;
-    interp = interpProduct / 32;
-    y += interp;
-    asm("" : "=r"(y) : "0"(y));
-
-    switch (shapeReg->flags & 3) {
-    case 0:
-        mode = 0;
-        break;
-    case 1:
-        mode = 3;
-        break;
-    case 2:
-        mode = 5;
-        break;
-    case 3:
-        mode = 0x2BE;
-        break;
-    }
-
-    flagByte = shapeReg->flags;
-    flags8 = flagByte & 8;
-    flags4 = flagByte & 4;
-    if (type != 0) {
-        temp = shapeReg->alpha & 0x7F;
-        asm("" : "=r"(temp) : "0"(temp));
-        alpha = (u8)temp;
-    } else {
-        alpha = 0x80;
-    }
-
-    DrawSprite(
-        otBase + mode,
-        (s16)x,
-        (s16)y,
-        shapeReg->width,
-        shapeReg->height,
-        shapeReg->u,
-        shapeReg->v,
-        motionReg->r,
-        motionReg->g,
-        motionReg->b,
-        motionReg->clut,
-        flags8,
-        flags4,
-        alpha);
-}
-
-void DrawScriptedLine(s32 elapsed, ScriptedLineShape *shape, ScriptedLineMotion *motion) {
-    register ScriptedLineMotion *motionReg asm("$8") = motion;
-    ScriptedLineShape *shapeReg;
-    void *otBase;
-    s32 mode;
-    register s32 y1Reg asm("$2");
-    s32 x0;
-    s32 y0Call;
-    s32 x1Base;
-    s32 x1;
-    s32 y1;
-    s32 otPtr;
-    s32 limit;
-    s32 xPacked;
-    s32 yPacked;
-    s32 temp;
-    s32 interp;
-    u32 interpProduct;
-    s32 alpha;
-    OrderingTableAddress otAddress;
-
-    /* Match note: materialize motionReg in $t0 before the first load. */
-    limit = motionReg->limit;
-    otBase = SCRATCH_OT_BASE_AS(void);
-    xPacked = motionReg->packedVelocity0;
-    yPacked = motionReg->packedVelocity1;
-    shapeReg = shape;
-    if (limit < elapsed) {
-        elapsed = limit;
-    }
-
-    y1 = motionReg->x0;
-    if (xPacked & 0x8000) {
-        temp = xPacked | 0xFFFF0000;
-    } else {
-        temp = xPacked & 0x7FFF;
-    }
-    interpProduct = elapsed * temp;
-    interp = interpProduct / 32;
-    x0 = y1 + interp;
-
-    y1 = motionReg->y0;
-    if (xPacked < 0) {
-        s32 mask;
-
-        y1Reg = xPacked >> 16;
-        mask = 0xFFFF0000;
-        temp = y1Reg | mask;
-    } else {
-        temp = (xPacked >> 16) & 0x7FFF;
-    }
-    interpProduct = elapsed * temp;
-    interp = interpProduct / 32;
-    y1 += interp;
-
-    asm volatile("");
-    x1Base = motionReg->x1;
-    if (yPacked & 0x8000) {
-        y0Call = y1;
-        temp = yPacked | 0xFFFF0000;
-    } else {
-        y0Call = y1;
-        temp = yPacked & 0x7FFF;
-    }
-    interpProduct = elapsed * temp;
-    interp = interpProduct / 32;
-
-    asm volatile("");
-    y1 = motionReg->y1;
-    x1 = x1Base + interp;
-    if (yPacked < 0) {
-        y1Reg = yPacked >> 16;
-        x1Base = 0xFFFF0000;
-        temp = y1Reg | x1Base;
-    } else {
-        temp = (yPacked >> 16) & 0x7FFF;
-    }
-    interpProduct = elapsed * temp;
-    interp = interpProduct / 32;
-    y1 += interp;
-    asm("" : "=r"(y1) : "0"(y1));
-
-    switch (shapeReg->flags & 3) {
-    case 0:
-        mode = 0;
-        break;
-    case 1:
-        mode = 3;
-        break;
-    case 2:
-        mode = 5;
-        break;
-    case 3:
-        mode = 0x2BE;
-        break;
-    }
-
-    if (shapeReg->flags & 4) {
-        alpha = shapeReg->flags & 0x60;
-    } else {
-        alpha = 0xFF;
-    }
-
-    y1Reg = (s16)y1;
-    elapsed = mode * 4;
-    x0 <<= 0x10;
-    y1 = y0Call << 0x10;
-    x1 <<= 0x10;
-    otAddress.pointer = otBase;
-    otPtr = otAddress.value + elapsed;
-    asm("" : "=r"(otPtr), "=r"(x0) : "0"(otPtr), "1"(x0));
-    otAddress.value = otPtr;
-    DrawLine(
-        otAddress.pointer,
-        x0 >> 0x10,
-        y1 >> 0x10,
-        x1 >> 0x10,
-        y1Reg,
-        shapeReg->r,
-        shapeReg->g,
-        shapeReg->b,
-        alpha);
-}
-
-void DrawScriptedTriangle(s32 time, ScriptedTriangleShape *styleArg, ScriptedTriangleMotion *recordArg) {
-    ScriptedTriangleShape *style;
-    ScriptedTriangleMotion *record;
-    u32 *ot;
-    s32 limit;
-    register s32 packedSpeed asm("$3");
-    s32 product;
-    s32 x;
-    s32 y0;
-    s32 y;
-    s32 y1;
-    s32 mode;
+void DrawScriptedSprite(s32 elapsed, void *shapeData, void *motionData, s32 type) {
+    ScriptedSpriteMotion *motion = motionData;
+    ScriptedSpriteShape *shape = shapeData;
+    u32 *ot = SCRATCH_OT_BASE_AS(u32);
+    s32 velocity = motion->packedVelocity;
+    s16 x, y;
+    s32 layer;
+    s32 shadeTex;
     s32 semiTrans;
-    s32 flags;
-    u32 productResult;
+    s16 flags;
 
-    style = styleArg;
-    record = recordArg;
-    /* The barrier is load-bearing: without it the scheduler sinks the
-     * scratchpad load past the second record load. */
-    limit = record->limit;
-    ot = SCRATCH_OT_BASE_AS(u32);
-    asm volatile("");
-    packedSpeed = record->packedVelocity;
-    if (limit < time) {
-        time = limit;
+    if (motion->limit < elapsed) {
+        elapsed = motion->limit;
     }
+    x = motion->x + elapsed * VELOCITY_X(velocity) / 32;
+    y = motion->y + elapsed * VELOCITY_Y(velocity) / 32;
 
-    limit = record->x;
-    if (packedSpeed & 0x8000) {
-        product = packedSpeed | 0xFFFF0000;
-    } else {
-        product = packedSpeed & 0x7FFF;
-    }
-    productResult = time * product;
-    product = productResult / 32;
-    productResult = limit + product;
-    product = productResult;
-    asm("" : "=r"(product), "=r"(record) : "0"(product), "1"(record));
-
-    y = record->y;
-    x = product;
-    if (packedSpeed < 0) {
-        product = packedSpeed >> 16;
-        packedSpeed = 0xFFFF0000;
-        product |= packedSpeed;
-    } else {
-        product = packedSpeed >> 16;
-        product &= 0x7FFF;
-    }
-    productResult = time * product;
-    product = productResult;
-    asm("" : "=r"(product), "=r"(style) : "0"(product), "1"(style));
-    productResult = product;
-    product = productResult / 32;
-    y += product;
-
-    product = style->y1;
-    packedSpeed = style->y2;
-    y0 = product + y;
-    y1 = packedSpeed + y;
-    product = style->x1;
-    packedSpeed = style->x2;
-    productResult = x + product;
-    product = productResult;
-    asm("" : "=r"(product) : "0"(product));
-    limit = product;
-    packedSpeed = x + packedSpeed;
-
-    switch (style->flags & 3) {
+    switch (shape->flags & 3) {
     case 0:
-        mode = 0;
+        layer = 0;
         break;
     case 1:
-        mode = 3;
+        layer = 3;
         break;
     case 2:
-        mode = 5;
+        layer = 5;
         break;
     case 3:
-        mode = 0x2BE;
+        layer = 0x2BE;
         break;
     }
 
-    {
-        s32 alpha;
-
-        alpha = style->flags;
-        semiTrans = alpha & 4;
-        if (semiTrans != 0) {
-            alpha &= 0x60;
-            asm("" : "=r"(alpha) : "0"(alpha));
-            flags = (u8)alpha;
-        } else {
-            flags = 0x80;
-        }
-    }
-
-    asm("" : : "r"(packedSpeed));
-    DrawFlatTriangle(
-        ot + mode,
-        (s16)x,
-        (s16)y,
-        (s16)limit,
-        (s16)y0,
-        (s16)packedSpeed,
-        (s16)y1,
-        style->r,
-        style->g,
-        style->b,
-        semiTrans,
-        flags);
+    shadeTex = shape->flags & 8;
+    semiTrans = shape->flags & 4;
+    flags = type != 0 ? shape->alpha & 0x7F : 0x80;
+    DrawSprite(ot + layer, x, y, shape->width, shape->height, shape->u, shape->v,
+               motion->r, motion->g, motion->b, motion->clut, shadeTex, semiTrans, flags);
 }
 
-void DrawScriptedQuad(s32 time, ScriptedQuadShape *desc, ScriptedQuadMotion *ctx) {
-    s32 duration;
-    u8 *table;
-    ScriptedQuadShape *entry;
-    s32 velocity0;
-    s32 velocity1;
-    s32 x;
-    s32 y;
-    s32 dx;
-    s32 dy;
-    register s32 index asm("$10");
-    s32 posX;
-    s32 posY;
-    s32 posX2;
-    register s32 posY2 asm("$6");
-    u32 velocityX;
-    u32 velocityY;
-    u32 velocityX2;
-    u32 velocityY2;
-    register s32 value asm("$2");
-    s32 flags;
+void DrawScriptedLine(s32 elapsed, void *shapeData, void *motionData) {
+    ScriptedLineMotion *motion = motionData;
+    ScriptedLineShape *shape = shapeData;
+    u32 *ot = SCRATCH_OT_BASE_AS(u32);
+    s32 velocity0 = motion->packedVelocity0;
+    s32 velocity1 = motion->packedVelocity1;
+    s16 x0, y0, x1, y1;
+    s32 layer;
+    s32 alpha;
 
-    duration = ctx->limit;
-    table = SCRATCH_OT_BASE_AS(u8);
-    velocity0 = ctx->packedVelocity;
-    velocity1 = ctx->packedSizeVelocity;
-    entry = desc;
-    if (duration < time) {
-        time = duration;
+    if (motion->limit < elapsed) {
+        elapsed = motion->limit;
     }
+    x0 = motion->x0 + elapsed * VELOCITY_X(velocity0) / 32;
+    y0 = motion->y0 + elapsed * VELOCITY_Y(velocity0) / 32;
+    x1 = motion->x1 + elapsed * VELOCITY_X(velocity1) / 32;
+    y1 = motion->y1 + elapsed * VELOCITY_Y(velocity1) / 32;
 
-    posX = ctx->x;
-    if (velocity0 & 0x8000) {
-        velocityX = velocity0 | 0xFFFF0000;
-    } else {
-        velocityX = velocity0 & 0x7FFF;
-    }
-    posX += (time * velocityX) >> 5;
-    asm("" : "=r"(posX) : "0"(posX));
-    x = posX;
-
-    posY = ctx->y;
-    if (velocity0 < 0) {
-        value = velocity0 >> 16;
-        velocityY = value | 0xFFFF0000;
-    } else {
-        value = velocity0 / 65536;
-        velocityY = value & 0x7FFF;
-    }
-    value = posY + ((time * velocityY) >> 5);
-    y = value;
-    asm("" : "=r"(value), "=r"(y) : "0"(value), "1"(y) : "memory");
-
-    posX2 = ctx->width;
-    if (velocity1 & 0x8000) {
-        velocityX2 = velocity1 | 0xFFFF0000;
-    } else {
-        velocityX2 = velocity1 & 0x7FFF;
-    }
-    value = posX2 + ((time * velocityX2) >> 5);
-    asm("" : "=r"(value) : "0"(value) : "memory");
-    dx = value;
-
-    posY2 = ctx->height;
-    if (velocity1 < 0) {
-        value = velocity1 >> 16;
-        velocityY2 = value | 0xFFFF0000;
-    } else {
-        value = velocity1 / 65536;
-        velocityY2 = value & 0x7FFF;
-    }
-    posY2 += (time * velocityY2) >> 5;
-    asm("" : "=r"(posY2) : "0"(posY2));
-    dy = posY2;
-
-    switch (entry->flags & 3) {
+    switch (shape->flags & 3) {
     case 0:
-        index = 0;
+        layer = 0;
         break;
     case 1:
-        index = 3;
+        layer = 3;
         break;
     case 2:
-        index = 5;
+        layer = 5;
         break;
     case 3:
-        index = 0x2BE;
+        layer = 0x2BE;
         break;
     }
 
-    flags = entry->flags;
-    GameDrawTexturedQuad(table + index * 4, (s16)x, (s16)y,
-                  (s16)(x + dx), (s16)y, (s16)x, (s16)(y + dy),
-                  (s16)(x + dx), (s16)(y + dy), entry->u0, entry->v0,
-                  entry->u1, entry->v1, entry->u2, entry->v2, entry->u3,
-                  entry->v3, entry->r, entry->g, entry->b, entry->clut,
-                  flags & 8, flags & 4, entry->alpha);
+    alpha = shape->flags & 4 ? shape->flags & 0x60 : 0xFF;
+    DrawLine(ot + layer, x0, y0, x1, y1, shape->r, shape->g, shape->b, alpha);
 }
 
-s32 RunTimedDrawScript(void *commands, s32 *progress, s32 step) {
-    TimedDrawCommand *base = commands;
-    register s32 *progressPtr asm("$18") = progress;
-    register s32 stepReg asm("$19") = step;
+void DrawScriptedTriangle(s32 elapsed, void *shapeData, void *motionData) {
+    ScriptedTriangleMotion *motion = motionData;
+    ScriptedTriangleShape *shape = shapeData;
+    u32 *ot = SCRATCH_OT_BASE_AS(u32);
+    s32 velocity = motion->packedVelocity;
+    s16 x, y, x1, y1, x2, y2;
+    s32 layer;
+    s32 semiTrans;
+    s16 flags;
+
+    if (motion->limit < elapsed) {
+        elapsed = motion->limit;
+    }
+    x = motion->x + elapsed * VELOCITY_X(velocity) / 32;
+    y = motion->y + elapsed * VELOCITY_Y(velocity) / 32;
+    x1 = x + shape->x1;
+    y1 = shape->y1 + y;
+    x2 = x + shape->x2;
+    y2 = shape->y2 + y;
+
+    switch (shape->flags & 3) {
+    case 0:
+        layer = 0;
+        break;
+    case 1:
+        layer = 3;
+        break;
+    case 2:
+        layer = 5;
+        break;
+    case 3:
+        layer = 0x2BE;
+        break;
+    }
+
+    semiTrans = shape->flags & 4;
+    flags = semiTrans ? shape->flags & 0x60 : 0x80;
+    DrawFlatTriangle(ot + layer, x, y, x1, y1, x2, y2,
+                     shape->r, shape->g, shape->b, semiTrans, flags);
+}
+
+void DrawScriptedQuad(s32 elapsed, void *shapeData, void *motionData) {
+    ScriptedQuadMotion *motion = motionData;
+    ScriptedQuadShape *shape = shapeData;
+    u32 *ot = SCRATCH_OT_BASE_AS(u32);
+    s32 velocity = motion->packedVelocity;
+    s32 sizeVelocity = motion->packedSizeVelocity;
+    s16 x, y, width, height;
+    s32 layer;
+    s32 flags;
+
+    if (motion->limit < elapsed) {
+        elapsed = motion->limit;
+    }
+    x = motion->x + elapsed * VELOCITY_X(velocity) / 32;
+    y = motion->y + elapsed * VELOCITY_Y(velocity) / 32;
+    width = motion->width + elapsed * VELOCITY_X(sizeVelocity) / 32;
+    height = motion->height + elapsed * VELOCITY_Y(sizeVelocity) / 32;
+
+    switch (shape->flags & 3) {
+    case 0:
+        layer = 0;
+        break;
+    case 1:
+        layer = 3;
+        break;
+    case 2:
+        layer = 5;
+        break;
+    case 3:
+        layer = 0x2BE;
+        break;
+    }
+
+    flags = shape->flags;
+    GameDrawTexturedQuad(ot + layer, x, y, (s16)(x + width), y, x, (s16)(y + height),
+                         (s16)(x + width), (s16)(y + height),
+                         shape->u0, shape->v0, shape->u1, shape->v1,
+                         shape->u2, shape->v2, shape->u3, shape->v3,
+                         shape->r, shape->g, shape->b, shape->clut,
+                         flags & 8, flags & 4, shape->alpha);
+}
+
+/* Draws every command whose start time has passed. The command with a negative
+ * time ends the script and holds its total duration; returns 1 once the progress
+ * counter reaches it. A negative step rewinds the counter towards zero. */
+s32 RunTimedDrawScript(void *script, s32 *progress, s32 step) {
+    s32 i = 0;
+    s32 elapsed;
+    s32 type;
     TimedDrawCommand *cmd;
-    TimedDrawCommandAddress commandAddress;
-    s32 index = 0;
-    s32 remaining;
-    u32 type;
-    s32 nextProgress;
-    register s32 updatedProgress asm("$6");
-    s32 limit;
 
-    asm("" : "=r"(base), "=r"(progressPtr), "=r"(stepReg) : "0"(base), "1"(progressPtr), "2"(stepReg));
-    if (stepReg < 0) {
-        nextProgress = *progressPtr + stepReg;
-        if (nextProgress > 0) {
-            *progressPtr = nextProgress;
+    if (step < 0) {
+        if (*progress + step > 0) {
+            *progress += step;
         } else {
-            *progressPtr = 0;
+            *progress = 0;
         }
     }
 
-    nextProgress = (index * 3) << 2;
-    commandAddress.pointer = base;
-    commandAddress.value = nextProgress + commandAddress.value;
-    if (commandAddress.pointer->time < 0) {
-        goto timed_commands_done;
-    }
-    cmd = commandAddress.pointer;
-loop_body:
-    remaining = *progressPtr - cmd->time;
-    if (remaining >= 0) {
-        type = cmd->type;
-        if (type < 40) {
+    for (; ((TimedDrawCommand *)script)[i].time >= 0; i++) {
+        cmd = &((TimedDrawCommand *)script)[i];
+        elapsed = *progress - cmd->time;
+        if (elapsed >= 0) {
+            type = cmd->type;
             switch (type) {
             case 9:
                 if (g_MenuAltLayout != 0) {
                     break;
                 }
-                DrawScriptedSprite(
-                    remaining, cmd->shape.spriteShape,
-                    cmd->motion.spriteMotion, type);
-                break;
             case 0:
             case 1:
-                DrawScriptedSprite(
-                    remaining, cmd->shape.spriteShape,
-                    cmd->motion.spriteMotion, type);
+                DrawScriptedSprite(elapsed, cmd->shape.spriteShape, cmd->motion.spriteMotion, type);
                 break;
             case 19:
                 if (g_MenuAltLayout != 0) {
                     break;
                 }
-                DrawScriptedLine(
-                    remaining, cmd->shape.lineShape, cmd->motion.lineMotion);
-                break;
             case 10:
-                DrawScriptedLine(
-                    remaining, cmd->shape.lineShape, cmd->motion.lineMotion);
+                DrawScriptedLine(elapsed, cmd->shape.lineShape, cmd->motion.lineMotion);
                 break;
             case 29:
                 if (g_MenuAltLayout != 0) {
                     break;
                 }
-                DrawScriptedTriangle(
-                    remaining, cmd->shape.triangleShape,
-                    cmd->motion.triangleMotion);
-                break;
             case 20:
-                DrawScriptedTriangle(
-                    remaining, cmd->shape.triangleShape,
-                    cmd->motion.triangleMotion);
+                DrawScriptedTriangle(elapsed, cmd->shape.triangleShape, cmd->motion.triangleMotion);
                 break;
             case 39:
                 if (g_MenuAltLayout != 0) {
                     break;
                 }
-                DrawScriptedQuad(
-                    remaining, cmd->shape.quadShape, cmd->motion.quadMotion);
-                break;
             case 30:
-                DrawScriptedQuad(
-                    remaining, cmd->shape.quadShape, cmd->motion.quadMotion);
-                break;
-            default:
+                DrawScriptedQuad(elapsed, cmd->shape.quadShape, cmd->motion.quadMotion);
                 break;
             }
         }
     }
-    cmd++;
-    index++;
-    if (cmd->time >= 0) {
-        goto loop_body;
-    }
 
-timed_commands_done:
-    if (stepReg >= 0) {
-        commandAddress.value = *progressPtr;
-        updatedProgress = stepReg + commandAddress.value;
-        limit = base[index].motion.value;
-        if (updatedProgress < limit) {
-            *progressPtr = updatedProgress;
+    if (step >= 0) {
+        if (*progress + step < ((TimedDrawCommand *)script)[i].motion.value) {
+            *progress += step;
         } else {
-            *progressPtr = limit;
+            *progress = ((TimedDrawCommand *)script)[i].motion.value;
             return 1;
         }
     }
-
     return 0;
 }
 
-
 void DrawFadingMenuSprites(s32 progress, s32 count, s32 slot) {
-    ScriptedSpriteShape *shapePtr;
-    register ScriptedSpriteMotion *motionPtr asm("$9");
-    u32 *ot;
-    register s32 countReg asm("$21");
-    register s32 i asm("$18");
-    TimedDrawCommand *cmd;
-    s32 *timer;
-    s32 xOffset;
-    s32 yOffset;
-    s32 nextTimer;
-    register s32 value asm("$2");
-    s32 temporary;
-    FadingMenuTableAddress tableAddress;
-    s32 done;
-    s32 timerValue;
-    u32 fade;
-    s32 drawX;
-    s32 drawY;
-    s32 drawW;
-    s32 elapsed;
-    s32 limit;
-    s32 packed;
-    u32 offsetProduct;
-    u32 packedDrawY;
-
-    shapePtr = g_MenuRowScript[0].shape.spriteShape;
-    elapsed = progress - g_MenuRowScript[0].time;
-    motionPtr = g_MenuRowScript[0].motion.spriteMotion;
-    ot = SCRATCH_OT_BASE_AS(u32);
-    countReg = count;
-    packed = motionPtr->packedVelocity;
-    i = 0;
+    ScriptedSpriteShape *shape = g_MenuRowScript[0].shape.spriteShape;
+    ScriptedSpriteMotion *motion = g_MenuRowScript[0].motion.spriteMotion;
+    u32 *ot = SCRATCH_OT_BASE_AS(u32);
+    s32 velocity = motion->packedVelocity;
+    s32 elapsed = progress - g_MenuRowScript[0].time;
+    s32 dx, dy;
+    s32 i = 0;
+    u32 brightness;
 
     if (elapsed < 0) {
         return;
     }
-
-    limit = motionPtr->limit;
-    if (limit < elapsed) {
-        elapsed = limit;
+    if (motion->limit < elapsed) {
+        elapsed = motion->limit;
     }
-
     g_MenuRowFlashLevels[slot] = 0x1FC;
+    dx = elapsed * VELOCITY_X(velocity) / 32;
+    dy = elapsed * VELOCITY_Y(velocity) / 32;
 
-    if (packed & 0x8000) {
-        value = packed | 0xFFFF0000;
-    } else {
-        value = packed & 0x7FFF;
-    }
-    value = elapsed * value;
-    offsetProduct = value;
-    xOffset = offsetProduct / 32;
-
-    if (packed < 0) {
-        value = packed >> 0x10;
-        temporary = 0xFFFF0000;
-        value |= temporary;
-    } else {
-        value = (packed >> 0x10) & 0x7FFF;
-    }
-    /* Match note: keep the $s5 save ahead of $s2 in the GCC 2.6.3 prologue. */
-    countReg++;
-    countReg--;
-    value = elapsed * value;
-    offsetProduct = value;
-    yOffset = offsetProduct / 32;
-
-    if (countReg < i) {
-        return;
-    }
-
-    tableAddress.commands = g_MenuRowScript;
-    cmd = &tableAddress.commands[i];
-
-loop:
-    tableAddress.timers = g_MenuRowFlashLevels;
-    timer = &tableAddress.timers[i];
-
-    fade = *timer & 0x1FF;
-    *timer = fade;
-    fade >>= 2;
-
-    value = shapePtr->height;
-    drawX = (u16)motionPtr->x;
-    drawY = (u16)motionPtr->y;
-    drawW = shapePtr->width;
-    drawX = drawX + xOffset;
-    drawX <<= 0x10;
-    drawY = drawY + yOffset;
-    packedDrawY = drawY;
-    drawY = packedDrawY << 16;
-    drawX >>= 16;
-    drawY >>= 16;
-
-    DrawSprite(ot + 2,
-                  drawX,
-                  drawY,
-                  drawW,
-                  value,
-                  shapePtr->u,
-                  shapePtr->v,
-                  fade,
-                  fade,
-                  fade,
-                  motionPtr->clut,
-                  0,
-                  1,
-                  shapePtr->alpha);
-
-    timerValue = *timer;
-    nextTimer = 0;
-    if (timerValue >= 60) {
-        nextTimer = timerValue - 60;
-    }
-    cmd++;
-    i++;
-    done = countReg < i;
-    *timer = nextTimer;
-    shapePtr = cmd->shape.spriteShape;
-    motionPtr = cmd->motion.spriteMotion;
-    if (!done) {
-        goto loop;
+    while (i <= count) {
+        brightness = g_MenuRowFlashLevels[i] &= 0x1FF;
+        brightness /= 4;
+        DrawSprite(ot + 2, (s16)(motion->x + dx), (s16)(motion->y + dy),
+                   shape->width, shape->height, shape->u, shape->v,
+                   brightness, brightness, brightness, motion->clut, 0, 1, shape->alpha);
+        g_MenuRowFlashLevels[i] = g_MenuRowFlashLevels[i] < 60 ? 0 : g_MenuRowFlashLevels[i] - 60;
+        i++;
+        shape = (g_MenuRowScript + i)->shape.spriteShape;
+        motion = (g_MenuRowScript + i)->motion.spriteMotion;
     }
 }
 
-
-void GameDrawMenuButton(s32 x0, s32 y0, s32 x1, s32 y1,
-                   u8 r, u8 g, u8 b,
-                   s32 flags, s32 textX, s32 textY, u8 *caption) {
-    s16 f = flags;
-    register s32 p0 asm("$18") = x0;
-    register void *ot = SCRATCH_OT_BASE_AS(void);
-    register s32 p1 asm("$20") = y0;
-    s32 p2 = x1;
-    s32 p3 = y1;
+void GameDrawMenuButton(x0, y0, x1, y1, r, g, b, flags, textX, textY, caption)
+    s16 x0;
+    s16 y0;
+    s16 x1;
+    s16 y1;
+    u8 r;
+    u8 g;
+    u8 b;
+    s16 flags;
+    s32 textX;
+    s32 textY;
+    u8 *caption;
+{
+    void *ot = SCRATCH_OT_BASE_AS(void);
 
     if (flags & 0x10) {
-        if (flags % 2) {
+        if (flags & 1) {
             DrawLargeText((s16)(x0 + textX), (s16)(y0 + textY), caption,
-                          0x7f, 0x7f, 0x7f, 0x244, (flags & 8) ? 0x20 : 0x40);
+                          0x7F, 0x7F, 0x7F, 0x244, flags & 8 ? 0x20 : 0x40);
         } else {
             DrawSmallText((s16)(x0 + textX), (s16)(y0 + textY), caption,
-                          0x7f, 0x7f, 0x7f, 0x244, (flags & 8) ? 0x20 : 0x40);
+                          0x7F, 0x7F, 0x7F, 0x244, flags & 8 ? 0x20 : 0x40);
         }
     }
-    DrawRectOutline(ot, (s16)p0, (s16)p1, (s16)p2, (s16)p3,
-                    0xb4, 0xb4, 0xb4, (f & 4) ? (f & 0x60) : 0xff);
-    DrawSolidRect(ot, (s16)p0, (s16)p1, (s16)p2, (s16)p3,
-                  r, g, b, (f & 2) ? (f & 0x60) : 0xff);
-    /* The second p3 use keeps it ahead of ot in global-alloc priority. */
-    __asm__("" : : "r"(p0), "r"(p1), "r"(p2), "r"(p3), "r"(p3), "r"(f), "r"(ot));
+    DrawRectOutline(ot, x0, y0, x1, y1, 0xB4, 0xB4, 0xB4, flags & 4 ? flags & 0x60 : 0xFF);
+    DrawSolidRect(ot, x0, y0, x1, y1, r, g, b, flags & 2 ? flags & 0x60 : 0xFF);
 }
 
+void DrawMenuCursorBox(x0, y0, x1, y1, useFlash)
+    s16 x0;
+    s16 y0;
+    s16 x1;
+    s16 y1;
+    s32 useFlash;
+{
+    void *ot = SCRATCH_OT_BASE_AS(void);
+    u8 green;
 
-void DrawMenuCursorBox(s32 x0, s32 y0, s32 x1, s32 y1, s32 useFlash) {
-    void *ot;
-    s32 savedX0;
-    s32 savedY0;
-    s32 savedX1;
-    s32 savedY1;
-    s32 color;
-    s32 white;
-    s32 counter;
-
-    ot = SCRATCH_OT_BASE_AS(void);
-    savedX0 = x0;
-    savedY0 = y0;
-    savedX1 = x1;
-    savedY1 = y1;
     if (useFlash != 0) {
-        if (g_AnimTimer & 2) {
-            color = 0xFF;
-        } else {
-            color = 0x60;
-        }
+        green = g_AnimTimer & 2 ? 0xFF : 0x60;
     } else {
-        counter = g_MenuCursorPulsePhase;
-        counter = rsin(counter % 4096);
-        color = (counter / 64) - 0x41;
+        green = rsin(g_MenuCursorPulsePhase % 4096) / 64 - 0x41;
     }
 
-    white = 0xFF;
-    DrawRectOutline(
-        ot,
-        (s16)(savedX0 - 1),
-        (s16)(savedY0 - 2),
-        (s16)(savedX1 + 2),
-        (s16)(savedY1 + 4),
-        0,
-        (u8)color,
-        0,
-        white);
-    DrawRectOutline(
-        ot, (s16)savedX0, (s16)savedY0, (s16)savedX1, (s16)(savedY1 + 0), 0, (u8)color, 0, white);
+    DrawRectOutline(ot, (s16)(x0 - 1), (s16)(y0 - 2), (s16)(x1 + 2), (s16)(y1 + 4), 0, green, 0, 0xFF);
+    DrawRectOutline(ot, x0, y0, x1, y1, 0, green, 0, 0xFF);
     g_MenuCursorPulsePhase += 0x60;
 }

@@ -203,111 +203,32 @@ void SpuVmScaleVabVolume(long vabId, long val) {
     (void)vabId;
 }
 
-
+/* A tone set packs two sample addresses per program slot: odd VAG numbers sit
+ * in the low half of reserved2, even ones in the high half. */
 void SpuVmRebuildVoiceTable(void) {
     long i;
-    short *packedVoicePtr;
-    short *voicePtr;
-    long bit;
-    long voice;
-    u_long *mask;
-    long periodIndex;
-    long tableIndex;
-    u_char stackPad[8];
+    long odd;
 
-    i = 0;
-    packedVoicePtr = &g_SndCurrentVoiceRegOffset;
-    voicePtr = packedVoicePtr - 1;
-    bit = 1;
-    voice = g_SndCurrentVoice;
-    mask = g_SndVoiceSilenceHistory;
+    g_SndCurrentAttr.register_offset = g_SndCurrentAttr.voice * 8;
+    g_SndCurrentAttr.tone_index = g_SndCurrentAttr.program_index * 16 + g_SndCurrentAttr.tone;
+    g_SndVoiceState[g_SndCurrentAttr.voice].env = 0x7FFF;
+    for (i = 0; i < 16; i++) {
+        g_SndVoiceSilenceHistory[i] &= ~(1 << g_SndCurrentAttr.voice);
+    }
 
-    *packedVoicePtr = voice * 8;
-    g_SndCurrentToneIndex = (g_SndCurrentProgActual * 16) + g_SndCurrentTone;
-    *(u_short *)((u_char *)g_SndVoiceRegs + 0x19E + (voice * 0x34)) = 0x7FFF;
-
-    do {
-        i++;
-        *mask &= ~(bit << *voicePtr);
-        mask++;
-    } while (i < 16);
-
-    {
-        u_long periodRaw;
-        long voiceOffset;
-
-        periodRaw = g_SndCurrentVag;
-        periodIndex = periodRaw % 2;
-        if (periodIndex > 0) {
-            periodIndex = periodRaw << 16;
-        {
-        periodIndex = periodIndex >> 16;
-        periodIndex = (periodIndex - 1) / 2;
-        periodIndex <<= 4;
-        voiceOffset = g_SndCurrentProgTable;
-        periodIndex += voiceOffset;
-        {
-            voiceOffset = g_SndCurrentVoiceRegOffset;
-        }
-        periodIndex = *(u_short *)(periodIndex + 0xC);
-        voiceOffset <<= 1;
-        *(u_short *)((u_char *)g_SndVoiceRegs + 6 + voiceOffset) = periodIndex;
-        }
+    odd = g_SndCurrentVag % 2;
+    if (odd > 0) {
+        ((u_short *)g_SndVoiceRegs)[g_SndCurrentAttr.register_offset + 3] =
+            ((u_short *)&g_SndCurrentProgTable[((short)g_SndCurrentVag - 1) / 2].reserved2)[0];
+        g_SndVoiceFlags[g_SndCurrentAttr.voice] |= 8;
     } else {
-        periodIndex = periodRaw << 16;
-        {
-            periodIndex = periodIndex >> 16;
-            periodIndex = (periodIndex - 1) / 2;
-            periodIndex <<= 4;
-            voiceOffset = g_SndCurrentProgTable;
-            periodIndex += voiceOffset;
-            voiceOffset = g_SndCurrentVoiceRegOffset;
-            periodIndex = *(u_short *)(periodIndex + 0xE);
-            voiceOffset <<= 1;
-            *(u_short *)((u_char *)g_SndVoiceRegs + 6 + voiceOffset) = periodIndex;
-        }
+        ((u_short *)g_SndVoiceRegs)[g_SndCurrentAttr.register_offset + 3] =
+            ((u_short *)&g_SndCurrentProgTable[((short)g_SndCurrentVag - 1) / 2].reserved2)[1];
+        g_SndVoiceFlags[g_SndCurrentAttr.voice] |= 8;
     }
-    }
-
-    {
-        long voiceIndex;
-        long flags;
-        register short *voiceOffsetPtr asm("$5");
-        u_long tableBase;
-
-        voiceIndex = g_SndCurrentVoice;
-        flags = g_SndVoiceFlags[voiceIndex];
-        flags |= 8;
-        g_SndVoiceFlags[voiceIndex] = flags;
-        asm volatile("" : : "r"(flags));
-        voiceOffsetPtr = &g_SndCurrentVoiceRegOffset;
-        periodIndex = g_SndCurrentProgActual;
-        tableIndex = g_SndCurrentTone;
-        tableBase = g_SndCurrentToneTable;
-        periodIndex <<= 4;
-        periodIndex += tableIndex;
-        periodIndex <<= 5;
-        periodIndex += tableBase;
-        tableIndex = *voiceOffsetPtr;
-        periodIndex = *(u_short *)(periodIndex + 0x10);
-        tableIndex <<= 1;
-        *(u_short *)((u_char *)g_SndVoiceRegs + 8 + tableIndex) = periodIndex;
-        asm volatile("" : : : "memory");
-
-        periodIndex = g_SndCurrentProgActual;
-        tableIndex = g_SndCurrentTone;
-        periodIndex <<= 4;
-        periodIndex += tableIndex;
-        periodIndex <<= 5;
-        periodIndex += tableBase;
-        tableIndex = *voiceOffsetPtr;
-        periodIndex = *(u_short *)(periodIndex + 0x12);
-        tableBase = (u_short)g_SndDamper;
-        tableIndex <<= 1;
-        periodIndex += tableBase;
-        *(u_short *)((u_char *)g_SndVoiceRegs + 0xA + tableIndex) = periodIndex;
-    }
-    g_SndVoiceFlags[g_SndCurrentVoice] |= 0x30;
-
-    (void)stackPad;
+    ((u_short *)g_SndVoiceRegs)[g_SndCurrentAttr.register_offset + 4] =
+        g_SndCurrentToneTable[g_SndCurrentAttr.program_index * 16 + g_SndCurrentAttr.tone].adsr1;
+    ((u_short *)g_SndVoiceRegs)[g_SndCurrentAttr.register_offset + 5] =
+        g_SndCurrentToneTable[g_SndCurrentAttr.program_index * 16 + g_SndCurrentAttr.tone].adsr2 + g_SndDamper;
+    g_SndVoiceFlags[g_SndCurrentAttr.voice] |= 0x30;
 }

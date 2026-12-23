@@ -24,34 +24,18 @@ void DrawNowLoadingText(void) {
 
 /* g_MenuScreenUpdate[0]: waits for the car-select assets, then opens screen 1. */
 void EnterCourseSelectScreen(void) {
-    s32 one;
-    register s32 initValue;
-    register s32 mode asm("$4");
-    s32 largeValue;
-    u8 *table;
-    s32 eight;
-
     DrawNowLoadingText();
     if (RequestCarSelectAssets() != 0) {
         return;
     }
 
-    one = 1;
     PlaySequence();
-    g_MenuHandlerIndex = one;
-    g_MenuScreen = one;
+    g_MenuHandlerIndex = MENU_SCREEN_COURSE_SELECT;
+    g_MenuScreen = MENU_SCREEN_COURSE_SELECT;
     DrawBrowseArrows(0, 0, 0, 0);
 
-    initValue = 0x7A120;
-    mode = 0x3D090;
-    largeValue = 0x1F0000;
-    g_MenuViewOffset = mode;
-    mode = g_CourseIndex;
-    eight = 8;
-    g_MenuViewSpin = eight;
-    table = g_CourseProgress->bestPlace;
-    largeValue |= 0x4000;
     g_UiScriptProgress = 0;
+    g_MenuViewSpin = 8;
     g_PlayerCar.x = 0;
     g_PlayerCar.y = 0;
     g_PlayerCar.z = 0;
@@ -61,15 +45,16 @@ void EnterCourseSelectScreen(void) {
     g_PlayerCar.trackProgress = 0;
     g_PlayerSteerAngle = 0;
     g_PlayerCarWheelAngle = 0;
-    g_MenuViewAngleTarget = 0x7A120;
-    g_MenuViewAngle = initValue;
+    g_MenuViewAngleTarget = 500000;
+    g_MenuViewAngle = 500000;
+    g_MenuViewOffset = 250000;
     g_MenuViewOffsetTarget = 0;
-    g_CourseCardSpin = largeValue;
+    g_CourseCardSpin = 0x1F4000;
     g_CourseCardSpinTarget = 0;
-    g_CourseCardPendingGrade = table[mode & 3];
+    g_CourseCardPendingGrade = g_CourseProgress->bestPlace[g_CourseIndex & 3];
 
-    if (mode >= 4) {
-        g_TimeAttackPlateStep = one;
+    if (g_CourseIndex >= 4) {
+        g_TimeAttackPlateStep = 1;
     } else {
         g_TimeAttackPlateStep = -1;
     }
@@ -79,86 +64,15 @@ void EnterCourseSelectScreen(void) {
     UploadTeamNameTexture(g_TeamNameChars, g_TeamNameLength);
 }
 
-typedef struct CourseSelectSpriteBounds {
-    s32 x;
-    s32 y;
-    s32 w;
-    s32 h;
-} CourseSelectSpriteBounds;
-
-
-/*
- * The menu lays out several two-sprite labels from the first sprite's sliding
- * Y. GCC 2.6.3 integrates this explicit inline at -O2; its optional bounds
- * result also preserves the retail caller frame before null outputs fold away.
- */
-static __inline__ s32 GameDrawSlidingSprite(
-    void *ot,
-    s32 x,
-    s32 baseY,
-    s32 slide,
-    s32 w,
-    s32 h,
-    s32 u,
-    s32 v,
-    s32 r,
-    s32 g,
-    s32 b,
-    s32 clut,
-    s32 shadeTex,
-    s32 semiTrans,
-    s32 flags,
-    CourseSelectSpriteBounds *bounds)
-{
-    CourseSelectSpriteBounds result;
-    s32 y;
-
-    y = baseY - slide;
-    if (bounds != 0) {
-        result.x = x;
-        result.y = y;
-        result.w = w;
-        result.h = h;
-        *bounds = result;
-    }
-    DrawSprite(
-        ot, x, y, w, h, u, v, r, g, b, clut,
-        shadeTex, semiTrans, flags);
-    return y;
-}
-
-s32 DrawCourseSelectScreen(s32 step)
-{
-    u32 *otBase;
-    u32 *ot;
+s32 DrawCourseSelectScreen(s32 step) {
+    u8 unusedText[16]; /* never touched */
+    u32 *ot = SCRATCH_OT_BASE_AS(u32) + 1;
     u8 fade;
     u16 slide;
-    s16 headerWidth;
-    u32 deltaY;
-    /* Load-bearing in the prize loop: without this pin the function is 848 words. */
-    register s32 coordinateY asm("$16");
-    s32 lineColor;
-    s32 row;
-    s32 digitCount;
-    s32 prizeOffset;
-    GrandPrixPrizeTable *prizeTable;
-    s32 prizeFade;
-    s32 prizeClut;
-    s32 gpHeight;
-    s32 gpClut;
-    s32 gpSemiTrans;
-    s32 gpFlags;
-    s32 gpSlide;
-    u32 gpFade;
-    u32 fadeValue;
-    OrderingTableAddress otAddress;
 
-    otBase = SCRATCH_OT_BASE_AS(u32);
-    ot = otBase + 1;
     if (step == 0) {
         g_CourseSelectScrollValue = 0;
-        otAddress.pointer = otBase;
-        return otAddress.value;
+        return;
     }
 
     if (step > 0) {
@@ -168,6 +82,8 @@ s32 DrawCourseSelectScreen(s32 step)
         }
         slide = 0;
     } else {
+        u32 deltaY;
+
         g_CourseSelectScrollValue += step;
         if (g_CourseSelectScrollValue < 0) {
             g_CourseSelectScrollValue = 0;
@@ -177,45 +93,47 @@ s32 DrawCourseSelectScreen(s32 step)
     }
 
     if (g_MenuAltLayout != 0) {
-        return g_CourseSelectScrollState.value;
+        return g_CourseSelectScrollValue;
     }
 
     slide -= 0x28;
-    fadeValue = g_CourseSelectScrollValue;
-    fade = (u8)(fadeValue / 4);
+    fade = (u32)g_CourseSelectScrollValue / 4;
 
     if (g_GrandPrixMode != 0) {
+        s16 headerWidth;
+        s32 lineColor;
+
         if (g_SeriesSelection == 0) {
             switch (g_GrandPrixClass) {
             case 0:
                 headerWidth = 0x24;
                 DrawSprite(
-                    ot, 0x50, 0xB0 - (s16)slide, 0x24, 0x10,
-                    0, 0x38, fade, fade, fade, 0x244, 0, 1, 0x5B);
+                    ot, 0x50, 0xB0 - (s16)slide, 0x24, 0x10, 0, 0x38,
+                    fade, fade, fade, 0x244, 0, 1, 0x5B);
                 break;
             case 1:
                 headerWidth = 0x20;
                 DrawSprite(
-                    ot, 0x50, 0xB0 - (s16)slide, 0x20, 0x10,
-                    0x24, 0x38, fade, fade, fade, 0x244, 0, 1, 0x5B);
+                    ot, 0x50, 0xB0 - (s16)slide, 0x20, 0x10, 0x24, 0x38,
+                    fade, fade, fade, 0x244, 0, 1, 0x5B);
                 break;
             case 2:
                 headerWidth = 0x28;
                 DrawSprite(
-                    ot, 0x50, 0xB0 - (s16)slide, 0x28, 0x10,
-                    0x44, 0x38, fade, fade, fade, 0x244, 0, 1, 0x5B);
+                    ot, 0x50, 0xB0 - (s16)slide, 0x28, 0x10, 0x44, 0x38,
+                    fade, fade, fade, 0x244, 0, 1, 0x5B);
                 break;
             case 3:
                 headerWidth = 0x30;
                 DrawSprite(
-                    ot, 0x50, 0xB0 - (s16)slide, 0x30, 0x10,
-                    0x6C, 0x38, fade, fade, fade, 0x244, 0, 1, 0x5B);
+                    ot, 0x50, 0xB0 - (s16)slide, 0x30, 0x10, 0x6C, 0x38,
+                    fade, fade, fade, 0x244, 0, 1, 0x5B);
                 break;
             case 4:
                 headerWidth = 0x30;
                 DrawSprite(
-                    ot, 0x50, 0xB0 - (s16)slide, 0x30, 0x10,
-                    0x9C, 0x38, fade, fade, fade, 0x244, 0, 1, 0x5B);
+                    ot, 0x50, 0xB0 - (s16)slide, 0x30, 0x10, 0x9C, 0x38,
+                    fade, fade, fade, 0x244, 0, 1, 0x5B);
                 break;
             }
         } else {
@@ -223,166 +141,179 @@ s32 DrawCourseSelectScreen(s32 step)
             case 0:
                 headerWidth = 0x30;
                 DrawSprite(
-                    ot, 0x50, 0xB0 - (s16)slide, 0x30, 0x10,
-                    0xCC, 0x38, fade, fade, fade, 0x244, 0, 1, 0x5B);
+                    ot, 0x50, 0xB0 - (s16)slide, 0x30, 0x10, 0xCC, 0x38,
+                    fade, fade, fade, 0x244, 0, 1, 0x5B);
                 break;
             case 1:
                 headerWidth = 0x40;
                 DrawSprite(
-                    ot, 0x50, 0xB0 - (s16)slide, 0x40, 0x10,
-                    0, 0x48, fade, fade, fade, 0x244, 0, 1, 0x5B);
+                    ot, 0x50, 0xB0 - (s16)slide, 0x40, 0x10, 0, 0x48,
+                    fade, fade, fade, 0x244, 0, 1, 0x5B);
                 break;
             case 2:
                 headerWidth = 0x3C;
                 DrawSprite(
-                    ot, 0x50, 0xB0 - (s16)slide, 0x3C, 0x10,
-                    0x40, 0x48, fade, fade, fade, 0x244, 0, 1, 0x5B);
+                    ot, 0x50, 0xB0 - (s16)slide, 0x3C, 0x10, 0x40, 0x48,
+                    fade, fade, fade, 0x244, 0, 1, 0x5B);
                 break;
             case 3:
                 headerWidth = 0x28;
                 DrawSprite(
-                    ot, 0x50, 0xB0 - (s16)slide, 0x28, 0x10,
-                    0x7C, 0x48, fade, fade, fade, 0x244, 0, 1, 0x5B);
+                    ot, 0x50, 0xB0 - (s16)slide, 0x28, 0x10, 0x7C, 0x48,
+                    fade, fade, fade, 0x244, 0, 1, 0x5B);
                 break;
             case 4:
                 headerWidth = 0x20;
                 DrawSprite(
-                    ot, 0x50, 0xB0 - (s16)slide, 0x20, 0x10,
-                    0xA4, 0x48, fade, fade, fade, 0x244, 0, 1, 0x5B);
+                    ot, 0x50, 0xB0 - (s16)slide, 0x20, 0x10, 0xA4, 0x48,
+                    fade, fade, fade, 0x244, 0, 1, 0x5B);
                 break;
             case 5:
                 headerWidth = 0x28;
                 DrawSprite(
-                    ot, 0x50, 0xB0 - (s16)slide, 0x28, 0x10,
-                    0xC4, 0x48, fade, fade, fade, 0x244, 0, 1, 0x5B);
+                    ot, 0x50, 0xB0 - (s16)slide, 0x28, 0x10, 0xC4, 0x48,
+                    fade, fade, fade, 0x244, 0, 1, 0x5B);
                 break;
             }
         }
 
-        gpHeight = 0x10;
-        gpClut = 0x244;
-        gpSemiTrans = 1;
-        gpSlide = (s16)slide;
-        gpFade = fade;
-        gpFlags = 0x5B;
         DrawSprite(
-            ot, headerWidth + 0x50, 0xB0 - gpSlide, 0x10,
-            gpHeight, 0xEC, 0x48, gpFade, gpFade, gpFade,
-            gpClut, 0, gpSemiTrans, gpFlags);
+            ot, headerWidth + 0x50, 0xB0 - (s16)slide, 0x10, 0x10, 0xEC, 0x48,
+            fade, fade, fade, 0x244, 0, 1, 0x5B);
 
-        coordinateY = GameDrawSlidingSprite(
-            ot, 0x50, 0x97, gpSlide, 0x1A, gpHeight, 0x60, 0xCC,
-            gpFade, gpFade, gpFade, gpClut, 0, gpSemiTrans, gpFlags, 0);
-        DrawSprite(
-            ot, 0x6C, coordinateY, 8, 0x10,
-            g_GrandPrixClass * 8 + 8, 0x18,
-            gpFade, gpFade, gpFade, gpClut, 0, gpSemiTrans, gpFlags);
+        {
+            s32 y = 0x97 - (s16)slide;
 
-        lineColor = gpFade * 2;
+            DrawSprite(
+                ot, 0x50, y, 0x1A, 0x10, 0x60, 0xCC,
+                fade, fade, fade, 0x244, 0, 1, 0x5B);
+            DrawSprite(
+                ot, 0x6C, y, 8, 0x10, g_GrandPrixClass * 8 + 8, 0x18,
+                fade, fade, fade, 0x244, 0, 1, 0x5B);
+        }
+
+        lineColor = fade * 2;
         DrawLine(
-            ot, 0x48, 0xAA - gpSlide, 0xAF, 0xAA - gpSlide,
+            ot, 0x48, 0xAA - (s16)slide, 0xAF, 0xAA - (s16)slide,
             lineColor, lineColor, lineColor, 0x40);
         DrawLine(
-            ot, 0x48, 0xAB - gpSlide, 0xAF, 0xAB - gpSlide,
+            ot, 0x48, 0xAB - (s16)slide, 0xAF, 0xAB - (s16)slide,
             lineColor, lineColor, lineColor, 0x40);
         DrawSolidRect(
-            ot, 0x48, 0x94 - gpSlide, 0x68, 0x30,
+            ot, 0x48, 0x94 - (s16)slide, 0x68, 0x30,
             lineColor, lineColor, lineColor,
-            gpFade < 0x7F ? 0x20 : 0xFF);
+            fade < 0x7F ? 0x20 : 0xFF);
         DrawSprite(
-            ot, 0xB0, 0x94 - (s16)slide, 0x20, 0x30,
-            0x60, 0x88, fade, fade, fade, 0x25B, 0, 1, 0x39);
+            ot, 0xB0, 0x94 - (s16)slide, 0x20, 0x30, 0x60, 0x88,
+            fade, fade, fade, 0x25B, 0, 1, 0x39);
     }
 
-    coordinateY = GameDrawSlidingSprite(
-        ot, 0x4C, 0xD0, (s16)slide, 0x18, 0xC, 0x18, 0xDC,
-        fade, fade, fade, 0x244, 0, 1, 0x3A, 0);
-    DrawSprite(
-        ot, 0x68, coordinateY, 0x12, 0xC,
-        0x32, 0xDC, fade, fade, fade, 0x244, 0, 1, 0x3A);
+    {
+        s32 y = 0xD0 - (s16)slide;
 
-    coordinateY = GameDrawSlidingSprite(
-        ot, 0x4C, 0xF8, (s16)slide, 0x18, 0xC, 0x18, 0xDC,
-        fade, fade, fade, 0x244, 0, 1, 0x3A, 0);
-    DrawSprite(
-        ot, 0x68, coordinateY, 0x1A, 0xC,
-        0x46, 0xDC, fade, fade, fade, 0x244, 0, 1, 0x3A);
+        DrawSprite(
+            ot, 0x4C, y, 0x18, 0xC, 0x18, 0xDC,
+            fade, fade, fade, 0x244, 0, 1, 0x3A);
+        DrawSprite(
+            ot, 0x68, y, 0x12, 0xC, 0x32, 0xDC,
+            fade, fade, fade, 0x244, 0, 1, 0x3A);
+    }
+
+    {
+        s32 y = 0xF8 - (s16)slide;
+
+        DrawSprite(
+            ot, 0x4C, y, 0x18, 0xC, 0x18, 0xDC,
+            fade, fade, fade, 0x244, 0, 1, 0x3A);
+        DrawSprite(
+            ot, 0x68, y, 0x1A, 0xC, 0x46, 0xDC,
+            fade, fade, fade, 0x244, 0, 1, 0x3A);
+    }
 
     switch (g_CourseIndex & 3) {
-    case 0:
-        coordinateY = GameDrawSlidingSprite(
-            ot, 0x4C, 0xE0, (s16)slide, 8, 0x10, 8, 0x18,
-            fade, fade, fade, 0x244, 0, 1, 0x3B, 0);
+    case 0: {
+        s32 y = 0xE0 - (s16)slide;
+
         DrawSprite(
-            ot, 0x54, coordinateY, 0x54, 0x10,
-            0, 0x9C, fade, fade, fade, 0x244, 0, 1, 0x3B);
+            ot, 0x4C, y, 8, 0x10, 8, 0x18,
+            fade, fade, fade, 0x244, 0, 1, 0x3B);
         DrawSprite(
-            ot, 0x4C, 0x108 - (s16)slide, 0x20, 0x10,
-            0x44, 0xB4, fade, fade, fade, 0x244, 0, 1, 0x3A);
+            ot, 0x54, y, 0x54, 0x10, 0, 0x9C,
+            fade, fade, fade, 0x244, 0, 1, 0x3B);
+        DrawSprite(
+            ot, 0x4C, 0x108 - (s16)slide, 0x20, 0x10, 0x44, 0xB4,
+            fade, fade, fade, 0x244, 0, 1, 0x3A);
         break;
-    case 1:
-        coordinateY = GameDrawSlidingSprite(
-            ot, 0x4C, 0xE0, (s16)slide, 8, 0x10, 0x10, 0x18,
-            fade, fade, fade, 0x244, 0, 1, 0x3B, 0);
+    }
+    case 1: {
+        s32 y = 0xE0 - (s16)slide;
+
         DrawSprite(
-            ot, 0x54, coordinateY, 0x4C, 0x10,
-            0x54, 0x9C, fade, fade, fade, 0x244, 0, 1, 0x3B);
+            ot, 0x4C, y, 8, 0x10, 0x10, 0x18,
+            fade, fade, fade, 0x244, 0, 1, 0x3B);
         DrawSprite(
-            ot, 0x4C, 0x108 - (s16)slide, 0x20, 0x10,
-            0x64, 0xB4, fade, fade, fade, 0x244, 0, 1, 0x3A);
+            ot, 0x54, y, 0x4C, 0x10, 0x54, 0x9C,
+            fade, fade, fade, 0x244, 0, 1, 0x3B);
+        DrawSprite(
+            ot, 0x4C, 0x108 - (s16)slide, 0x20, 0x10, 0x64, 0xB4,
+            fade, fade, fade, 0x244, 0, 1, 0x3A);
         break;
-    case 2:
-        coordinateY = GameDrawSlidingSprite(
-            ot, 0x4C, 0xE0, (s16)slide, 8, 0x10, 0x18, 0x18,
-            fade, fade, fade, 0x244, 0, 1, 0x3B, 0);
+    }
+    case 2: {
+        s32 y = 0xE0 - (s16)slide;
+
         DrawSprite(
-            ot, 0x54, coordinateY, 0x48, 0x10,
-            0, 0xAC, fade, fade, fade, 0x244, 0, 1, 0x3B);
+            ot, 0x4C, y, 8, 0x10, 0x18, 0x18,
+            fade, fade, fade, 0x244, 0, 1, 0x3B);
         DrawSprite(
-            ot, 0x4C, 0x108 - (s16)slide, 0x20, 0x10,
-            0x84, 0xB4, fade, fade, fade, 0x244, 0, 1, 0x3A);
+            ot, 0x54, y, 0x48, 0x10, 0, 0xAC,
+            fade, fade, fade, 0x244, 0, 1, 0x3B);
+        DrawSprite(
+            ot, 0x4C, 0x108 - (s16)slide, 0x20, 0x10, 0x84, 0xB4,
+            fade, fade, fade, 0x244, 0, 1, 0x3A);
         break;
-    case 3:
-        coordinateY = GameDrawSlidingSprite(
-            ot, 0x4C, 0xE0, (s16)slide, 8, 0x10, 0x20, 0x18,
-            fade, fade, fade, 0x244, 0, 1, 0x3B, 0);
+    }
+    case 3: {
+        s32 y = 0xE0 - (s16)slide;
+
         DrawSprite(
-            ot, 0x54, coordinateY, 0x5C, 0x10,
-            0xA4, 0x9C, fade, fade, fade, 0x244, 0, 1, 0x3B);
+            ot, 0x4C, y, 8, 0x10, 0x20, 0x18,
+            fade, fade, fade, 0x244, 0, 1, 0x3B);
         DrawSprite(
-            ot, 0x4C, 0x108 - (s16)slide, 0x1E, 0x10,
-            0xA4, 0xB4, fade, fade, fade, 0x244, 0, 1, 0x3A);
+            ot, 0x54, y, 0x5C, 0x10, 0xA4, 0x9C,
+            fade, fade, fade, 0x244, 0, 1, 0x3B);
+        DrawSprite(
+            ot, 0x4C, 0x108 - (s16)slide, 0x1E, 0x10, 0xA4, 0xB4,
+            fade, fade, fade, 0x244, 0, 1, 0x3A);
         break;
+    }
     }
 
     if (g_GrandPrixMode != 0) {
-        DrawSprite(
-            ot, 0x4C, 0x140 - (s16)slide, 0x18, 0x10,
-            0xB4, 0xCC, fade, fade, fade, 0x244, 0, 1, 0x3A);
-        DrawSprite(
-            ot, 0x4C, 0x150 - (s16)slide, 0x18, 0x10,
-            0xCC, 0xCC, fade, fade, fade, 0x244, 0, 1, 0x3A);
-        DrawSprite(
-            ot, 0x4C, 0x160 - (s16)slide, 0x18, 0x10,
-            0xE4, 0xCC, fade, fade, fade, 0x244, 0, 1, 0x3A);
+        s32 row;
 
-        row = 0;
-        prizeOffset = (s16)slide - 0x140;
-        prizeTable = &g_PrizeMoney;
-        prizeFade = fade;
-        prizeClut = 0x244;
-        do {
-            coordinateY = row * 0x10 - prizeOffset;
+        DrawSprite(
+            ot, 0x4C, 0x140 - (s16)slide, 0x18, 0x10, 0xB4, 0xCC,
+            fade, fade, fade, 0x244, 0, 1, 0x3A);
+        DrawSprite(
+            ot, 0x4C, 0x150 - (s16)slide, 0x18, 0x10, 0xCC, 0xCC,
+            fade, fade, fade, 0x244, 0, 1, 0x3A);
+        DrawSprite(
+            ot, 0x4C, 0x160 - (s16)slide, 0x18, 0x10, 0xE4, 0xCC,
+            fade, fade, fade, 0x244, 0, 1, 0x3A);
+
+        for (row = 0; row < 3; row++) {
+            s32 y = row * 0x10 + 0x140 - (s16)slide;
+            s32 digitCount;
+
             digitCount = GameDrawNumber(
-                0x65, coordinateY, 9,
-                prizeTable->values[g_CourseIndex & 3][g_GrandPrixClass][row],
-                prizeFade, prizeFade, prizeFade, prizeClut, 0x20);
-            row++;
+                0x65, y, 9,
+                g_PrizeMoney.values[g_CourseIndex & 3][g_GrandPrixClass][row],
+                fade, fade, fade, 0x244, 0x20);
             DrawSprite(
-                ot, digitCount * 8 + 0x65, coordinateY, 0xC, 0x10,
-                0xF4, 0x28, prizeFade, prizeFade, prizeFade,
-                prizeClut, 0, 1, 0x3B);
-        } while (row < 3);
+                ot, digitCount * 8 + 0x65, y, 0xC, 0x10, 0xF4, 0x28,
+                fade, fade, fade, 0x244, 0, 1, 0x3B);
+        }
     }
 
     return g_CourseSelectScrollValue;
@@ -417,17 +348,8 @@ s32 CanSelectNextCourse(void) {
 
 void UpdateCourseSelectScreen(void) {
     void *ot;
-    u8 *hdr;
-    s32 state;
-    s32 res;
-    s32 sel;
-    s32 prev;
-    s32 cnt;
-    s32 t;
-    s32 u;
-    s32 lap;
+    u8 *script;
     s32 i;
-    GameRaceProgress *p;
     ot = SCRATCH_OT_BASE_AS(void);
     g_MenuAltLayout = g_MenuAltLayoutSetting;
     if (g_GrandPrixMode != 0) {
@@ -437,21 +359,24 @@ void UpdateCourseSelectScreen(void) {
     }
     DrawCarNamePlate(g_CarNamePlateStep, g_MenuPlateCarIndex, 0);
     DrawMenuCourseView();
-    hdr = &g_CourseSelectTimeAttackScript;
+    script = &g_CourseSelectTimeAttackScript;
     if (g_GrandPrixMode != 0) {
-        hdr = &g_CourseSelectGpScript;
+        script = &g_CourseSelectGpScript;
     }
-    state = GameMenuBusy;
-    if (state == 0) {
+    if (GameMenuBusy == 0) {
         g_MenuHintBarStep = 1;
         RunTimedDrawScript(g_CourseSelectModalScript, &g_UiScriptProgress2, -1);
-        res = CanSelectPrevCourse();
-        DrawBrowseArrows(1, 1, res, CanSelectNextCourse());
+#if !defined(VERSION_DEMO)
+        DrawBrowseArrows(1, 1, CanSelectPrevCourse(), CanSelectNextCourse());
+#else
+        DrawBrowseArrows(1, 1, 0, 0);
+#endif
         DrawFadingMenuSprites(g_UiScriptProgress, 2, g_CourseSelectOption);
-        RunTimedDrawScript(hdr, &g_UiScriptProgress, 0);
+        RunTimedDrawScript(script, &g_UiScriptProgress, 0);
         DrawMenuLightBurst(7);
         if ((RunTimedDrawScript(&g_UiChromeScript, &g_UiScriptProgress, 1) != 0) && (g_UiScriptProgress2 <= 0)) {
             g_MenuOverlayPattern = -1;
+#if !defined(VERSION_DEMO)
             if (g_PadPressed & PAD_UP) {
                 PlaySoundCue(1);
                 g_CourseSelectOption = (g_CourseSelectOption > 0) ? g_CourseSelectOption - 1 : 2;
@@ -460,98 +385,83 @@ void UpdateCourseSelectScreen(void) {
                 PlaySoundCue(1);
                 g_CourseSelectOption = (g_CourseSelectOption < 2) ? g_CourseSelectOption + 1 : 0;
             }
-            if ((g_PadHeld & PAD_LEFT) && (CanSelectPrevCourse() != 0)) {
-                t = g_MenuViewAngleTarget;
-                u = g_MenuViewAngle;
-                if (t < u ? (u - t <= 0x3D08F) : (t - u <= 0x3D08F)) {
+            if ((g_PadHeld & PAD_LEFT) && CanSelectPrevCourse()) {
+                if (g_MenuViewAngleTarget < g_MenuViewAngle
+                        ? (g_MenuViewAngle - g_MenuViewAngleTarget < 250000)
+                        : (g_MenuViewAngleTarget - g_MenuViewAngle < 250000)) {
                     if (g_MenuPendingCourseIndex < 0) {
-{
-                        s32 llap;
-                        s32 lprev;
-                        s32 lu;
-                        s32 lt;
                         PlaySoundCue(8);
-                        lu = g_MenuViewAngle;
-                        llap = g_CourseIndex;
-                        lprev = g_MenuViewAngleTarget;
-                        lt = g_CourseCardSpinTarget;
+                        g_MenuCourseModelIndex = g_CourseIndex;
+                        g_CourseIndex--;
+                        g_MenuPendingCourseIndex = g_CourseIndex;
+                        g_MenuViewAngle = g_MenuViewAngle - g_MenuViewAngleTarget + 500000;
                         g_MenuViewAngleTarget = 0;
+                        g_CourseCardSpin = g_CourseCardSpin - g_CourseCardSpinTarget + 0x1F4000;
                         g_CourseSwapDelay = 0;
-                        g_MenuCourseModelIndex = llap;
-                        llap = llap - 1;
-                        g_MenuViewAngle = (lu - lprev) + 0x7A120;
-                        g_CourseCardSpin = (g_CourseCardSpin - lt) + 0x1F4000;
-                        g_CourseIndex = llap;
-                        g_MenuPendingCourseIndex = llap;
-                        g_CourseCardPendingGrade = g_CourseProgress->bestPlace[llap & 3];
-                        g_TimeAttackPlateStep = (llap < 4) ? -1 : 1;
-                    }
-                    }
-                }
-            }
-            if ((g_PadHeld & PAD_RIGHT) && (CanSelectNextCourse() != 0)) {
-                t = g_MenuViewAngleTarget;
-                u = g_MenuViewAngle;
-                if (t < u ? (u - t <= 0x3D08F) : (t - u <= 0x3D08F)) {
-                    if (g_MenuPendingCourseIndex < 0) {
-{
-                            s32 llap;
-                            s32 lprev;
-                            s32 lu;
-                            s32 lt;
-                            s32 lbase;
-                            PlaySoundCue(8);
-                            lu = 0x7A120;
-                            llap = g_CourseIndex;
-                            lprev = g_MenuViewAngleTarget;
-                            lt = g_MenuViewAngle;
-                            lbase = g_CourseCardSpinTarget;
-                            g_MenuViewAngleTarget = 0xF4240;
-                            g_CourseSwapDelay = 0;
-                            g_MenuCourseModelIndex = llap;
-                            llap = llap + 1;
-                            lprev = lprev - lt;
-                            lu = lu - lprev;
-                            g_CourseCardSpin = (g_CourseCardSpin - lbase) + 0x1F4000;
-                            g_CourseIndex = llap;
-                            g_MenuPendingCourseIndex = llap;
-                            g_MenuViewAngle = lu;
-                            g_CourseCardPendingGrade = g_CourseProgress->bestPlace[llap & 3];
-                            g_TimeAttackPlateStep = (llap < 4) ? -1 : 1;
+                        g_CourseCardPendingGrade = g_CourseProgress->bestPlace[g_CourseIndex & 3];
+                        if (g_CourseIndex < 4) {
+                            g_TimeAttackPlateStep = -1;
+                        } else {
+                            g_TimeAttackPlateStep = 1;
                         }
                     }
                 }
             }
+            if ((g_PadHeld & PAD_RIGHT) && CanSelectNextCourse()) {
+                if (g_MenuViewAngleTarget < g_MenuViewAngle
+                        ? (g_MenuViewAngle - g_MenuViewAngleTarget < 250000)
+                        : (g_MenuViewAngleTarget - g_MenuViewAngle < 250000)) {
+                    if (g_MenuPendingCourseIndex < 0) {
+                        PlaySoundCue(8);
+                        g_MenuCourseModelIndex = g_CourseIndex;
+                        g_CourseIndex++;
+                        g_MenuPendingCourseIndex = g_CourseIndex;
+                        g_MenuViewAngle = 500000 - (g_MenuViewAngleTarget - g_MenuViewAngle);
+                        g_MenuViewAngleTarget = 1000000;
+                        g_CourseCardSpin = g_CourseCardSpin - g_CourseCardSpinTarget + 0x1F4000;
+                        g_CourseSwapDelay = 0;
+                        g_CourseCardPendingGrade = g_CourseProgress->bestPlace[g_CourseIndex & 3];
+                        if (g_CourseIndex < 4) {
+                            g_TimeAttackPlateStep = -1;
+                        } else {
+                            g_TimeAttackPlateStep = 1;
+                        }
+                    }
+                }
+            }
+#endif
             if (g_PadPressed & PAD_CONFIRM) {
-                sel = g_CourseSelectOption;
-                if (sel == 0) {
+                s32 option = g_CourseSelectOption;
+
+                if (option == 0) {
                     PlaySoundCue(2);
                     GameMenuBusy = 1;
                     g_MenuOverlayPattern = 1;
                     g_TimeAttackPlateStep = -1;
-                    g_MenuViewOffsetTarget = 0x3D090;
+                    g_MenuViewOffsetTarget = 250000;
                     g_CourseCardPendingGrade = 0;
                     g_CourseCardSpin = (g_CourseCardSpin - g_CourseCardSpinTarget) + 0x1F4000;
-                } else if (sel == 2) {
+                } else if (option == 2) {
                     if (g_GrandPrixMode != 0) {
-                        u16 hv;
                         PlaySoundCue(2);
-                        hv = 0;
-                        if (g_GrandPrixClass < 5) {
-                            hv = (u16)g_GrandPrixSeries;
-                        }
+                        g_GrandPrixSeries = (g_GrandPrixClass < 5) ? g_GrandPrixSeries : 0;
                         g_CourseSelectModalScript = &g_CourseSelectSavePromptScript;
                         GameMenuBusy = -1;
-                        g_GrandPrixSeries = hv;
                         g_UiScriptProgress2 = 0;
                         g_MenuSubCursor = 1;
                     } else {
                         PlaySoundCue(3);
                         StartSequenceFadeOut();
+#if defined(VERSION_DEMO)
+                        g_MenuViewOffsetTarget = 250000;
+                        GameMenuBusy = option;
+#endif
                         g_MenuHintBarStep = -1;
                         g_TimeAttackPlateStep = -1;
-                        g_MenuViewOffsetTarget = 0x3D090;
-                        GameMenuBusy = sel;
+#if !defined(VERSION_DEMO)
+                        g_MenuViewOffsetTarget = 250000;
+                        GameMenuBusy = option;
+#endif
                         g_CourseCardPendingGrade = 0;
                         g_GrandPrixSeries = g_CourseIndex >> 2;
                         g_CourseCardSpin = (g_CourseCardSpin - g_CourseCardSpinTarget) + 0x1F4000;
@@ -571,8 +481,8 @@ void UpdateCourseSelectScreen(void) {
                 }
             }
         }
-    } else if (state < 0) {
-        if (state == -1) {
+    } else if (GameMenuBusy < 0) {
+        if (GameMenuBusy == -1) {
             u16 *pad;
             RunTimedDrawScript(&g_CourseSelectSavePromptBanner, &g_UiScriptProgress2, 0);
             RunTimedDrawScript(&g_UiChromeScript2, &g_UiScriptProgress2, 0);
@@ -583,15 +493,15 @@ void UpdateCourseSelectScreen(void) {
                     g_MenuConfirmTimer = 0x23;
                 }
                 pad = &g_PadPressed;
-                if (*pad & 0x90) {
+                if (*pad & PAD_CANCEL) {
                     PlaySoundCue(3);
                     GameMenuBusy = -4;
                 }
-                if (*pad & 0x8000) {
+                if (*pad & PAD_LEFT) {
                     PlaySoundCue(1);
                     g_MenuSubCursor = 1;
                 }
-                if (*pad & 0x2000) {
+                if (*pad & PAD_RIGHT) {
                     PlaySoundCue(1);
                     g_MenuSubCursor = 0;
                 }
@@ -601,7 +511,7 @@ void UpdateCourseSelectScreen(void) {
                 GameDrawMenuButton(0xB8, 0x8C, 0x20, 0x20, 0x95, 0x25, 0x1E, 0, 0, 0, &g_MenuBlankCaption);
                 GameDrawMenuButton(0xDA, 0x8C, 0x20, 0x20, 0x1E, 0x4E, 0x95, 0, 0, 0, &g_MenuBlankCaption);
             }
-        } else if (state == -2) {
+        } else if (GameMenuBusy == -2) {
             u16 *pad;
             if (RunTimedDrawScript(g_CourseSelectModalScript, &g_UiScriptProgress2, 1) != 0) {
                 if (g_PadPressed & PAD_CONFIRM) {
@@ -616,11 +526,11 @@ void UpdateCourseSelectScreen(void) {
                     }
                 }
                 pad = &g_PadPressed;
-                if (*pad & 0x90) {
+                if (*pad & PAD_CANCEL) {
                     PlaySoundCue(3);
                     GameMenuBusy = 0;
                 }
-                if (*pad & 0x1000) {
+                if (*pad & PAD_UP) {
                     PlaySoundCue(1);
                     g_MenuSubCursor = (g_MenuSubCursor != 0) ? g_MenuSubCursor - 1 : g_RaceProgress->maxClassReached;
                 }
@@ -635,9 +545,8 @@ void UpdateCourseSelectScreen(void) {
                     GameDrawMenuButton(0xB8, i * 0x1E + 0x6C, 0x38, 0x20, 0x95, 0x25, 0x1E, 0, 0, 0, &g_MenuBlankCaption);
                 }
             }
-        } else if (state == -3) {
-            cnt = g_MenuConfirmTimer;
-            if (cnt <= 0) {
+        } else if (GameMenuBusy == -3) {
+            if (g_MenuConfirmTimer <= 0) {
                 RunTimedDrawScript(&g_CourseSelectSavePromptBanner, &g_UiScriptProgress2, -1);
                 RunTimedDrawScript(&g_UiChromeScript2, &g_UiScriptProgress2, 0);
                 RunTimedDrawScript(g_CourseSelectModalScript, &g_UiScriptProgress2, 0);
@@ -645,12 +554,12 @@ void UpdateCourseSelectScreen(void) {
                     StartSequenceFadeOut();
                     GameMenuBusy = (g_MenuSubCursor != 0) ? 4 : 2;
                     g_MenuHintBarStep = -1;
-                    g_MenuViewOffsetTarget = 0x3D090;
+                    g_MenuViewOffsetTarget = 250000;
                     g_CourseCardPendingGrade = 0;
                     g_CourseCardSpin = (g_CourseCardSpin - g_CourseCardSpinTarget) + 0x1F4000;
                 }
             } else {
-                g_MenuConfirmTimer = cnt - 1;
+                g_MenuConfirmTimer--;
                 RunTimedDrawScript(&g_CourseSelectSavePromptBanner, &g_UiScriptProgress2, 0);
                 RunTimedDrawScript(&g_UiChromeScript2, &g_UiScriptProgress2, 0);
                 RunTimedDrawScript(g_CourseSelectModalScript, &g_UiScriptProgress2, 1);
@@ -660,16 +569,15 @@ void UpdateCourseSelectScreen(void) {
                 GameDrawMenuButton(0xB8, 0x8C, 0x20, 0x20, 0x95, 0x25, 0x1E, 0, 0, 0, &g_MenuBlankCaption);
                 GameDrawMenuButton(0xDA, 0x8C, 0x20, 0x20, 0x1E, 0x4E, 0x95, 0, 0, 0, &g_MenuBlankCaption);
             }
-        } else if (state == -4) {
+        } else if (GameMenuBusy == -4) {
             RunTimedDrawScript(&g_CourseSelectSavePromptBanner, &g_UiScriptProgress2, -1);
             RunTimedDrawScript(&g_UiChromeScript2, &g_UiScriptProgress2, 0);
             RunTimedDrawScript(g_CourseSelectModalScript, &g_UiScriptProgress2, 0);
             if (g_UiScriptProgress2 <= 0) {
                 GameMenuBusy = 0;
             }
-        } else if (state == -5) {
-            cnt = g_MenuConfirmTimer;
-            if (cnt <= 0) {
+        } else if (GameMenuBusy == -5) {
+            if (g_MenuConfirmTimer <= 0) {
                 if (g_ClassChangeApplied != 0) {
                     if (DrawClassChangeCurtain(-1) == 0) {
                         GameMenuBusy = 0;
@@ -680,8 +588,8 @@ void UpdateCourseSelectScreen(void) {
                         g_ClassChangeApplied = 1;
                         g_GrandPrixClass = g_MenuSubCursor;
                         ResetCourseProgress(g_MenuSubCursor);
-                        g_MenuViewAngle = 0x7A120;
-                        g_MenuViewAngleTarget = 0x7A120;
+                        g_MenuViewAngle = 500000;
+                        g_MenuViewAngleTarget = 500000;
                         g_CourseSelectOption = 0;
                         g_MenuPendingCourseIndex = -1;
                         g_CourseCardSpin = 0;
@@ -698,7 +606,7 @@ void UpdateCourseSelectScreen(void) {
                     }
                 }
             } else {
-                g_MenuConfirmTimer = cnt - 1;
+                g_MenuConfirmTimer--;
                 RunTimedDrawScript(g_CourseSelectModalScript, &g_UiScriptProgress2, 1);
                 DrawMenuCursorBox(0xB8, g_MenuSubCursor * 0x1E + 0x6C, 0x38, 0x20, 1);
                 for (i = 0; i < g_RaceProgress->maxClassReached + 1; i++) {
@@ -708,99 +616,88 @@ void UpdateCourseSelectScreen(void) {
                 }
             }
         }
-        res = CanSelectPrevCourse();
-        DrawBrowseArrows(1, 1, res, CanSelectNextCourse());
+#if !defined(VERSION_DEMO)
+        DrawBrowseArrows(1, 1, CanSelectPrevCourse(), CanSelectNextCourse());
+#else
+        DrawBrowseArrows(1, 1, 0, 0);
+#endif
         DrawFadingMenuSprites(g_UiScriptProgress, 2, g_CourseSelectOption);
-        RunTimedDrawScript(hdr, &g_UiScriptProgress, 0);
+        RunTimedDrawScript(script, &g_UiScriptProgress, 0);
         RunTimedDrawScript(&g_UiChromeScript, &g_UiScriptProgress, 1);
         DrawMenuLightBurst(7);
     } else {
         g_MenuHandlerIndex = -1;
-        g_MenuHandlerIndex2 = 1;
-        res = CanSelectPrevCourse();
-        DrawBrowseArrows(-1, 1, res, CanSelectNextCourse());
-        RunTimedDrawScript(hdr, &g_UiScriptProgress, -1);
+        g_MenuHandlerIndex2 = MENU_SCREEN_COURSE_SELECT;
+#if !defined(VERSION_DEMO)
+        DrawBrowseArrows(-1, 1, CanSelectPrevCourse(), CanSelectNextCourse());
+#else
+        DrawBrowseArrows(1, 1, 0, 0);
+#endif
+        RunTimedDrawScript(script, &g_UiScriptProgress, -1);
         RunTimedDrawScript(&g_UiChromeScript, &g_UiScriptProgress, 0);
         DrawFadingMenuSprites(g_UiScriptProgress, 2, g_CourseSelectOption);
         DrawMenuLightBurst(-9);
         if (g_UiScriptProgress <= 0) {
             switch (GameMenuBusy) {
             case 1:
-                if (g_MenuViewOffset > 0x3D08F) {
-                    g_MenuScreen = 3;
-                    g_MenuHandlerIndex = 4;
+                if (g_MenuViewOffset >= 250000) {
+                    g_MenuScreen = MENU_SCREEN_ENTER_CAR_SELECT;
+                    g_MenuHandlerIndex = MENU_SCREEN_CAR_SELECT;
                     DrawOwnedCarCounter(0, 0);
                     DrawBrowseArrows(0, 0, 0, 0);
                     g_CarSwapToIndex = -1;
                     g_MenuViewAngle = 0;
                     g_MenuViewAngleTarget = 0;
-                    g_MenuViewOffset = 0x3D090;
+                    g_MenuViewOffset = 250000;
                     g_MenuViewOffsetTarget = 0;
                     g_CarSwapFromIndex = g_PlayerCarIndex;
-                    goto clear;
+                    goto leaveScreen;
                 }
                 break;
             case 2:
-                if ((g_MenuOutgoingScreenProgress <= 0) && (g_MenuViewOffset > 0x3D08F)) {
-                    s32 raw;
-                    s32 d;
-                    s32 lapc;
-                    s32 half;
-                    raw = g_CourseIndex;
-                    p = g_RaceProgress;
-                    d = g_PlayerCarIndex;
+                if ((g_MenuOutgoingScreenProgress <= 0) && (g_MenuViewOffset >= 250000)) {
                     g_SceneId = 2;
-                    lapc = g_GrandPrixClass;
-                    half = g_GrandPrixMode;
-                    raw = raw & 3;
-                    g_CourseIndex = raw;
-                    p->course = raw;
-                    p->carIndex = d;
-                    p->classIndex = lapc;
-                    if (half != 0) {
-                        p->money.value = g_PlayerMoney;
+                    g_CourseIndex &= 3;
+                    g_RaceProgress->course = g_CourseIndex;
+                    g_RaceProgress->carIndex = g_PlayerCarIndex;
+                    g_RaceProgress->classIndex = g_GrandPrixClass;
+                    if (g_GrandPrixMode != 0) {
+                        g_RaceProgress->money.value = g_PlayerMoney;
                     } else {
-                        p->money.value = g_GrandPrixSeries;
+                        g_RaceProgress->money.value = g_GrandPrixSeries;
                     }
                     g_UiScriptProgress = 0;
                     GameMenuBusy = 0;
                 }
                 break;
             case 3:
-                g_MenuScreen = 2;
-                g_MenuHandlerIndex = 2;
+                g_MenuScreen = MENU_SCREEN_RANKING;
+                g_MenuHandlerIndex = MENU_SCREEN_RANKING;
                 g_UiScriptProgress = 0;
                 GameMenuBusy = 0;
                 break;
             case 4:
-                if ((g_MenuOutgoingScreenProgress <= 0) && (g_MenuViewOffset > 0x3D08F)) {
-                    s32 raw;
-                    s32 d;
-                    s32 lapc;
-                    s32 half;
+                if ((g_MenuOutgoingScreenProgress <= 0) && (g_MenuViewOffset >= 250000)) {
                     g_SceneId = 0x18;
-                    raw = g_CourseIndex & 3;
-                    g_RaceProgress->course = (g_CourseIndex = raw);
-                    d = g_PlayerCarIndex;
-                    lapc = g_GrandPrixClass;
-                    half = g_GrandPrixMode;
-                    g_RaceProgress->carIndex = d;
-                    g_RaceProgress->classIndex = lapc;
-                    if (half != 0) {
+                    g_CourseIndex &= 3;
+                    g_RaceProgress->course = g_CourseIndex;
+                    g_RaceProgress->carIndex = g_PlayerCarIndex;
+                    g_RaceProgress->classIndex = g_GrandPrixClass;
+                    if (g_GrandPrixMode != 0) {
                         g_RaceProgress->money.value = g_PlayerMoney;
                     } else {
-                        p = g_RaceProgress;
-                        p->money.value = g_GrandPrixSeries;
+                        g_RaceProgress->money.value = g_GrandPrixSeries;
                     }
-                clear:
+                leaveScreen:
                     g_UiScriptProgress = 0;
                     GameMenuBusy = 0;
                 }
                 break;
             default:
-                    g_UiScriptProgress = 0;
-                    GameMenuBusy = 0;
-                            }
+                g_UiScriptProgress = 0;
+                GameMenuBusy = 0;
+                break;
+            }
         }
     }
 }

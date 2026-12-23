@@ -586,14 +586,10 @@ extern s32 g_UiScriptProgress;
  * neutral name (cf. g_PadPressedRepeat / g_PadPressed).
  */
 extern s32 g_UiScriptProgress2;
-void DrawScriptedSprite(
-    s32 elapsed,
-    ScriptedSpriteShape *style,
-    ScriptedSpriteMotion *record,
-    s32 useAlpha);
-void DrawScriptedLine(s32 elapsed, ScriptedLineShape *style, ScriptedLineMotion *record);
-void DrawScriptedTriangle(s32 elapsed, ScriptedTriangleShape *shape, ScriptedTriangleMotion *motion);
-void DrawScriptedQuad(s32 elapsed, ScriptedQuadShape *shape, ScriptedQuadMotion *motion);
+void DrawScriptedSprite(s32 elapsed, void *shapeData, void *motionData, s32 type);
+void DrawScriptedLine(s32 elapsed, void *shapeData, void *motionData);
+void DrawScriptedTriangle(s32 elapsed, void *shapeData, void *motionData);
+void DrawScriptedQuad(s32 elapsed, void *shapeData, void *motionData);
 
 /*
  * Low-level packet builders from the first 0x3900 bytes of .text (the boot /

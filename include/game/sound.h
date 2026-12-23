@@ -62,33 +62,6 @@ typedef union MusicChannelAddress {
 
 extern MusicChannel g_MusicChannels[];
 
-/* Typed overlay used where retail addresses the contiguous sound state as one
- * object. Its linker symbol aliases the first scalar without allocating BSS. */
-typedef struct AudioRuntimeState {
-    s32 loadedSlotMask;                 /* +0x00 */
-    s32 cueBank;                        /* +0x04 */
-    SoundScale soundScale;              /* +0x08 */
-    s32 engineSoundPosition;            /* +0x1C */
-    s32 engineSoundBank;                /* +0x20 */
-    s32 extraVabLoaded;                 /* +0x24 */
-    s32 engineSoundMaxRpm;              /* +0x28 */
-    s32 soundSlotActive[6];             /* +0x2C */
-    s32 soundSlotVolumeScale;           /* +0x44 */
-    s32 panVoiceVolumeLeft;             /* +0x48 */
-    s32 panVoiceVolumeRight;            /* +0x4C */
-    s32 panVoiceActive;                 /* +0x50 */
-    s32 indexedEffectIndex;             /* +0x54 */
-    s32 indexedEffectPreviousIndex;     /* +0x58 */
-    s32 indexedEffectPitch;             /* +0x5C */
-    s32 indexedEffectVolume;            /* +0x60 */
-    MusicChannel musicChannels[2];      /* +0x64 */
-} AudioRuntimeState;
-
-typedef char AudioRuntimeStateSizeCheck[
-    sizeof(AudioRuntimeState) == 0x94 ? 1 : -1];
-
-extern AudioRuntimeState g_AudioRuntimeState;
-
 /* Effect voice, 4 elements for hardware voices 10..13. SetPitchedSoundCue walks it
  * with a pointer to `.state`. */
 typedef union EffectVoicePitch {
@@ -139,6 +112,38 @@ static __inline__ s16 *GetEffectVoiceHalfwordsFromState(s32 *state) {
     address.wordPointer = state;
     return address.halfwordPointer;
 }
+
+/* Typed overlay used where retail addresses the contiguous sound state as one
+ * object. Its linker symbol aliases the first scalar without allocating BSS. */
+typedef struct AudioRuntimeState {
+    s32 loadedSlotMask;                 /* +0x00 */
+    s32 cueBank;                        /* +0x04 */
+    SoundScale soundScale;              /* +0x08 */
+    s32 engineSoundPosition;            /* +0x1C */
+    s32 engineSoundBank;                /* +0x20 */
+    s32 extraVabLoaded;                 /* +0x24 */
+    s32 engineSoundMaxRpm;              /* +0x28 */
+    s32 soundSlotActive[6];             /* +0x2C */
+    s32 soundSlotVolumeScale;           /* +0x44 */
+    s32 panVoiceVolumeLeft;             /* +0x48 */
+    s32 panVoiceVolumeRight;            /* +0x4C */
+    s32 panVoiceActive;                 /* +0x50 */
+    s32 indexedEffectIndex;             /* +0x54 */
+    s32 indexedEffectPreviousIndex;     /* +0x58 */
+    s32 indexedEffectPitch;             /* +0x5C */
+    s32 indexedEffectVolume;            /* +0x60 */
+    MusicChannel musicChannels[2];      /* +0x64 */
+    EffectVoice effectVoices[4];        /* +0x94 */
+    s32 reverbType;                     /* +0xE4 */
+    s32 reverbDepthLeft;                /* +0xE8 */
+    s32 reverbDepthRight;               /* +0xEC */
+    s32 reverbFadeStep;                 /* +0xF0 */
+} AudioRuntimeState;
+
+typedef char AudioRuntimeStateSizeCheck[
+    sizeof(AudioRuntimeState) == 0xF4 ? 1 : -1];
+
+extern AudioRuntimeState g_AudioRuntimeState;
 
 extern EffectVoice g_EffectVoices[];
 
@@ -207,12 +212,12 @@ typedef union SoundModeEntryAddress {
     s32 value;
     u8 *bytes;
     s32 *wordPointer;
-    SoundModeEntry *pointer;
+    const SoundModeEntry *pointer;
 } SoundModeEntryAddress;
 
-extern SoundModeEntry g_SoundModes[];
+extern const SoundModeEntry g_SoundModes[];
 
-static __inline__ SoundModeEntry *GetSoundModeAtByteOffset(s32 byteOffset) {
+static __inline__ const SoundModeEntry *GetSoundModeAtByteOffset(s32 byteOffset) {
     SoundModeEntryAddress address;
 
     address.pointer = g_SoundModes;

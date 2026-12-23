@@ -66,39 +66,21 @@ void UpdatePlayerCar(PlayerCarRuntime *car) {
         }
     } else {
         if (car->shiftState == 0) {
-            s32 g;
-            s32 idx;
-            s32 tableValue;
-            GameCarSpecAddress tableAddress;
+            s32 gear = car->drive.gear;
 
-            g = car->drive.gear;
-            idx = g - 1;
-            tableValue = (s32)g_CarSpec;
-            tableValue += idx * 4;
-            tableAddress.value = tableValue;
-            tableValue = tableAddress.pointer->shiftPoints[0].downshiftSpeed;
-            if (car->speed < tableValue &&
+            if (car->speed < g_CarSpec->shiftPoints[gear - 1].downshiftSpeed &&
                 g_AutoShiftCooldown <= 0 && car->drive.clutch == 0) {
-                if (g >= 2) {
+                if (gear >= 2) {
                     car->drive.gear = car->drive.gear - 1;
                     g_AutoShiftCooldown = 25;
                     g_SteerHoldFrames = 0;
                 }
             } else {
-                GameCarSpec *config;
-                GameCarSpecShiftPoint *entry;
-                s32 nextGear;
-                s32 speed;
+                s32 nextGear = p->gear;
 
-                nextGear = p->gear;
-                config = g_CarSpec;
-                speed = car->speed;
-                idx = nextGear - 1;
-                entry = config->shiftPoints;
-                entry += idx;
-                if (entry->upshiftSpeed < speed &&
+                if (car->speed > g_CarSpec->shiftPoints[nextGear - 1].upshiftSpeed &&
                     g_AutoShiftCooldown <= 0 && p->clutch == 0 &&
-                    nextGear < config->topGear) {
+                    nextGear < g_CarSpec->topGear) {
                     p->gear = p->gear + 1;
                     g_AutoShiftCooldown = 25;
                     g_SteerHoldFrames = 0;
@@ -125,11 +107,23 @@ void UpdatePlayerCar(PlayerCarRuntime *car) {
         s32 spd = car->speed;
 
         if (spd < 256 && p->motionState == CAR_MOTION_DRIVING) {
+#if !defined(VERSION_NTSC)
             p->targetHeading += ((p->steerPos * 6 / 5) * p->steeringGrip / 256) * spd / 0x10000;
+#else
+            p->targetHeading += (p->steerPos * p->steeringGrip / 256) * spd / 0x10000;
+#endif
         } else if (spd < 512 && p->motionState == CAR_MOTION_STANDING_START) {
+#if !defined(VERSION_NTSC)
             p->targetHeading += ((p->steerPos * 6 / 5) * p->steeringGrip / 256) * spd / 0x20000;
+#else
+            p->targetHeading += (p->steerPos * p->steeringGrip / 256) * spd / 0x20000;
+#endif
         } else {
+#if !defined(VERSION_NTSC)
             p->targetHeading += (p->steerPos * 6 / 5) * p->steeringGrip / 0x10000;
+#else
+            p->targetHeading += p->steerPos * p->steeringGrip / 0x10000;
+#endif
         }
     }
 
@@ -252,8 +246,13 @@ void UpdatePlayerCar(PlayerCarRuntime *car) {
     sv1.vz = -p->bodyLiftOffset - 50;
     ApplyMatrix(&m2, &sv1, &car->motionX);
 
+#if !defined(VERSION_NTSC)
     tmp.x = (p->accelPos * 6 / 1280) + car->x + car->motionX;
     tmp.z = (p->brakePos * 6 / 1280) + car->z + car->motionZ;
+#else
+    tmp.x = (p->accelPos / 256) + car->x + car->motionX;
+    tmp.z = (p->brakePos / 256) + car->z + car->motionZ;
+#endif
     SetPlayerPosition(car, &tmp);
     AccumulateLapProgress(GetPlayerCarRuntime(car));
 
@@ -322,7 +321,11 @@ void UpdatePlayerCar(PlayerCarRuntime *car) {
         if (car->shiftState == 1) {
             s32 t = (s16)n;
 
+#if !defined(VERSION_NTSC)
             car->y = car->shiftRef * t + (t * t * 72) / 100 + car->y;
+#else
+            car->y = car->shiftRef * t + (t * t * 60) / 100 + car->y;
+#endif
             if (car->y >= limit) {
                 car->shiftState = 0;
             }
@@ -337,7 +340,11 @@ void UpdatePlayerCar(PlayerCarRuntime *car) {
         } else {
             n = (s16)n - car->shiftRef;
 
+#if !defined(VERSION_NTSC)
             car->y = car->shiftBase + (n * n * 216) / 100;
+#else
+            car->y = car->shiftBase + (n * n * 180) / 100;
+#endif
             if (car->y >= limit) {
                 car->shiftState = 0;
             }

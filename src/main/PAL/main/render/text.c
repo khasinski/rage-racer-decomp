@@ -1,393 +1,176 @@
 #include "common.h"
-#include "game/asset.h"
 #include "game/render_types.h"
 #include "game/render_internal.h"
 #include "game/scratchpad.h"
 #include "psyq/gpu.h"
 
-/*
- * Keep the first font base opaque after materialising it. This empty constraint
- * makes gcc emit that base before the sprite cursor while still rematerialising
- * g_Font8x8Cells + 1 in the loop, as retail does.
- */
-#define INIT_TEXT_FONT(font) \
-    asm("" : "=r"(font) : "0"(g_Font8x8Cells))
-
 void DrawText8x8(s32 x, s32 y, const u8 *str, s32 clutIndex) {
-    u8 **scratch = &SCRATCH_PRIM_CURSOR_AS(u8);
-    RenderBufferAddress packet;
+    SPRT_8 *prim = SCRATCH_PRIM_CURSOR_AS(SPRT_8);
+    s32 cell;
+    u8 u, v;
 
-    packet.bytes = *scratch;
-    if (*str != 0) {
-        volatile SPRT_8 *sprt;
-        u8 *font;
-        RenderBufferAddress spriteAddress;
-        INIT_TEXT_FONT(font);
-        spriteAddress.bytes = packet.bytes;
-        sprt = spriteAddress.volatileSprite8;
-        do {
-            s32 cell = *str - 0x20;
-
-            str++;
-            if (cell != 0) {
-                s32 index;
-                u8 *fontUCell;
-                u8 *fontV;
-                AssetAddress fontAddress;
-                s32 u;
-                s32 v;
-
-                index = cell * 2;
-                fontAddress.pointer = font;
-                fontAddress.offset = index + fontAddress.offset;
-                fontUCell = fontAddress.pointer;
-                fontV = &g_Font8x8Cells[1];
-                u = *fontUCell * 8;
-                v = *(index + fontV) * 8;
-
-                SetSprt8(packet.bytes);
-                SetShadeTex(packet.bytes, 1);
-                sprt->x0 = x;
-                sprt->y0 = y;
-                sprt->u0 = u;
-                sprt->v0 = v;
-                sprt->clut = clutIndex;
-                spriteAddress.volatileSprite8 = sprt;
-                AddPrim(g_DrawBuffer + 0xCC, spriteAddress.pointer);
-                sprt++;
-                packet.bytes += sizeof(SPRT_8);
-            }
-            x += 8;
-        } while (*str != 0);
+    while (*str != 0) {
+        cell = *str++ - ' ';
+        if (cell != 0) {
+            u = g_Font8x8Cells[cell * 2] * 8;
+            v = g_Font8x8Cells[cell * 2 + 1] * 8;
+            SetSprt8(prim);
+            SetShadeTex(prim, 1);
+            prim->x0 = x;
+            prim->y0 = y;
+            prim->u0 = u;
+            prim->v0 = v;
+            prim->clut = clutIndex;
+            AddPrim(g_DrawBuffer + 0xCC, prim++);
+        }
+        x += 8;
     }
-    SetDrawMode(packet.drawPacket, 0, 1, 9, g_DrawModeEnv);
-    AddPrim(g_DrawBuffer + 0xCC, packet.pointer);
-    *scratch = packet.bytes + sizeof(DrawPacket);
+    SetDrawMode((DrawPacket *)prim, 0, 1, 9, g_DrawModeEnv);
+    AddPrim(g_DrawBuffer + 0xCC, prim);
+    SCRATCH_PRIM_CURSOR_AS(u8) = (u8 *)prim + sizeof(DrawPacket);
 }
 
-void GameDrawText8x8Shaded(
-    s32 x,
-    s32 y,
-    const u8 *str,
-    s32 clutIndex,
-    u8 intensity) {
-    u8 **scratch = &SCRATCH_PRIM_CURSOR_AS(u8);
-    RenderBufferAddress packet;
-    u8 *prim;
-    RenderBufferAddress primAddress;
+void GameDrawText8x8Shaded(s32 x, s32 y, const u8 *str, s32 clutIndex, u8 intensity) {
+    SPRT_8 *prim = SCRATCH_PRIM_CURSOR_AS(SPRT_8);
+    s32 cell;
+    u8 u, v;
 
-    packet.bytes = *scratch;
-    if (*str != 0) {
-        volatile SPRT_8 *sprt;
-        u8 *font;
-
-        INIT_TEXT_FONT(font);
-        primAddress.bytes = packet.bytes;
-        sprt = primAddress.volatileSprite8;
-        do {
-            s32 cell = *str - 0x20;
-
-            str++;
-            if (cell != 0) {
-                s32 u;
-                s32 v;
-
-                {
-                    s32 index;
-                    u8 *fontUCell;
-                    u8 *fontV;
-                    AssetAddress fontAddress;
-
-                    index = cell * 2;
-                    fontAddress.pointer = font;
-                    fontAddress.offset = index + fontAddress.offset;
-                    fontUCell = fontAddress.pointer;
-                    fontV = &g_Font8x8Cells[1];
-                    u = *fontUCell * 8;
-                    v = *(index + fontV) * 8;
-                }
-
-                SetSprt8(packet.bytes);
-                SetSemiTrans(packet.bytes, 1);
-                sprt->x0 = x;
-                sprt->y0 = y;
-                sprt->u0 = u;
-                sprt->v0 = v;
-                sprt->t.r0 = intensity;
-                sprt->t.g0 = intensity;
-                sprt->t.b0 = intensity;
-                asm("");
-                primAddress.volatileSprite8 = sprt;
-                prim = primAddress.bytes;
-                sprt->clut = clutIndex;
-                AddPrim(g_DrawBuffer + 0xCC, prim);
-                sprt++;
-                packet.bytes += sizeof(SPRT_8);
-            }
-            x += 8;
-        } while (*str != 0);
+    while (*str != 0) {
+        cell = *str++ - ' ';
+        if (cell != 0) {
+            u = g_Font8x8Cells[cell * 2] * 8;
+            v = g_Font8x8Cells[cell * 2 + 1] * 8;
+            SetSprt8(prim);
+            SetSemiTrans(prim, 1);
+            prim->x0 = x;
+            prim->y0 = y;
+            prim->u0 = u;
+            prim->v0 = v;
+            prim->t.r0 = intensity;
+            prim->t.g0 = intensity;
+            prim->t.b0 = intensity;
+            prim->clut = clutIndex;
+            AddPrim(g_DrawBuffer + 0xCC, prim++);
+        }
+        x += 8;
     }
-    SetDrawMode(packet.drawPacket, 0, 1, 0x29, g_DrawModeEnv);
-    AddPrim(g_DrawBuffer + 0xCC, packet.pointer);
-    *scratch = packet.bytes + sizeof(DrawPacket);
+    SetDrawMode((DrawPacket *)prim, 0, 1, 0x29, g_DrawModeEnv);
+    AddPrim(g_DrawBuffer + 0xCC, prim);
+    SCRATCH_PRIM_CURSOR_AS(u8) = (u8 *)prim + sizeof(DrawPacket);
 }
 
 void DrawText8x8Trans(s32 x, s32 y, u8 *str, s32 clutIndex) {
-    u8 **scratch = &SCRATCH_PRIM_CURSOR_AS(u8);
-    RenderBufferAddress packet;
+    SPRT_8 *prim = SCRATCH_PRIM_CURSOR_AS(SPRT_8);
+    s32 cell;
+    u8 u, v;
 
-    packet.bytes = *scratch;
-    if (*str != 0) {
-        volatile SPRT_8 *sprt;
-        u8 *font;
-        RenderBufferAddress spriteAddress;
-        INIT_TEXT_FONT(font);
-        spriteAddress.bytes = packet.bytes;
-        sprt = spriteAddress.volatileSprite8;
-        do {
-            s32 cell = *str - 0x20;
+    while (*str != 0) {
+        cell = *str++ - ' ';
+        if (cell != 0) {
+            u = g_Font8x8Cells[cell * 2] * 8;
+            v = g_Font8x8Cells[cell * 2 + 1] * 8;
+            SetSprt8(prim);
+            SetShadeTex(prim, 1);
+            SetSemiTrans(prim, 1);
+            prim->x0 = x;
+            prim->y0 = y;
+            prim->u0 = u;
+            prim->v0 = v;
+            prim->clut = clutIndex;
+            AddPrim(g_DrawBuffer + 0xCC, prim++);
+        }
+        x += 8;
+    }
+    SetDrawMode((DrawPacket *)prim, 0, 1, 0x49, g_DrawModeEnv);
+    AddPrim(g_DrawBuffer + 0xCC, prim);
+    SCRATCH_PRIM_CURSOR_AS(u8) = (u8 *)prim + sizeof(DrawPacket);
+}
 
+void GameDrawProportionalTextShaded(s32 x, s32 y, u8 *str, s32 clutIndex, s32 intensity) {
+    SPRT *prim = SCRATCH_PRIM_CURSOR_AS(SPRT);
+    u8 c;
+    s32 i; /* byte offset of the glyph row for letters, cell number otherwise */
+    u8 u, v;
+
+    while (*str != 0) {
+        c = *str;
+        if (c >= 'v') {
+            i = (c - 'v') * 4;
             str++;
-            if (cell != 0) {
-                s32 index;
-                u8 *fontUCell;
-                u8 *fontV;
-                AssetAddress fontAddress;
-                s32 u;
-                s32 v;
-
-                index = cell * 2;
-                fontAddress.pointer = font;
-                fontAddress.offset = index + fontAddress.offset;
-                fontUCell = fontAddress.pointer;
-                fontV = &g_Font8x8Cells[1];
-                u = *fontUCell * 8;
-                v = *(index + fontV) * 8;
-
-                SetSprt8(packet.bytes);
-                SetShadeTex(packet.bytes, 1);
-                SetSemiTrans(packet.bytes, 1);
-                sprt->x0 = x;
-                sprt->y0 = y;
-                sprt->u0 = u;
-                sprt->v0 = v;
-                sprt->clut = clutIndex;
-                spriteAddress.volatileSprite8 = sprt;
-                AddPrim(g_DrawBuffer + 0xCC, spriteAddress.pointer);
-                sprt++;
-                packet.bytes += sizeof(SPRT_8);
+            u = g_HighFontU[i];
+            v = g_HighFontV[i];
+            SetSprt(prim);
+            if (intensity == 0x100) {
+                SetShadeTex(prim, 1);
+            } else {
+                SetSemiTrans(prim, 1);
+                prim->t.r0 = intensity;
+                prim->t.g0 = intensity;
+                prim->t.b0 = intensity;
             }
-            x += 8;
-        } while (*str != 0);
-    }
-    SetDrawMode(packet.drawPacket, 0, 1, 0x49, g_DrawModeEnv);
-    AddPrim(g_DrawBuffer + 0xCC, packet.pointer);
-    *scratch = packet.bytes + sizeof(DrawPacket);
-}
-
-#undef INIT_TEXT_FONT
-
-/*
- * Local wide-parameter declarations. Retail passes x / y / clutIndex straight
- * through in full words; the s16 / u16 typing in game/render.h would make gcc
- * insert sign-extends and a truncation here, so this TU declares both the
- * callee and this function with s32 parameters instead of including the header.
- */
-void GameDrawProportionalTextShaded(
-    s32 x,
-    s32 y,
-    u8 *str,
-    s32 clutIndex,
-    s32 intensity) {
-typedef union TextRenderWork {
-    s32 value;
-    u8 *bytes;
-} TextRenderWork;
-
-#define OPAQUE_VALUE (t0.value = 0x100)
-    s32 xPos = x;
-    RenderBufferAddress packet;
-    u8 *text = str;
-    register s32 shade asm("$23");
-    register TextRenderWork t0 asm("$8");
-    s32 s1;
-    u32 first;
-    s32 v;
-    s32 u;
-    struct {
-        s32 y;
-        s32 pad;
-        s32 clut;
-    } home;
-
-    packet.bytes = SCRATCH_PRIM_CURSOR_AS(u8);
-    home.y = y;
-    home.clut = clutIndex;
-    first = *text;
-    shade = intensity;
-
-    if (first != 0) {
-        s32 height = 12;
-        register SPRT *sprt asm("$16") = packet.sprite;
-
-        do {
-            s32 advance;
-            u32 ch = *text;
-
-            if (ch >= 0x76) {
-                s32 offset = ch - 0x76;
-                s32 index = offset * 4;
-                s32 width;
-                SPRT *prim;
-                u8 *ot;
-                s16 yOffset;
-
-                asm(
-                    "" : "=r"(offset), "=r"(index), "=r"(v) :
-                    "0"(offset), "1"(index));
-                text++;
-                u = g_HighFontU[index];
-                v = g_HighFontV[index];
-                SetSprt(packet.bytes);
-                if (shade == OPAQUE_VALUE) {
-                    SetShadeTex(packet.bytes, 1);
-                    sprt->x0 = xPos;
+            prim->x0 = x;
+            prim->y0 = g_HighFontYOffset[i] + y;
+            prim->w = g_HighFontWidth[i];
+            prim->h = 12;
+            prim->u0 = u;
+            prim->v0 = v;
+            prim->clut = clutIndex;
+            AddPrim(g_DrawBuffer + 0xCC, prim++);
+            x += g_WordFontWidth[i];
+        } else if (c >= 'a') {
+            i = (c - 'a') * 4;
+            str++;
+            u = g_WordFontU[i];
+            v = g_WordFontV[i];
+            SetSprt(prim);
+            if (intensity == 0x100) {
+                SetShadeTex(prim, 1);
+            } else {
+                SetSemiTrans(prim, 1);
+                prim->t.r0 = intensity;
+                prim->t.g0 = intensity;
+                prim->t.b0 = intensity;
+            }
+            prim->x0 = x;
+            prim->y0 = y;
+            prim->w = g_WordFontWidth[i];
+            prim->h = 12;
+            prim->u0 = u;
+            prim->v0 = v;
+            prim->clut = clutIndex;
+            AddPrim(g_DrawBuffer + 0xCC, prim++);
+            x += g_WordFontAdvance[i];
+        } else {
+            i = c - ' ';
+            str++;
+            if (i != 0) {
+                u = g_PropFontU[i * 2];
+                v = g_PropFontU[i * 2 + 1];
+                SetSprt(prim);
+                if (intensity == 0x100) {
+                    SetShadeTex(prim, 1);
                 } else {
-                    SetSemiTrans(packet.bytes, 1);
-                    sprt->t.r0 = shade;
-                    sprt->t.g0 = shade;
-                    sprt->t.b0 = shade;
-                    sprt->x0 = xPos;
+                    SetSemiTrans(prim, 1);
+                    prim->t.r0 = intensity;
+                    prim->t.g0 = intensity;
+                    prim->t.b0 = intensity;
                 }
-                yOffset = g_HighFontYOffset[index];
-                t0.value = home.y;
-                asm(
-                    "" : "=r"(yOffset), "=r"(t0.value) :
-                    "0"(yOffset), "1"(t0.value));
-                packet.bytes += 20;
-                sprt->y0 = yOffset + t0.value;
-                width = g_HighFontWidth[index];
-                prim = sprt;
-                sprt->u0 = u;
-                sprt->v0 = v;
-                {
-                    s16 *heightOut = &sprt->h;
-                    *heightOut = height;
-                }
-                ot = g_DrawBuffer;
-                t0.value = (u16)home.clut;
-                ot += 0xCC;
-                sprt->clut = t0.value;
-                sprt->w = width;
-                AddPrim(ot, prim);
-                advance = g_WordFontWidth[index];
-                sprt++;
-                xPos += advance;
-                continue;
+                prim->x0 = x;
+                prim->y0 = y;
+                prim->w = 12;
+                prim->h = 12;
+                prim->u0 = u;
+                prim->v0 = v;
+                prim->clut = clutIndex;
+                AddPrim(g_DrawBuffer + 0xCC, prim++);
             }
-            if (ch >= 0x61) {
-                s32 offset = ch - 0x61;
-                s32 width;
-                SPRT *prim;
-                u8 *ot;
-
-                s1 = offset * 4;
-                text++;
-                u = g_WordFontU[s1];
-                v = g_WordFontV[s1];
-                SetSprt(packet.bytes);
-                if (shade == OPAQUE_VALUE) {
-                    SetShadeTex(packet.bytes, 1);
-                    sprt->x0 = xPos;
-                } else {
-                    SetSemiTrans(packet.bytes, 1);
-                    sprt->t.r0 = shade;
-                    sprt->t.g0 = shade;
-                    sprt->t.b0 = shade;
-                    sprt->x0 = xPos;
-                }
-                t0.value = (u16)home.y;
-                packet.bytes += 20;
-                sprt->y0 = t0.value;
-                width = g_WordFontWidth[s1];
-                prim = sprt;
-                sprt->u0 = u;
-                sprt->v0 = v;
-                {
-                    s16 *heightOut = &sprt->h;
-                    *heightOut = height;
-                }
-                ot = g_DrawBuffer;
-                t0.value = (u16)home.clut;
-                ot += 0xCC;
-                sprt->clut = t0.value;
-                sprt->w = width;
-                AddPrim(ot, prim);
-                advance = g_WordFontAdvance[s1];
-                sprt++;
-                xPos += advance;
-                continue;
-            }
-            {
-                s1 = ch - 0x20;
-
-                asm("" : "=r"(s1), "=r"(v) : "0"(s1));
-                text++;
-                if (s1 != 0) {
-                    s32 index = s1 * 2;
-                    u8 *uCell;
-                    u8 *vCell;
-                    SPRT *prim;
-                    u8 *ot;
-
-                    asm volatile("" : "=r"(index) : "0"(index) : "$2");
-                    t0.bytes = g_PropFontU;
-                    uCell = index + t0.bytes;
-                    t0.bytes = g_PropFontV;
-                    vCell = index + t0.bytes;
-                    asm("" : "=r"(vCell) : "0"(vCell), "r"(uCell));
-                    u = *uCell;
-                    v = *vCell;
-                    SetSprt(packet.bytes);
-                    if (shade == OPAQUE_VALUE) {
-                        SetShadeTex(packet.bytes, 1);
-                        sprt->x0 = xPos;
-                    } else {
-                        SetSemiTrans(packet.bytes, 1);
-                        sprt->t.r0 = shade;
-                        sprt->t.g0 = shade;
-                        sprt->t.b0 = shade;
-                        sprt->x0 = xPos;
-                    }
-                    t0.value = (u16)home.y;
-                    asm("" : "=r"(t0.value) : "0"(t0.value));
-                    prim = sprt;
-                    asm("" : "=r"(prim) : "0"(prim));
-                    sprt->u0 = u;
-                    sprt->v0 = v;
-                    ot = g_DrawBuffer;
-                    packet.bytes += 20;
-                    sprt->w = height;
-                    sprt->h = height;
-                    sprt->y0 = t0.value;
-                    t0.value = (u16)home.clut;
-                    ot += 0xCC;
-                    sprt->clut = t0.value;
-                    asm volatile("" ::);
-                    sprt++;
-                    AddPrim(ot, prim);
-                }
-                xPos += 12;
-            }
-            ;
-        } while (*text != 0);
+            x += 12;
+        }
     }
-    SetDrawMode(packet.drawPacket, 0, 1, 0x29, g_DrawModeEnv);
-    AddPrim(g_DrawBuffer + 0xCC, packet.pointer);
-    SCRATCH_PRIM_CURSOR_AS(u8) = packet.bytes + 12;
-#undef OPAQUE_VALUE
+    SetDrawMode((DrawPacket *)prim, 0, 1, 0x29, g_DrawModeEnv);
+    AddPrim(g_DrawBuffer + 0xCC, prim);
+    SCRATCH_PRIM_CURSOR_AS(u8) = (u8 *)prim + sizeof(DrawPacket);
 }
-
 
 /* Opaque wrapper over GameDrawProportionalTextShaded: intensity 0x100 selects
  * the raw-texture (SetShadeTex) path instead of a modulated, semi-transparent
@@ -396,12 +179,6 @@ void DrawProportionalText(s32 x, s32 y, u8 *str, s32 clutIndex) {
     GameDrawProportionalTextShaded(x, y, str, clutIndex, 0x100);
 }
 
-
-/*
- * Local wide-parameter declaration: retail passes every coordinate, texel and
- * CLUT index as a full word (the stack arguments are read with `lw`), so the
- * narrow documentation types in game/render.h would make gcc shrink the loads.
- */
 /* SPRT, 20 bytes: a raw (SetShadeTex) textured sprite linked into `ot`.
  * Returns the advanced packet cursor. */
 u8 *GameQueueSprite(
@@ -414,11 +191,7 @@ u8 *GameQueueSprite(
     s32 u,
     s32 v,
     s32 clutIndex) {
-    RenderBufferAddress address;
-    SPRT *sprt;
-
-    address.bytes = prim;
-    sprt = address.sprite;
+    SPRT *sprt = (SPRT *)prim;
 
     SetSprt(sprt);
     SetShadeTex(sprt, 1);
@@ -429,14 +202,11 @@ u8 *GameQueueSprite(
     sprt->u0 = u;
     sprt->v0 = v;
     sprt->clut = clutIndex;
-    prim += 20;
+    prim += sizeof(SPRT);
     AddPrim(ot, sprt);
     return prim;
 }
 
-/* Local wide-parameter declaration; see GameQueueSprite.c. `clutIndex` really
- * is the narrow one here - retail reads it back out of its argument slot with
- * `lhu` at the point of use. */
 /* SPRT, 20 bytes: a textured sprite modulated by `intensity` on all three
  * channels (no SetShadeTex, so the texel is shaded). */
 u8 *GameQueueShadedSprite(
@@ -450,11 +220,7 @@ u8 *GameQueueShadedSprite(
     s32 v,
     s32 clutIndex,
     s32 intensity) {
-    RenderBufferAddress address;
-    SPRT *sprt;
-
-    address.bytes = prim;
-    sprt = address.sprite;
+    SPRT *sprt = (SPRT *)prim;
 
     SetSprt(sprt);
     sprt->x0 = x;
@@ -467,7 +233,7 @@ u8 *GameQueueShadedSprite(
     sprt->t.g0 = intensity;
     sprt->t.b0 = intensity;
     sprt->clut = clutIndex;
-    prim += 20;
+    prim += sizeof(SPRT);
     AddPrim(ot, sprt);
     return prim;
 }
@@ -484,11 +250,7 @@ u8 *GameQueueShadedSpriteTrans(
     s32 v,
     s32 clutIndex,
     s32 intensity) {
-    RenderBufferAddress address;
-    SPRT *sprt;
-
-    address.bytes = prim;
-    sprt = address.sprite;
+    SPRT *sprt = (SPRT *)prim;
 
     SetSprt(sprt);
     SetSemiTrans(sprt, 1);
@@ -502,7 +264,7 @@ u8 *GameQueueShadedSpriteTrans(
     sprt->t.g0 = intensity;
     sprt->t.b0 = intensity;
     sprt->clut = clutIndex;
-    prim += 20;
+    prim += sizeof(SPRT);
     AddPrim(ot, sprt);
     return prim;
 }
@@ -518,11 +280,7 @@ u8 *GameQueueSpriteTrans(
     s32 u,
     s32 v,
     s32 clutIndex) {
-    RenderBufferAddress address;
-    SPRT *sprt;
-
-    address.bytes = prim;
-    sprt = address.sprite;
+    SPRT *sprt = (SPRT *)prim;
 
     SetSprt(sprt);
     SetSemiTrans(sprt, 1);
@@ -534,7 +292,7 @@ u8 *GameQueueSpriteTrans(
     sprt->u0 = u;
     sprt->v0 = v;
     sprt->clut = clutIndex;
-    prim += 20;
+    prim += sizeof(SPRT);
     AddPrim(ot, sprt);
     return prim;
 }
@@ -551,11 +309,7 @@ u8 *GameQueueTileTrans(
     s32 r,
     s32 g,
     s32 b) {
-    RenderBufferAddress address;
-    TILE *tile;
-
-    address.bytes = prim;
-    tile = address.tile;
+    TILE *tile = (TILE *)prim;
 
     SetTile(tile);
     SetSemiTrans(tile, 1);
@@ -566,18 +320,11 @@ u8 *GameQueueTileTrans(
     tile->t.r0 = r;
     tile->t.g0 = g;
     tile->t.b0 = b;
-    prim += 16;
+    prim += sizeof(TILE);
     AddPrim(ot, tile);
     return prim;
 }
 
-/*
- * Local wide-parameter declaration. Retail passes every coordinate and colour
- * component as a full word - the stack arguments are read with `lw` - so the
- * s16 / u8 typing that game/render.h uses for documentation would make gcc
- * narrow the loads here. Only this TU needs the wide view, so it declares the
- * symbol itself rather than changing the shared header.
- */
 /* LINE_F2, 16 bytes: one flat-shaded line, linked into `ot`. Returns the
  * advanced packet cursor. */
 u8 *GameQueueLine(
@@ -590,11 +337,7 @@ u8 *GameQueueLine(
     s32 r,
     s32 g,
     s32 b) {
-    RenderBufferAddress address;
-    LINE_F2 *line;
-
-    address.bytes = prim;
-    line = address.lineF2;
+    LINE_F2 *line = (LINE_F2 *)prim;
 
     SetLineF2(line);
     line->x0 = x0;
@@ -604,7 +347,7 @@ u8 *GameQueueLine(
     line->t.r0 = r;
     line->t.g0 = g;
     line->t.b0 = b;
-    prim += 16;
+    prim += sizeof(LINE_F2);
     AddPrim(ot, line);
     return prim;
 }

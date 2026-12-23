@@ -26,7 +26,14 @@ typedef struct GameScratchpadRenderState {
     s32 depth;
     u8 pad20[8];
     Matrix matrix;
-    u8 pad48[0x20];
+    void *courseBank;
+    u8 pad4C[4];
+    void *models;
+    void *modelTable;
+    void *modelNormals;
+    void *cellTable;
+    void *cellFaces;
+    s32 orderingTableShift;
     s32 orderingFlag;
     s32 mode;
     u8 pad70[8];
@@ -65,6 +72,14 @@ typedef struct ScratchViewState {
     s32 angleY;
     s32 angleZ;
 } ScratchViewState;
+
+/* The first words of the scratchpad as the camera code fills them in. */
+typedef struct ScratchCamera {
+    void *primCursor;
+    void *orderingTable;
+    Vec4 position;
+    Vec4 angle;
+} ScratchCamera;
 
 typedef union ScratchBlockAddress {
     s32 *words;
@@ -122,6 +137,7 @@ typedef struct CarTrackScratch {
 #define SCRATCHPAD_AS(type) ((type *)SCRATCHPAD_ADDR)
 #define SCRATCHPAD SCRATCHPAD_AS(GameScratchpadRenderState)
 #define SCRATCHPAD_BYTES SCRATCHPAD_AS(u8)
+#define SCRATCH_CAMERA SCRATCHPAD_AS(ScratchCamera)
 
 /*
  * The primitive-packing cursor. Every emitter packs a GPU packet at it, bumps
@@ -135,6 +151,14 @@ typedef struct CarTrackScratch {
 #define SCRATCH_PRIM_CURSOR_WORD     (*(s32 *)0x1F800000)
 #define SCRATCH_PRIM_CURSOR_VOLATILE (*(u8 *volatile *)SCRATCHPAD_ADDR)
 #define SCRATCH_PRIM_CURSOR_SLOT     (&SCRATCH_PRIM_CURSOR_VOLATILE)
+
+/* The same two slots as one record: the packet cursor and the ordering table. */
+typedef struct ScratchDrawState {
+    u8 *primCursor;
+    u32 *orderingTable;
+} ScratchDrawState;
+
+#define SCRATCH_DRAW ((ScratchDrawState *)SCRATCHPAD_ADDR)
 
 /* Ordering table the emitters link finished packets into. */
 #define SCRATCH_OT_BASE_AS(type)     (*(type **)0x1F800004)

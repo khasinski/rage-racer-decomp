@@ -6,58 +6,37 @@
 #include "game/track.h"
 #include "psyq/gte.h"
 
-
 void DrawFlybyScenery(void) {
-    Matrix mtx0;
-    Matrix mtx1;
+    Matrix yaw;
+    Matrix tilt;
     FlybySceneryState *state;
 
     state = &g_FlybyScenery;
     if (state->timer > 0) {
-        BuildRotMatrixY(&mtx0, 0x800 - state->rotationY);
-        BuildRotMatrixX(&mtx1, state->rotationX);
-        MulMatrix2(&mtx0, &mtx1);
-        MulMatrix2(SCRATCH_VIEW_MATRIX_GTE, &mtx1);
-        BuildRotMatrixZ(&mtx0, state->rotationZ);
-        MulMatrix2(&mtx1, &mtx0);
+        BuildRotMatrixY(&yaw, 0x800 - state->rotationY);
+        BuildRotMatrixX(&tilt, state->rotationX);
+        MulMatrix2(&yaw, &tilt);
+        MulMatrix2(SCRATCH_VIEW_MATRIX_GTE, &tilt);
+        BuildRotMatrixZ(&yaw, state->rotationZ);
+        MulMatrix2(&tilt, &yaw);
         SelectModelBank(2);
-        SetGteObjectMatrix(SCRATCH_OBJECT_MATRIX_WORK, &state->position, &mtx0);
+        SetGteObjectMatrix(SCRATCH_OBJECT_MATRIX_WORK, &state->position, &yaw);
         SCRATCH_ENV_MODE4 = 0;
         SubmitModel(SCRATCHPAD, g_ModelBankCount < 1);
     }
 }
 
-/* 0 while the route prop is not running; the seeder sets it to 1 and
- * UpdateRouteScenery increments it every frame, so it is both the enable
- * and the frame count since the seed. */
-
+/* Starts the route scenery; its timer stays 0 while it is not running. */
 void SeedRouteScenery(void) {
-    s32 series0;
-    s32 series1;
-    SceneryMotionData *data;
-    SceneryMotionKeyframe *keyframe;
-    s32 keyframeIndex;
-    s32 value;
-    s16 *rotationY;
-    s16 *rotationZ;
+    SceneryMotionData *data = g_RouteSceneryData;
 
-    g_RouteSceneryArmed = 1;
-    g_RouteSceneryClock = 1;
-
-    series0 = g_RaceSeries;
-    data = g_RouteSceneryData;
-    series1 = g_RaceSeries;
-    SetRouteSceneryPosition(&(series0 + data->start)->position);
-
-    keyframeIndex = (series1 + data->firstKeyframe)[0]
-        [(g_RouteSceneryKeyIndex = 0, g_RouteSceneryFrame = 0, 0)];
-    keyframe = &data->keyframes[keyframeIndex];
-
-    g_RouteSceneryRotX = keyframe->rotationX;
-    rotationY = &keyframe->rotationY;
-    g_RouteSceneryRotY = *rotationY;
-    rotationZ = &keyframe->rotationZ;
-    value = *rotationZ;
-    g_RouteSceneryKeyframe = keyframe;
-    g_RouteSceneryRotZ = value;
+    g_RouteScenery.lap = 1;
+    g_RouteScenery.timer = 1;
+    g_RouteScenery.position = (data->start + g_RaceSeries)->position;
+    g_RouteScenery.keyframeIndex = 0;
+    g_RouteScenery.keyframeTime = 0;
+    g_RouteSceneryKeyframe = &data->keyframes[*data->firstKeyframe[g_RaceSeries]];
+    g_RouteScenery.rotationX = g_RouteSceneryKeyframe->rotationX;
+    g_RouteScenery.rotationY = g_RouteSceneryKeyframe->rotationY;
+    g_RouteScenery.rotationZ = g_RouteSceneryKeyframe->rotationZ;
 }

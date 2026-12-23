@@ -8,9 +8,21 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[2]
-SOURCE_ROOT = ROOT / "src/main/PAL/main"
 HEADER_ROOT = ROOT / "include/game"
 BASELINE = ROOT / "tools/code_debt_baseline.json"
+
+# Every directory holding C is listed, so nothing is outside the ratchet. The
+# headers are counted once, with the PAL game code.
+SOURCE = ROOT / "src/main"
+SOURCE_ROOT = SOURCE / "PAL/main"
+SCOPES = {
+    "PAL/main": SOURCE_ROOT,
+    "PAL/lib": SOURCE / "PAL/lib",
+    "USA": SOURCE / "USA",
+    "JAP10": SOURCE / "JAP10",
+    "JAP11": SOURCE / "JAP11",
+    "DEMO": SOURCE / "DEMO",
+}
 
 PATTERNS = {
     "byte_pointer_arithmetic": re.compile(
@@ -78,6 +90,38 @@ HEADER_PATTERNS = {
 }
 
 
+UNION = re.compile(r"\btypedef\s+union\b[^{;]*\{([^{}]*)\}\s*(\w+)\s*;")
+POINTER_MEMBER = re.compile(r"\*\s*\w+\s*;")
+INTEGER_MEMBER = re.compile(r"\b(?:s32|u32|int|long)\s+(\w+)\s*;")
+
+
+def address_unions(text: str) -> dict[str, set[str]]:
+    """Unions that view one word as both a pointer and an integer.
+
+    Maps each type name to its integer members. Arithmetic on those members is
+    pointer arithmetic with the element size multiplied out by hand.
+    """
+    found = {}
+    for body, name in UNION.findall(text):
+        integers = set(INTEGER_MEMBER.findall(body))
+        if integers and POINTER_MEMBER.search(body):
+            found[name] = integers
+    return found
+
+
+def count_union_address_arithmetic(text: str, unions: dict[str, set[str]]) -> int:
+    count = 0
+    for name, members in unions.items():
+        variables = set()
+        for declaration in re.findall(rf"\b{name}\s+([^;(){{}}]+)[;,)=]", text):
+            variables |= set(re.findall(r"(?:^|,)\s*(\w+)", declaration))
+        if not variables:
+            continue
+        access = rf"\b(?:{'|'.join(sorted(variables))})\.(?:{'|'.join(sorted(members))})\b"
+        count += len(re.findall(rf"{access}\s*(?:\+=|-=|=[^=;][^;]*(?:\+|-|<<))", text))
+    return count
+
+
 def strip_comments(text: str) -> str:
     text = re.sub(r"/\*.*?\*/", "", text, flags=re.DOTALL)
     return re.sub(r"//[^\n]*", "", text)
@@ -86,6 +130,13 @@ def strip_comments(text: str) -> str:
 def count_debt(source_root: Path = SOURCE_ROOT, header_root: Path | None = None) -> dict[str, int]:
     totals = {name: 0 for name in PATTERNS}
     totals.update({name: 0 for name in HEADER_PATTERNS})
+    totals["union_address_arithmetic"] = 0
+    if header_root is None and source_root == SOURCE_ROOT:
+        header_root = HEADER_ROOT
+    shared_unions: dict[str, set[str]] = {}
+    for root in {HEADER_ROOT.parent, header_root} - {None}:
+        for path in sorted(root.rglob("*.h")):
+            shared_unions.update(address_unions(strip_comments(path.read_text(errors="ignore"))))
     for path in sorted(source_root.rglob("*.c")):
         source = path.read_text(errors="ignore")
         text = strip_comments(source)
@@ -93,8 +144,9 @@ def count_debt(source_root: Path = SOURCE_ROOT, header_root: Path | None = None)
             if name == "register_pins" and "HANDWRITTEN_ASM" in source:
                 continue
             totals[name] += len(pattern.findall(text))
-    if header_root is None and source_root == SOURCE_ROOT:
-        header_root = HEADER_ROOT
+        totals["union_address_arithmetic"] += count_union_address_arithmetic(
+            text, {**shared_unions, **address_unions(text)}
+        )
     if header_root is not None:
         for path in sorted(header_root.rglob("*.h")):
             text = strip_comments(path.read_text(errors="ignore"))
@@ -107,31 +159,37 @@ def count_debt(source_root: Path = SOURCE_ROOT, header_root: Path | None = None)
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Measure decompilation scaffolding in game C")
+    parser = argparse.ArgumentParser(description="Measure decompilation scaffolding in the C sources")
     parser.add_argument("--check", action="store_true", help="fail if any count exceeds baseline")
     parser.add_argument("--json", action="store_true", help="print machine-readable output")
+    parser.add_argument("--update", action="store_true",
+                        help="lower the baseline to the current counts; never raises it")
     args = parser.parse_args()
 
-    current = count_debt()
+    current = {scope: count_debt(root) for scope, root in SCOPES.items()}
     if args.json:
         print(json.dumps(current, indent=2, sort_keys=True))
     else:
-        for name, count in current.items():
-            print(f"{name:28} {count:5}")
+        print(f"{'':34}" + "".join(f"{scope:>10}" for scope in current))
+        for name in current["PAL/main"]:
+            print(f"{name:34}" + "".join(f"{counts[name]:10}" for counts in current.values()))
 
-    if not args.check:
+    if not args.check and not args.update:
         return 0
 
     baseline = json.loads(BASELINE.read_text())
-    increases = {
-        name: (baseline.get(name, 0), count)
-        for name, count in current.items()
-        if count > baseline.get(name, 0)
-    }
+    increases = [
+        (scope, name, baseline.get(scope, {}).get(name, 0), count)
+        for scope, counts in current.items()
+        for name, count in counts.items()
+        if count > baseline.get(scope, {}).get(name, 0)
+    ]
+    for scope, name, before, after in increases:
+        print(f"increased: {scope}: {name}: {before} -> {after}")
     if increases:
-        for name, (before, after) in increases.items():
-            print(f"increased: {name}: {before} -> {after}")
         return 1
+    if args.update:
+        BASELINE.write_text(json.dumps(current, indent=2, sort_keys=True) + "\n")
     return 0
 
 

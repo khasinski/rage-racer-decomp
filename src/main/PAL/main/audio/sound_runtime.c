@@ -7,21 +7,15 @@
 #include "game/cd.h"
 
 void SetSoundSlotVoiceEnabled(s32 slot, s32 enabled) {
-    s32 *entry;
-
     if (enabled != 0) {
-        s32 *base = g_EngineSoundState.slotActive;
-        entry = base + slot;
-        if (*entry == 0) {
+        if (g_EngineSoundState.slotActive[slot] == 0) {
             PlaySoundSlotVoice(slot, 0, 3);
-            *entry = 1;
+            g_EngineSoundState.slotActive[slot] = 1;
         }
     } else {
-        s32 *base = g_EngineSoundState.slotActive;
-        entry = base + slot;
-        if (*entry != 0) {
+        if (g_EngineSoundState.slotActive[slot] != 0) {
             StopSoundSlotVoice(slot);
-            *entry = 0;
+            g_EngineSoundState.slotActive[slot] = 0;
         }
     }
 }
@@ -41,76 +35,39 @@ void SetEffectVoicesEnabled(s32 enabled) {
 }
 
 void ResetSoundState(void) {
+    AudioRuntimeState *runtime = &g_AudioRuntimeState;
     s32 i;
 
-    {
-        s32 *ptr;
-
-        i = 5;
-        ptr = &g_EngineSoundState.slotActive[5];
-        for (; i >= 0; i--) {
-            *ptr-- = 0;
-        }
+    for (i = 0; i < 6; i++) {
+        g_EngineSoundState.slotActive[i] = 0;
     }
 
-    {
-        s32 neg;
-        s32 *ptr;
-
-        i = 0;
-        neg = -1;
-        ptr = &g_AudioLoadedSlotMask;
-        for (; i < 2; i++) {
-            g_MusicChannels[i].mode = neg;
-            g_MusicChannels[i].left.value = neg;
-            g_MusicChannels[i].right.value = neg;
-            ptr[0x78 / 4] = 0;
-            ptr += sizeof(MusicChannel) / sizeof(*ptr);
-            g_MusicChannels[i].volLeft.value = 0;
-        }
+    for (i = 0; i < 2; i++) {
+        g_MusicChannels[i].mode = -1;
+        g_MusicChannels[i].left.value = -1;
+        g_MusicChannels[i].right.value = -1;
+        runtime->musicChannels[i].volRight.value = 0;
+        g_MusicChannels[i].volLeft.value = 0;
     }
 
-    {
-        s32 offset;
-
-        {
-            s32 i;
-            s32 neg;
-            s32 value;
-
-            i = 0;
-            neg = -1;
-            value = 0x1E00;
-            offset = 0;
-            for (; i < 4; i++) {
-                GetEffectVoiceAtByteOffset(offset)->state = neg;
-                GetEffectVoiceAtByteOffset(offset)->note.value = neg;
-                GetEffectVoiceAtByteOffset(offset)->tone = neg;
-                GetEffectVoiceAtByteOffset(offset)->pitch.value = value;
-                GetEffectVoiceAtByteOffset(offset)->volume = 0;
-                offset += sizeof(EffectVoice);
-            }
-        }
-
-        {
-            s32 value;
-
-            offset = 0x80;
-            value = -1;
-            g_EngineSoundState.bank = value;
-            g_PanVoiceVolumeR = value;
-            g_PanVoiceVolumeL = value;
-            g_IndexedEffectIndexPrev = value;
-            g_IndexedEffectIndex = value;
-            value = 0x1E00;
-            g_IndexedEffectPitch = value;
-            value = 1;
-            g_SoundScale.scale = offset;
-            g_PanVoiceActive = 0;
-            g_EngineSoundState.volumeScale = offset;
-            g_AudioLoadedSlotMask = value;
-        }
+    for (i = 0; i < 4; i++) {
+        g_EffectVoices[i].state = -1;
+        g_EffectVoices[i].note.value = -1;
+        g_EffectVoices[i].tone = -1;
+        g_EffectVoices[i].pitch.value = 0x1E00;
+        g_EffectVoices[i].volume = 0;
     }
+
+    g_SoundScale.scale = 0x80;
+    g_EngineSoundState.bank = -1;
+    g_PanVoiceVolumeR = -1;
+    g_PanVoiceVolumeL = -1;
+    g_IndexedEffectIndexPrev = -1;
+    g_IndexedEffectIndex = -1;
+    g_IndexedEffectPitch = 0x1E00;
+    g_PanVoiceActive = 0;
+    g_EngineSoundState.volumeScale = 0x80;
+    g_AudioLoadedSlotMask = 1;
 }
 
 s32 InitSoundWithVab(u8 *header, u8 *body) {

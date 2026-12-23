@@ -787,7 +787,7 @@ void DrawCars(void);
  * hands over to the airborne handler UpdateCarAirborne.  Declared K&R because
  * the UpdateCarDrivetrain dispatch passes two arguments to every handler in
  * the table and this one reads only the first. */
-void UpdateCarLaunch(PlayerCarRuntime *car, s32 unused);
+void UpdateCarLaunch(PlayerCarRuntime *car);
 
 /*
  * The player's own 0x19C-byte car object.
@@ -808,7 +808,7 @@ extern u16 g_HudGlyphClut;
 extern s16 g_PeakOutputRpm;
 extern s16 g_PeakOutputValue;
 typedef struct RaceIntroCameraScript RaceIntroCameraScript;
-extern RaceIntroCameraScript *volatile g_RaceIntroCameraScript;
+extern RaceIntroCameraScript *g_RaceIntroCameraScript;
 extern s32 g_RoadGrade;
 extern s32 g_SharedAssetWord0;
 extern s32 g_ShiftSoundLevel;
@@ -906,8 +906,8 @@ void SteerCarToTrackLine(PlayerCarRuntime *car);
 void TransformCollisionVector(const s16 *input, s32 *output);
 void UpdateCarAiTargetSpeed(GameCarRuntime *car, s32 gear);
 void UpdateCarDrivetrain(PlayerCarRuntime *car);
-void UpdateCarDriving(PlayerCarRuntime *car, s32 unused);
-void UpdateCarStandingStart(PlayerCarRuntime *car, s32 unused);
+void UpdateCarDriving(PlayerCarRuntime *car);
+void UpdateCarStandingStart(PlayerCarRuntime *car);
 void UpdateCarTrafficAvoidance(GameCarRuntime *car, s32 carIndex);
 void AccumulateLapProgress();
 void AdvanceCarPosition();
@@ -923,7 +923,7 @@ s32 IsPointInQuad();
 void SeedCarLapProgress(GameCarRuntime *car, s32 mode);
 void SetCarKnockback();
 void StartCarBodyKick();
-void UpdateCarAirborne(PlayerCarRuntime *car, s32 unused);
+void UpdateCarAirborne(PlayerCarRuntime *car);
 void UpdateCarBodyKick();
 void UpdateCarBodyRoll(PlayerCarRuntime *car);
 void UpdateCarCrestHop();

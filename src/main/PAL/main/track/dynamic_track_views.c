@@ -11,51 +11,39 @@
 #include "game/vector.h"
 #include "psyq/gte.h"
 
-
-/*
- * Fuller sibling of UpdateFinishCamera: camera track-follower with bob/shake. Aims
- * the eye object g_CameraCar at a look-ahead centre-line point, and when
- * updateMotion is set, ramps the follow distance and applies the shake
- * offsets g_FreeCameraAngleOffset[] driven by the input bits in g_PadHeld. Builds and
- * transposes the view rotation matrices, projects the eye-forward point, and
- * writes the scratchpad view state (view[2..4]=eye XYZ, view[6]=pitch,
- * view[7]=yaw, view[8]=roll). markerClamp is the zeroed clamp record for the
- * track-marker builder UpdateCarTrackState.
- */
+/* Flies the camera car along the track for the wheel mode scene:
+ * it heads for the centre line two points on, picks up speed while updateMotion
+ * is set, and the pad turns the view. The view then goes to the scratchpad and
+ * the player car takes over the camera car's place on the track. */
 void UpdateFreeLookCamera(void *car, s32 updateMotion) {
-    s32 *view = &SCRATCH_PRIM_CURSOR_WORD;
-    s32 delta[3];
-    s32 coords[3];
+    ScratchCamera *view = SCRATCH_CAMERA;
+    LVec forward;
+    s32 target[3];
     s16 markerClamp[2];
-    s16 vec[3];
-    s32 out[3];
-    Matrix m1;
-    Matrix m2;
-    s32 offset;
+    SVec ahead;
+    LVec step;
+    Matrix rotation;
+    Matrix work;
     s32 index;
-    s32 rem;
     s32 angle;
-    s32 value;
-    s32 zValue;
-    s32 c400;
-    GameCarRuntimeAddress cameraAddress;
-    CarBodyRotationAddress rotationAddress;
-    ScratchBlockAddress viewAddress;
+    s32 distance;
+    s32 point;
+    s32 wrapped;
 
-    offset = g_CameraCar.trackPointIndex;
+    point = g_CameraCar.trackPointIndex;
     if (g_GrandPrixSeries != 0) {
-        index = offset + 2;
+        index = point + 2;
     } else {
-        index = offset - 2;
+        index = point - 2;
     }
-    rem = index;
+    wrapped = index;
     if (index < 0) {
-        rem = index + g_TrackPointCount;
+        wrapped = index + g_TrackPointCount;
     }
-    index = rem % g_TrackPointCount;
+    index = wrapped % g_TrackPointCount;
 
-    InterpolateTrackPoint(index, coords, g_CameraCar.segmentFraction);
-    angle = 0x400 - Atan2(coords[0] - g_CameraCar.x, coords[2] - g_CameraCar.z);
+    InterpolateTrackPoint(index, target, g_CameraCar.segmentFraction);
+    angle = 0x400 - Atan2(target[0] - g_CameraCar.x, target[2] - g_CameraCar.z);
     g_CameraCarHeading += GetAngleDelta(g_CameraCarHeading, angle);
     g_CameraCar.bodyYaw = g_CameraCarHeading;
 
@@ -64,21 +52,10 @@ void UpdateFreeLookCamera(void *car, s32 updateMotion) {
             g_CameraCarSpeedRamp += 3;
         }
         g_CameraCarSpeed = (g_CameraCarSpeed + g_CameraCarSpeedRamp) * 94 / 100;
-
-        value = rsin(g_CameraCarHeading) * g_CameraCarSpeed;
-        if (value < 0) {
-            value += 0xFF;
-        }
-        g_CameraCarStepX = value >> 8;
-
-        zValue = rcos(g_CameraCarHeading) * g_CameraCarSpeed;
-        if (zValue < 0) {
-            zValue += 0xFF;
-        }
-        g_CameraCarStepZ = zValue >> 8;
-
-        g_CameraCar.x = g_CameraCarStepX / 256 + g_CameraCar.x;
-        g_CameraCar.z = g_CameraCarStepZ / 256 + g_CameraCar.z;
+        g_CameraCarStepX = rsin(g_CameraCarHeading) * g_CameraCarSpeed / 256;
+        g_CameraCarStepZ = rcos(g_CameraCarHeading) * g_CameraCarSpeed / 256;
+        g_CameraCar.x += g_CameraCarStepX / 256;
+        g_CameraCar.z += g_CameraCarStepZ / 256;
 
         if (ReadStablePadHeld() & PAD_UP) {
             g_FreeCameraAngleOffset[0] -= 8;
@@ -97,51 +74,46 @@ void UpdateFreeLookCamera(void *car, s32 updateMotion) {
         g_FreeCameraAngleOffset[0] = -256;
     }
 
-    g_CameraCar.bodyYaw = g_FreeCameraAngleOffset[1] + g_CameraCar.bodyYaw;
+    g_CameraCar.bodyYaw += g_FreeCameraAngleOffset[1];
     AccumulateLapProgress(&g_CameraCar);
     markerClamp[0] = 0;
     markerClamp[1] = 0;
     UpdateCarTrackState(&g_CameraCar, g_CameraCar.trackPointIndex, markerClamp);
 
-    cameraAddress.runtime = &g_CameraCar;
-    viewAddress.words = &view[2];
-    viewAddress.blocks[0] = cameraAddress.blocks[0];
-    view[3] -= 48;
-    rotationAddress.words = &g_CameraCar.bodyPitch;
-    viewAddress.words = &view[6];
-    viewAddress.blocks[0] = rotationAddress.block[0];
-    view[6] = g_FreeCameraAngleOffset[0] + view[6];
+    view->position = *(Vec4 *)&g_CameraCar.x;
+    view->position.y -= 48;
+    view->angle = *(Vec4 *)&g_CameraCar.bodyPitch;
+    view->angle.x += g_FreeCameraAngleOffset[0];
 
-    BuildRotMatrixY(&m1, view[7]);
-    BuildRotMatrixX(&m2, view[6]);
-    MulMatrix2(&m2, &m1);
-    BuildRotMatrixZ(&m2, view[8]);
-    MulMatrix2(&m2, &m1);
+    BuildRotMatrixY(&rotation, view->angle.y);
+    BuildRotMatrixX(&work, view->angle.x);
+    MulMatrix2(&work, &rotation);
+    BuildRotMatrixZ(&work, view->angle.z);
+    MulMatrix2(&work, &rotation);
 
-    vec[0] = 0;
-    vec[1] = 0;
-    vec[2] = 0x18C0;
-    m2.m[0][0] = m1.m[0][0];
-    m2.m[0][1] = m1.m[1][0];
-    m2.m[0][2] = m1.m[2][0];
-    m2.m[1][0] = m1.m[0][1];
-    m2.m[1][1] = m1.m[1][1];
-    m2.m[1][2] = m1.m[2][1];
-    m2.m[2][0] = m1.m[0][2];
-    m2.m[2][1] = m1.m[1][2];
-    m2.m[2][2] = m1.m[2][2];
-    ApplyMatrix(&m2, vec, out);
+    ahead.vx = 0;
+    ahead.vy = 0;
+    ahead.vz = 0x18C0;
+    work.m[0][0] = rotation.m[0][0];
+    work.m[0][1] = rotation.m[1][0];
+    work.m[0][2] = rotation.m[2][0];
+    work.m[1][0] = rotation.m[0][1];
+    work.m[1][1] = rotation.m[1][1];
+    work.m[1][2] = rotation.m[2][1];
+    work.m[2][0] = rotation.m[0][2];
+    work.m[2][1] = rotation.m[1][2];
+    work.m[2][2] = rotation.m[2][2];
+    ApplyMatrix(&work, &ahead, &step);
 
-    coords[0] = (out[0] >> 4) + view[2];
-    coords[1] = (out[1] >> 4) + view[3];
-    coords[2] = (out[2] >> 4) + view[4];
-    delta[0] = coords[0] - view[2];
-    delta[1] = coords[1] - view[3];
-    delta[2] = coords[2] - view[4];
-    c400 = 0x400;
-    view[7] = c400 - Atan2(delta[0], delta[2]);
-    value = SquareRoot12(delta[0] * delta[0] + delta[2] * delta[2]);
-    view[6] = c400 - Atan2(delta[1], value >> 6);
+    target[0] = (step.x >> 4) + view->position.x;
+    target[1] = (step.y >> 4) + view->position.y;
+    target[2] = (step.z >> 4) + view->position.z;
+    forward.x = target[0] - view->position.x;
+    forward.y = target[1] - view->position.y;
+    forward.z = target[2] - view->position.z;
+    view->angle.y = 0x400 - Atan2(forward.x, forward.z);
+    distance = SquareRoot12(forward.x * forward.x + forward.z * forward.z);
+    view->angle.x = 0x400 - Atan2(forward.y, distance >> 6);
 
     g_PlayerCar.trackSection = g_CameraCar.trackSection;
     g_PlayerCar.progressA = g_CameraCar.progressA;
@@ -150,48 +122,41 @@ void UpdateFreeLookCamera(void *car, s32 updateMotion) {
     SetCameraRotMatrix();
 }
 
-void DrawStartGridScenery(s32 flags) {
-    Matrix mtx;
-    Vec4 state;
-    s32 s1;
-    s32 s0;
-    register s32 value asm("$2");
-    s32 drawArg;
-    s32 rem;
-    s32 lim;
+/* Draws a course model with an additive tint; model 1 stands in for models the
+ * course does not have. */
+static inline void SubmitTintedCourseModel(s32 tint, s32 model) {
+    SCRATCH_ENV_MODE4 = tint;
+    SubmitCourseModel(SCRATCHPAD, model < g_CourseModelCount ? model : 1);
+}
 
-    if (g_RacePhase < 2 && flags >= 0x51) {
-        BuildRotMatrixY(&mtx, g_StartGridSceneryAngle[ReadStableRaceSeries()]);
-        MulMatrix2(SCRATCH_VIEW_MATRIX_GTE, &mtx);
-        if (flags - 90 > 0) {
-            state = g_StartGridSceneryPos[ReadStableRaceSeries()];
-            s1 = (flags - 90) / 3;
-            state.x +=
-                g_StartGridSceneryStep[ReadStableRaceSeries()].x * (s0 = s1 / 15);
-            state.z += g_StartGridSceneryStep[ReadStableRaceSeries()].y * s0;
+void DrawStartGridScenery(s32 timer) {
+    Matrix rotation;
+    Vec4 position;
+    s32 frame;
+    s32 stride;
+
+    if (g_RacePhase < 2 && timer > 80) {
+        BuildRotMatrixY(&rotation, g_StartGridSceneryAngle[g_RaceSeries]);
+        MulMatrix2(SCRATCH_VIEW_MATRIX_GTE, &rotation);
+        if (timer - 90 > 0) {
+            /* Fifteen models make one stride; each stride moves it on. */
+            position = g_StartGridSceneryPos[g_RaceSeries];
+            frame = (timer - 90) / 3;
+            position.x += g_StartGridSceneryStep[g_RaceSeries].x * (stride = frame / 15);
+            position.z += g_StartGridSceneryStep[g_RaceSeries].y * stride;
             if (g_CourseIndex % 4 == 3) {
-                state.z += 0x5000;
+                position.z += 0x5000;
             }
-            SetGteObjectMatrix(SCRATCH_OBJECT_MATRIX_WORK, &state, &mtx);
-            rem = s1 - s0 * 15;
-            lim = g_CourseModelCount;
-            __asm__ __volatile__("");
-            value = rem + 0x28;
-            SCRATCH_ENV_MODE4 = 0;
-            drawArg = (value < lim) ? value : 1;
+            SetGteObjectMatrix(SCRATCH_OBJECT_MATRIX_WORK, &position, &rotation);
+            SubmitTintedCourseModel(0, frame % 15 + 0x28);
         } else {
-            state = g_StartGridSceneryPos[ReadStableRaceSeries()];
+            position = g_StartGridSceneryPos[g_RaceSeries];
             if (g_CourseIndex % 4 == 3) {
-                state.z += 0x5000;
+                position.z += 0x5000;
             }
-            SetGteObjectMatrix(SCRATCH_OBJECT_MATRIX_WORK, &state, &mtx);
-            lim = g_CourseModelCount;
-            __asm__ __volatile__("");
-            value = 0x28;
-            SCRATCH_ENV_MODE4 = 0;
-            drawArg = (value < lim) ? value : 1;
+            SetGteObjectMatrix(SCRATCH_OBJECT_MATRIX_WORK, &position, &rotation);
+            SubmitTintedCourseModel(0, 0x28);
         }
-        SubmitCourseModel(SCRATCHPAD, drawArg);
     }
 }
 
@@ -199,131 +164,62 @@ void ResetFreeLookCamera(void) {
 }
 
 void DrawAnimatedScenery(s32 timer, s32 instance) {
-    Matrix mtx;
-    Matrix mtx2;
-    Vec4 state;
-    s32 wordIndex;
-    s32 bitIndex;
-    s32 value;
-    u32 *visibility;
-    u32 *wordPtr;
-    VisibilityMaskAddress visibilityAddress;
-    s32 bit;
-    s32 visible;
-    s32 num;
-    s32 drawArg;
-    register s32 sv asm("$2");
-    register s32 *scr asm("$8");
+    Matrix rotation;
+    Matrix pitch;
+    Vec4 position;
 
-    state = g_AnimSceneryPos[instance];
-
+    position = g_AnimSceneryPos[instance];
     if ((g_CourseIndex & 3) == 3) {
-        state.z += 0x5000;
+        position.z += 0x5000;
     }
     if (g_GrandPrixClass == 5) {
         return;
     }
-
-    wordIndex = state.z + 0x400;
-    if (wordIndex < 0) {
-        wordIndex = state.z + 0xBFF;
-    }
-    wordIndex >>= 11;
-
-    value = state.x;
-    visibility = g_VisibleCellMask;
-    bit = value + 0x400;
-    visibilityAddress.pointer = visibility;
-    visibilityAddress.value = (wordIndex << 2) + visibilityAddress.value;
-    wordPtr = visibilityAddress.pointer;
-    if (bit < 0) {
-        bit = value + 0xBFF;
-    }
-    bitIndex = bit >> 11;
-    visible = 1 << bitIndex;
-    visible &= *wordPtr;
-    if (visible == 0) {
+    if (!(g_VisibleCellMask[(position.z + 0x400) / 0x800] & (1 << (position.x + 0x400) / 0x800))) {
         return;
     }
 
-    g_AnimSceneryFrame = (timer / 4) % 16;
-    if (g_AnimSceneryFrame == 0 && (timer % 8) == 0 && g_RacePaused == 0) {
+    g_AnimSceneryFrame = timer / 4 % 16;
+    if (g_AnimSceneryFrame == 0 && timer % 8 == 0 && g_RacePaused == 0) {
         g_AnimSceneryTint = 0;
         g_AnimSceneryRacePosition = g_RacePosition;
         g_AnimSceneryVariant = (Random15() & 7) / 3;
-        if (g_AnimSceneryRacePosition >= 4) {
+        if (g_AnimSceneryRacePosition > 3) {
             g_AnimSceneryRacePosition = 0;
         }
     }
 
-    BuildRotMatrixY(&mtx, state.w);
-    BuildRotMatrixX(&mtx2, g_AnimSceneryPitch[instance]);
-    MulMatrix(&mtx, &mtx2);
-    MulMatrix2(SCRATCH_VIEW_MATRIX_GTE, &mtx);
-
+    BuildRotMatrixY(&rotation, position.w);
+    BuildRotMatrixX(&pitch, g_AnimSceneryPitch[instance]);
+    MulMatrix(&rotation, &pitch);
+    MulMatrix2(SCRATCH_VIEW_MATRIX_GTE, &rotation);
     if (g_GrandPrixMode == 0) {
         return;
     }
 
-    g_AnimSceneryTint = ((timer >> 3) & 3) << 16;
-
+    g_AnimSceneryTint = (timer >> 3 & 3) << 16;
     if (g_AnimSceneryRacePosition != 0) {
         if (g_AnimSceneryFrame < 13) {
-            SetGteObjectMatrix(SCRATCH_OBJECT_MATRIX_WORK, &state, &mtx);
-            num = g_AnimSceneryFrame + 10;
-            SCRATCH_ENV_MODE4 = 0;
-            drawArg = (num < g_CourseModelCount) ? num : 1;
-            SubmitCourseModel(SCRATCHPAD, drawArg);
+            SetGteObjectMatrix(SCRATCH_OBJECT_MATRIX_WORK, &position, &rotation);
+            SubmitTintedCourseModel(0, g_AnimSceneryFrame + 10);
         } else {
-            SetGteObjectMatrix(SCRATCH_OBJECT_MATRIX_WORK, &state, &mtx);
-            num = g_AnimSceneryRacePosition;
-            SCRATCH_ENV_MODE4 = 0;
-            drawArg = (num < g_CourseModelCount) ? num : 1;
-            SubmitCourseModel(SCRATCHPAD, drawArg);
+            SetGteObjectMatrix(SCRATCH_OBJECT_MATRIX_WORK, &position, &rotation);
+            SubmitTintedCourseModel(0, g_AnimSceneryRacePosition);
         }
-
-        SetGteObjectMatrix(SCRATCH_OBJECT_MATRIX_WORK, &state, &mtx);
-        sv = g_AnimSceneryTint;
-        SCRATCH_ENV_MODE4 = sv;
-        num = g_AnimSceneryVariant + 4;
-        sv = g_CourseModelCount;
-        drawArg = (num < sv) ? num : 1;
-        SubmitCourseModel(SCRATCHPAD, drawArg);
+        SetGteObjectMatrix(SCRATCH_OBJECT_MATRIX_WORK, &position, &rotation);
+        SubmitTintedCourseModel(g_AnimSceneryTint, g_AnimSceneryVariant + 4);
     } else {
-        SetGteObjectMatrix(SCRATCH_OBJECT_MATRIX_WORK, &state, &mtx);
-        num = g_AnimSceneryFrame + 0x18;
-        scr = &SCRATCH_ENV_MODE4;
-        *scr = 0;
-        drawArg = (num < g_CourseModelCount) ? num : 1;
-        SubmitCourseModel(SCRATCHPAD, drawArg);
-
-        SetGteObjectMatrix(SCRATCH_OBJECT_MATRIX_WORK, &state, &mtx);
-        sv = g_AnimSceneryTint;
-        scr = &SCRATCH_ENV_MODE4;
-        *scr = sv;
-        num = g_AnimSceneryVariant + 7;
-        sv = g_CourseModelCount;
-        drawArg = (num < sv) ? num : 1;
-        SubmitCourseModel(SCRATCHPAD, drawArg);
+        SetGteObjectMatrix(SCRATCH_OBJECT_MATRIX_WORK, &position, &rotation);
+        SubmitTintedCourseModel(0, g_AnimSceneryFrame + 24);
+        SetGteObjectMatrix(SCRATCH_OBJECT_MATRIX_WORK, &position, &rotation);
+        SubmitTintedCourseModel(g_AnimSceneryTint, g_AnimSceneryVariant + 7);
     }
 }
 
 void DrawAnimatedScenery2(s32 timer, s32 instance, s32 isReplay, s32 animate) {
-    Matrix mtx;
-    Matrix mtx2;
-    Vec4 state;
-    s32 wordIndex;
-    s32 bitIndex;
-    s32 value;
-    u32 *visibility;
-    u32 *wordPtr;
-    VisibilityMaskAddress visibilityAddress;
-    s32 bit;
-    s32 visible;
-    s32 num;
-    s32 drawArg;
-    s32 sv;
-    register s32 *scr asm("$8");
+    Matrix rotation;
+    Matrix pitch;
+    Vec4 position;
 
     if (g_GrandPrixMode == 0) {
         return;
@@ -332,84 +228,35 @@ void DrawAnimatedScenery2(s32 timer, s32 instance, s32 isReplay, s32 animate) {
         return;
     }
 
-    state = g_AnimSceneryPos[instance];
+    position = g_AnimSceneryPos[instance];
     if ((g_CourseIndex & 3) == 3) {
-        state.z += 0x5000;
+        position.z += 0x5000;
     }
-
-    wordIndex = state.z + 0x400;
-    if (wordIndex < 0) {
-        wordIndex = state.z + 0xBFF;
-    }
-    wordIndex >>= 11;
-
-    value = state.x;
-    visibility = g_VisibleCellMask;
-    bit = value + 0x400;
-    visibilityAddress.pointer = visibility;
-    visibilityAddress.value = (wordIndex << 2) + visibilityAddress.value;
-    wordPtr = visibilityAddress.pointer;
-    if (bit < 0) {
-        bit = value + 0xBFF;
-    }
-    bitIndex = bit >> 11;
-    visible = 1 << bitIndex;
-    visible &= *wordPtr;
-    if (visible == 0) {
+    if (!(g_VisibleCellMask[(position.z + 0x400) / 0x800] & (1 << (position.x + 0x400) / 0x800))) {
         return;
     }
 
-    g_AnimScenery2Frame = (timer / 4) % 16;
-    if (g_AnimScenery2Frame == 0 && (timer % 8) == 0 && animate == 1) {
+    g_AnimScenery2Frame = timer / 4 % 16;
+    if (g_AnimScenery2Frame == 0 && timer % 8 == 0 && animate == 1) {
         g_AnimScenery2Tint = 0;
         g_AnimScenery2Variant = (Random15() & 7) / 3;
     }
 
-    BuildRotMatrixY(&mtx, state.w);
-    BuildRotMatrixX(&mtx2, g_AnimSceneryPitch[instance]);
-    MulMatrix(&mtx, &mtx2);
-    MulMatrix2(SCRATCH_VIEW_MATRIX_GTE, &mtx);
+    BuildRotMatrixY(&rotation, position.w);
+    BuildRotMatrixX(&pitch, g_AnimSceneryPitch[instance]);
+    MulMatrix(&rotation, &pitch);
+    MulMatrix2(SCRATCH_VIEW_MATRIX_GTE, &rotation);
 
-    g_AnimScenery2Tint = ((timer >> 3) & 3) << 16;
-
+    g_AnimScenery2Tint = (timer >> 3 & 3) << 16;
     if (isReplay != 0) {
-        SetGteObjectMatrix(SCRATCH_OBJECT_MATRIX_WORK, &state, &mtx);
-        num = g_AnimScenery2Frame + 0xA;
-        scr = &SCRATCH_ENV_MODE4;
-        *scr = 0;
-        drawArg = (num < g_CourseModelCount) ? num : 1;
-        SubmitCourseModel(SCRATCHPAD, drawArg);
-
-        SetGteObjectMatrix(SCRATCH_OBJECT_MATRIX_WORK, &state, &mtx);
-        sv = g_AnimScenery2Tint;
-        drawArg = 1;
-        scr = &SCRATCH_ENV_MODE4;
-        *scr = sv;
-        sv = g_CourseModelCount;
-        num = g_AnimScenery2Variant;
-        __asm__("" : "=r"(num) : "0"(num), "r"(sv));
-        num = num + 4;
+        SetGteObjectMatrix(SCRATCH_OBJECT_MATRIX_WORK, &position, &rotation);
+        SubmitTintedCourseModel(0, g_AnimScenery2Frame + 10);
+        SetGteObjectMatrix(SCRATCH_OBJECT_MATRIX_WORK, &position, &rotation);
+        SubmitTintedCourseModel(g_AnimScenery2Tint, g_AnimScenery2Variant + 4);
     } else {
-        SetGteObjectMatrix(SCRATCH_OBJECT_MATRIX_WORK, &state, &mtx);
-        num = g_AnimScenery2Frame + 0x18;
-        scr = &SCRATCH_ENV_MODE4;
-        *scr = 0;
-        drawArg = (num < g_CourseModelCount) ? num : 1;
-        SubmitCourseModel(SCRATCHPAD, drawArg);
-
-        SetGteObjectMatrix(SCRATCH_OBJECT_MATRIX_WORK, &state, &mtx);
-        sv = g_AnimScenery2Tint;
-        drawArg = 1;
-        scr = &SCRATCH_ENV_MODE4;
-        *scr = sv;
-        sv = g_CourseModelCount;
-        num = g_AnimScenery2Variant;
-        __asm__("" : "=r"(num) : "0"(num), "r"(sv));
-        num = num + 7;
+        SetGteObjectMatrix(SCRATCH_OBJECT_MATRIX_WORK, &position, &rotation);
+        SubmitTintedCourseModel(0, g_AnimScenery2Frame + 24);
+        SetGteObjectMatrix(SCRATCH_OBJECT_MATRIX_WORK, &position, &rotation);
+        SubmitTintedCourseModel(g_AnimScenery2Tint, g_AnimScenery2Variant + 7);
     }
-
-    if (num < sv) {
-        drawArg = num;
-    }
-    SubmitCourseModel(SCRATCHPAD, drawArg);
 }

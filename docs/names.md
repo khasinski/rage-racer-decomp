@@ -1,16 +1,19 @@
 # Rage Racer (SCES_006.50 / PAL main) — Names & Structures Reference
 
 Consolidated reverse-engineering reference for the PAL `main` binary. Sources:
-`scratch/permuter-seeds/*.wip.c` header comments, the descriptive comments atop
+local permuter-seed notes (not published), the descriptive comments atop
 matched `src/main/PAL/main/*.c`, and `include/game/*.h` + `include/psyq/*.h`.
 
 Progress statements below are historical snapshots. The current
 [reporting policy](ASM_AND_GTE_POLICY.md) supersedes claims that assembly is
 excluded from matching or that a macro proves original handwritten authorship.
 
+Paths beginning with `scratch/` are citations of unpublished local work. They
+record where a measurement came from; the files are not in this repository.
+
 Status legend:
-- **[INCLUDE_ASM]** — not yet decompiled; still an assembly stub in `src/`. A
-  reverse-engineered WIP seed usually exists in `scratch/permuter-seeds/`.
+- **[INCLUDE_ASM]** — not yet decompiled; still an assembly stub in `src/`.
+  Historical: no such stub is left in any version.
 - **[proteza]** — byte-matched but kept as assembly / asm-in-C on purpose
   (`HANDWRITTEN_ASM`, excluded from progress; see `docs/ASM_AND_GTE_POLICY.md`).
   These are the SDK / GTE-engine functions that are not compiler-generated C.
@@ -4461,7 +4464,7 @@ entry 0x5A82 is sqrt(2) x 2^14.
 ### libcd accessors and streaming
 
 `CdStatus`, `CdMode` and `CdLastPos` are one-line accessors, which names
-`g_CdStatusByte`, `g_CdModeByte` and `g_CdLastPos` outright. `StSetRing`'s two
+`g_CdStatus`, `g_CdModeByte` and `g_CdLastPos` outright. `StSetRing`'s two
 arguments name `g_StRingBase` and `g_StRingSize`; `g_StRingSlot` is the slot
 index `StGetNext` walks and wraps.
 
@@ -4532,7 +4535,7 @@ CdlGetlocP, which return position data rather than a status byte), plus the
 `g_CdCommandNames` / `g_CdIntrNames` string tables behind CdComstr/CdIntstr.
 State: `g_CdSyncCallback` / `g_CdReadyCallback`, the `g_Cd*Status` /
 `g_Cd*Result` triples for INT1/2/3/4/5, `g_CdDebugLevel` (CdSetDebug),
-`g_CdErrorByte`, `g_CdShellOpenCount`, and the `g_CdTimeoutDeadline` /
+`g_CdError`, `g_CdShellOpenCount`, and the `g_CdTimeoutDeadline` /
 `g_CdTimeoutCounter` watchdog. The directory cache is one contiguous run:
 `g_CdFileCache[64]` CdlFILE records, `g_CdPathTable[128]` ISO path-table records,
 `g_CdSectorBuf` (one 0x800-byte staging sector) — the address arithmetic between

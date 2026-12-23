@@ -14,34 +14,16 @@ void SetCarSpec(GameCarSpec *spec) {
     g_CarSpec = spec;
 }
 
+/* The scenery and camera scripts are addressed relative to the offset table. */
 void InstallTrackEventData(void *resourceData) {
-    register AssetAddress cursor asm("$2");
-    s32 offset1;
-    u8 *callArg;
-    TrackEventOffsetBase base;
-    AssetAddress cameraAddress;
-    TrackEventData *eventData;
-    volatile TrackEventOffsets *offsets;
+    TrackEventData *eventData = resourceData;
+    TrackEventOffsets *offsets = &eventData->offsets;
 
-    eventData = resourceData;
-    offsets = &eventData->offsets;
-    cursor.offset = offsets->flybyScenery;
-    offset1 = offsets->raceIntroCamera;
-    base.offsets = offsets;
     g_TrackEventData = eventData;
-    cursor.pointer = base.bytes + cursor.offset;
-    g_FlybySceneryData = cursor.sceneryMotion;
-    cursor.offset = offsets->routeScenery;
-    cameraAddress.pointer = base.bytes + offset1;
-    g_RaceIntroCameraScript = cameraAddress.raceIntroCamera;
-    offset1 = offsets->pathSceneryRotation;
-    cursor.pointer = base.bytes + cursor.offset;
-    g_RouteSceneryData = cursor.sceneryMotion;
-    cursor.offset = offsets->pathSceneryPosition;
-    callArg = g_MsgEventOk;
-    cursor.pointer = base.bytes + cursor.offset;
-    base.bytes += offset1;
-    g_PathSceneryPosData = cursor.pathSceneryPosition;
-    g_PathSceneryRotData = base.pathSceneryRotation;
-    printf(callArg);
+    g_FlybySceneryData = ResolveAssetAddress(offsets, offsets->flybyScenery);
+    g_RouteSceneryData = ResolveAssetAddress(offsets, offsets->routeScenery);
+    g_RaceIntroCameraScript = ResolveAssetAddress(offsets, offsets->raceIntroCamera);
+    g_PathSceneryPosData = ResolveAssetAddress(offsets, offsets->pathSceneryPosition);
+    g_PathSceneryRotData = ResolveAssetAddress(offsets, offsets->pathSceneryRotation);
+    printf(g_MsgEventOk);
 }

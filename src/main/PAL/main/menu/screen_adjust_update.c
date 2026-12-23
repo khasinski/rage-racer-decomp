@@ -28,20 +28,32 @@ void UpdateScreenAdjustScreen(void) {
     oldX = g_ScreenOffsetEditX;
     oldY = g_ScreenOffsetEditY;
 
+#if defined(VERSION_PAL)
     if ((input & 0x1000) && (oldY >= (-31))) {
+#else
+    if ((input & 0x1000) && (oldY >= 1)) {
+#endif
         g_ScreenOffsetEditY = oldY - 1;
     }
 
     if (g_PadPressedRepeat & PAD_DOWN) {
         value = g_ScreenOffsetEditY;
+#if defined(VERSION_PAL)
         if (value < 23) {
+#else
+        if (value < 32) {
+#endif
             g_ScreenOffsetEditY = value + 1;
         }
     }
 
     if (g_PadPressedRepeat & PAD_LEFT) {
         value = g_ScreenOffsetEditX;
+#if defined(VERSION_PAL)
         if (value >= (-10)) {
+#else
+        if (value >= (-11)) {
+#endif
             g_ScreenOffsetEditX = value - 1;
         }
     }
@@ -74,7 +86,15 @@ void UpdateScreenAdjustScreen(void) {
     }
 
     g_DispEnv0ScreenX = g_ScreenOffsetEditX;
+#if defined(VERSION_PAL)
     g_DispEnv0ScreenY = g_ScreenOffsetEditY + 29;
+#else
+    g_DispEnv0ScreenY = g_ScreenOffsetEditY + 0;
+#endif
     g_DispEnv1ScreenX = g_ScreenOffsetEditX;
+#if defined(VERSION_PAL)
     g_DispEnv1ScreenY = g_ScreenOffsetEditY + 29;
+#else
+    g_DispEnv1ScreenY = g_ScreenOffsetEditY + 0;
+#endif
 }

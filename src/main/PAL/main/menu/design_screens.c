@@ -182,95 +182,84 @@ s32 DrawTeamNameScreen(s32 step) {
 
 
 void UpdateTeamNameScreen(void) {
-    u16 pad;
-    register s32 newdepth asm("$2");
-
     g_MenuAltLayout = g_MenuAltLayoutSetting;
     DrawTeamNameCharModel();
-    if (!(GameMenuBusy != 0)) {
 
-    DrawTeamNameEntry(1, GameMenuCursor);
-    if (RunTimedDrawScript(&g_TeamNameScreenScript, &g_UiScriptProgress, 1) == 0) return;
-    g_MenuOverlayPattern = -1;
+    if (GameMenuBusy == 0) {
+        DrawTeamNameEntry(1, GameMenuCursor);
+        if (RunTimedDrawScript(&g_TeamNameScreenScript, &g_UiScriptProgress, 1) == 0) {
+            return;
+        }
+        g_MenuOverlayPattern = -1;
 
-    if (g_TeamNameLength < 6) {
-        if ((g_PadPressedRepeat & PAD_DPAD) && GameMenuCursorAnim < 0) {
-            if (g_PadPressedRepeat & PAD_UP) { s32 u = GameMenuCursor; GameMenuCursor = (u < 0xB) ? u + 0x21 : u - 0xB; }
-            if (g_PadPressedRepeat & PAD_DOWN) { s32 d = GameMenuCursor; GameMenuCursor = (d < 0x21) ? d + 0xB : d - 0x21; }
-            if (g_PadPressedRepeat & PAD_LEFT) { s32 l = GameMenuCursor; GameMenuCursor = (l % 11 != 0) ? l - 1 : l + 0xA; }
-            if (g_PadPressedRepeat & PAD_RIGHT) {
-                s32 r;
-                s32 rn;
-                r = GameMenuCursor;
-                rn = r + 1;
-                if (rn % 11 == 0) newdepth = r - 0xA; else newdepth = rn;
-                GameMenuCursor = newdepth;
+        if (g_TeamNameLength < 6) {
+            if ((g_PadPressedRepeat & PAD_DPAD) && GameMenuCursorAnim < 0) {
+                if (g_PadPressedRepeat & PAD_UP) {
+                    GameMenuCursor = (GameMenuCursor < 11) ? GameMenuCursor + 33 : GameMenuCursor - 11;
+                }
+                if (g_PadPressedRepeat & PAD_DOWN) {
+                    GameMenuCursor = (GameMenuCursor < 33) ? GameMenuCursor + 11 : GameMenuCursor - 33;
+                }
+                if (g_PadPressedRepeat & PAD_LEFT) {
+                    GameMenuCursor = (GameMenuCursor % 11 != 0) ? GameMenuCursor - 1 : GameMenuCursor + 10;
+                }
+                if (g_PadPressedRepeat & PAD_RIGHT) {
+                    GameMenuCursor = ((GameMenuCursor + 1) % 11 != 0) ? GameMenuCursor + 1 : GameMenuCursor - 10;
+                }
+                g_MenuViewAngleTarget = 0;
+                g_MenuViewAngle = 4096000;
+                GameMenuCursorAnim = GameMenuCursor;
+                PlaySoundCue(1);
             }
-            g_MenuViewAngleTarget = 0;
-            g_MenuViewAngle = 0x3E8000;
-            GameMenuCursorAnim = GameMenuCursor;
-            PlaySoundCue(1);
+        } else {
+            if ((g_PadPressedRepeat & (PAD_LEFT | PAD_RIGHT)) && GameMenuCursorAnim < 0) {
+                GameMenuCursor = (GameMenuCursor == 42) ? 43 : 42;
+                g_MenuViewAngleTarget = 0;
+                g_MenuViewAngle = 4096000;
+                GameMenuCursorAnim = GameMenuCursor;
+                PlaySoundCue(1);
+            }
+        }
 
+        if (g_PadPressed & PAD_CONFIRM) {
+            if (GameMenuCursor == 42) {
+                if (g_TeamNameLength != 0) {
+                    PlaySoundCue(4);
+                    g_TeamNameChars[g_TeamNameLength] = 10;
+                    g_TeamNameLength--;
+                }
+            } else if (GameMenuCursor == 43) {
+                PlaySoundCue(3);
+                GameMenuBusy = 1;
+                g_MenuOverlayPattern = 2;
+                g_MenuViewOffsetTarget = 250000;
+            } else {
+                PlaySoundCue(2);
+                g_TeamNameChars[g_TeamNameLength] = GameMenuCursor;
+                if (g_TeamNameLength >= 5) {
+                    GameMenuCursor = 43;
+                }
+                g_TeamNameLength = (g_TeamNameLength >= 7) ? g_TeamNameLength : g_TeamNameLength + 1;
+            }
+        } else if (g_PadPressed & PAD_CANCEL) {
+            if (g_TeamNameLength != 0) {
+                PlaySoundCue(4);
+                g_TeamNameChars[g_TeamNameLength] = 10;
+                g_TeamNameLength--;
+            }
         }
     } else {
-        if ((g_PadPressedRepeat & (PAD_LEFT | PAD_RIGHT)) && GameMenuCursorAnim < 0) {
-            s32 nc = (GameMenuCursor == 0x2A) ? 0x2B : 0x2A;
-            GameMenuCursor = nc;
-            g_MenuViewAngleTarget = 0;
-            g_MenuViewAngle = 0x3E8000;
-            GameMenuCursorAnim = nc;
-            PlaySoundCue(1);
+        g_MenuHandlerIndex = -1;
+        g_MenuHandlerIndex2 = 9;
+        DrawTeamNameEntry(-1, GameMenuCursor);
+        RunTimedDrawScript(&g_TeamNameScreenScript, &g_UiScriptProgress, -1);
+        if (g_UiScriptProgress <= 0 && g_MenuViewOffset >= 250000) {
+            g_MenuScreen = MENU_SCREEN_DESIGN_MODE;
+            g_MenuHandlerIndex = MENU_SCREEN_DESIGN_MODE;
+            UploadTeamNameTexture(&g_TeamNameChars, g_TeamNameLength);
+            g_UiScriptProgress = 0;
+            GameMenuBusy = 0;
         }
-    }
-    pad = g_PadPressed;
-    if (pad & 0x860) {
-    {
-        s32 c = GameMenuCursor;
-        if (c == 0x2A) goto pop;
-        if (!(c != 0x2B)) {
-    PlaySoundCue(3);
-    GameMenuBusy = 1;
-    g_MenuOverlayPattern = 2;
-    g_MenuViewOffsetTarget = 0x3D090;
-    return;
-    }
-    }
-
-    {
-        u32 d;
-        PlaySoundCue(2);
-        g_TeamNameChars[g_TeamNameLength] = (u8)GameMenuCursor;
-        d = g_TeamNameLength;
-        if (d >= 5) GameMenuCursor = 0x2B;
-        if (d >= 7) newdepth = d; else newdepth = d + 1;
-    }
-    } else {
-
-    if (!(pad & 0x90)) return;
-pop:
-    if (g_TeamNameLength == 0) return;
-    PlaySoundCue(4);
-    {
-        newdepth = 0xA;
-        g_TeamNameChars[g_TeamNameLength] = newdepth;
-    }
-    newdepth = g_TeamNameLength - 1;
-    }
-    g_TeamNameLength = newdepth;
-    return;
-    }
-
-    g_MenuHandlerIndex = -1;
-    g_MenuHandlerIndex2 = 9;
-    DrawTeamNameEntry(-1, GameMenuCursor);
-    RunTimedDrawScript(&g_TeamNameScreenScript, &g_UiScriptProgress, -1);
-    if (g_UiScriptProgress > 0) return;
-    if (0x3D08F < g_MenuViewOffset) {
-        g_MenuScreen = 6;
-        g_MenuHandlerIndex = 6;
-        UploadTeamNameTexture(&g_TeamNameChars, g_TeamNameLength);
-        g_UiScriptProgress = 0;
-        GameMenuBusy = 0;
     }
 }
 

@@ -19,8 +19,8 @@
 #include "game/state.h"
 #include "psyq/cd.h"
 #include "psyq/gpu.h"
+#include "game/test_mode.h"
 
-extern s32 g_TestMode;
 
 /* Scene 2: the menu-side entry to the front end. Clears the title/menu
  * state words and hands over to scene 4, UpdateFrontend. */

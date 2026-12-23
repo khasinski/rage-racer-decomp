@@ -13,11 +13,20 @@
 #include "game/state.h"
 #include "game/track.h"
 #include "psyq/gpu.h"
+#include "game/test_mode.h"
+
+/* The Japanese crawl has seventeen text rows rather than fourteen, and the
+ * NTSC cue timers scale for 60 fps. The pre-release test harness disables the
+ * confirm-to-skip shortcut while g_TestMode is active. */
 
 void UpdateAttractDemoScene(void) {
     g_AttractDemoSteps[g_AttractDemoStep]();
 
-    if ((g_SceneId == 0x1E) && ((g_PadPressed & PAD_CONFIRM) != 0)) {
+    if ((g_SceneId == 0x1E) &&
+#if defined(VERSION_DEMO)
+        (g_TestMode == 0) &&
+#endif
+        ((g_PadPressed & PAD_CONFIRM) != 0)) {
         if (g_AssetLoadState != 0) {
             ResetAssetLoader();
             g_SceneId = 3;
@@ -123,7 +132,12 @@ void DrawPrologueText(void) {
     s32 blueScale;
     s32 blue;
 
+#if defined(VERSION_PAL) || defined(VERSION_USA)
+    /* The US release keeps PAL's fourteen English text rows. */
     for (i = 0; i < 14; i++) {
+#else
+    for (i = 0; i < 17; i++) {
+#endif
         s32 tableY;
 
         timer = g_SceneTimer;
@@ -207,9 +221,17 @@ void UpdatePrologue(void) {
     timer = g_SceneTimer;
     if (timer == 0x3C) {
         g_FadeStep = -4;
+#if defined(VERSION_PAL)
     } else if (timer == 0x42E) {
+#else
+    } else if (timer == 0x514) {
+#endif
         g_FadeStep = 2;
+#if defined(VERSION_PAL)
     } else if (timer == 0x500) {
+#else
+    } else if (timer == 0x5E6) {
+#endif
         ExitPrologue();
     }
 
@@ -225,7 +247,11 @@ void UpdatePrologue(void) {
     DrawPrologueText();
 
     active = g_SceneTimer - 0x10;
+#if defined(VERSION_PAL)
     active = active < 0x40F;
+#else
+    active = active < 0x4C8;
+#endif
     if (active) {
         eventIndex = g_PrologueCutIndex;
         g_AnimTimer++;

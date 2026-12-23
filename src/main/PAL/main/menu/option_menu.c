@@ -12,27 +12,20 @@
 
 
 void DrawOptionRootMenu(void) {
-    u8 *base = g_DrawBuffer;
-    s32 h18 = 0x18;
-    s32 h48 = 0x48;
-    s32 color = 0x7F40;
-    register u8 **scratch asm("$21") = &SCRATCH_PRIM_CURSOR_AS(u8);
-    u8 *tmp;
-    s32 state;
+    u8 *ot = g_DrawBuffer + 0xCC;
+    u8 *prim = SCRATCH_DRAW->primCursor;
 
-    base += 0xCC;
-    tmp = GameQueueSpriteTrans(base, *scratch, 0x24, 0x94, 0x3C, h18, 0, h48, color);
-    tmp = GameQueueSpriteTrans(base, tmp, 0x24, 0xB4, 0x88, h18, 0x40, h48, color);
-    tmp = GameQueueSpriteTrans(base, tmp, 0x24, 0xD4, 0x74, h18, 0, 0x60, color);
-    tmp = GameQueueSpriteTrans(base, tmp, 0x24, 0xF4, 0x5C, h18, 0x74, 0x60, color);
-    tmp = GameQueueSpriteTrans(base, tmp, 0x24, 0x114, 0x64, h18, 0, 0x78, color);
-    tmp = GameQueueSpriteTrans(base, tmp, 0x24, 0x134, 0x1C, h18, 0xD0, 0x60, color);
-    tmp = QueueDrawModePrim(base, tmp, 0x3F);
+    prim = GameQueueSpriteTrans(ot, prim, 0x24, 0x94, 0x3C, 0x18, 0, 0x48, 0x7F40);
+    prim = GameQueueSpriteTrans(ot, prim, 0x24, 0xB4, 0x88, 0x18, 0x40, 0x48, 0x7F40);
+    prim = GameQueueSpriteTrans(ot, prim, 0x24, 0xD4, 0x74, 0x18, 0, 0x60, 0x7F40);
+    prim = GameQueueSpriteTrans(ot, prim, 0x24, 0xF4, 0x5C, 0x18, 0x74, 0x60, 0x7F40);
+    prim = GameQueueSpriteTrans(ot, prim, 0x24, 0x114, 0x64, 0x18, 0, 0x78, 0x7F40);
+    prim = GameQueueSpriteTrans(ot, prim, 0x24, 0x134, 0x1C, 0x18, 0xD0, 0x60, 0x7F40);
+    prim = QueueDrawModePrim(ot, prim, 0x3F);
+    SCRATCH_DRAW->primCursor = prim;
 
-    state = g_GameMode;
-    *scratch = tmp;
-    if (state == 1) {
-        DrawMenuCursorArrow(0x14, (g_OptionMenuCursor * 32) + 0x94);
+    if (g_GameMode == 1) {
+        DrawMenuCursorArrow(0x14, g_OptionMenuCursor * 32 + 0x94);
     }
 }
 

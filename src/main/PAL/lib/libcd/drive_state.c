@@ -2,12 +2,10 @@
 #include "psyq/cd.h"
 #include "psyq/cd_internal.h"
 
-
 /* CdStatus: returns the last cached CD drive status byte. */
 long CdStatus(void) {
-    return g_CdStatusByte;
+    return (u_char)g_CdStatus;
 }
-
 
 /* CdMode: returns the last CD mode byte. */
 u_char CdMode(void) {
@@ -38,14 +36,8 @@ long CD_init(long mode) {
     if (CdResetState() != 0) {
         return 0;
     }
-    if (mode != 1) {
-        return 1;
-    }
-
-    if (CD_initvol() != 0) {
+    if (mode == 1 && CD_initvol() != 0) {
         return 0;
     }
-
-    asm("");
     return 1;
 }

@@ -7,44 +7,31 @@
 
 #include "game/track_internal.h"
 
+/* One 16-colour RGB palette per environment mode. */
+#define SKY_PALETTES ((u8 (*)[16][3])g_EnvPaletteTable)
+
 void SeekEnvironmentScript(s32 targetTime) {
     s32 clock;
-    s32 count;
-    s32 tailCount;
-    s32 nextId;
-    s32 duration;
-    s32 frame;
-    s32 clampedFrame;
-    s32 signedFrame;
-    s32 fog;
+    s32 i;
+    s32 next;
     GameEnvironmentCue *cue;
-    EnvironmentScriptLocation scriptLocation;
-    s16 *fogOut;
-    s16 *fogTarget;
-    s32 *cueTime;
+    s32 fog;
 
-    scriptLocation.time = targetTime;
-    clock = (scriptLocation.time + g_EnvScriptLength) % g_EnvScriptLength;
-    scriptLocation.pointer = g_EnvScriptCues;
-    g_EnvScriptCursor = scriptLocation.pointer;
+    clock = (targetTime + g_EnvScriptLength) % g_EnvScriptLength;
+    g_EnvScriptCursor = g_EnvScriptCues;
     g_EnvScriptClock = clock;
-    for (count = 0;
-         scriptLocation.pointer[count].time != -1;
-         count++) {
-        if (clock < scriptLocation.pointer[count].time) {
+    for (i = 0; g_EnvScriptCues[i].time != -1; i++) {
+        if (g_EnvScriptClock < g_EnvScriptCues[i].time) {
             break;
         }
     }
-
-    if (count >= 2) {
-        g_EnvScriptCursor += count - 2;
+    if (i >= 2) {
+        g_EnvScriptCursor += i - 2;
     } else {
-        scriptLocation.pointer = g_EnvScriptCursor;
-        for (tailCount = 0;
-             scriptLocation.pointer[tailCount + 1].time != -1;
-             tailCount++) {
+        cue = g_EnvScriptCursor;
+        for (i = 0; cue[i + 1].time != -1; i++) {
         }
-        g_EnvScriptCursor += tailCount;
+        g_EnvScriptCursor += i;
     }
 
     g_EnvironmentColors.fields.slots[0].cur = g_EnvScriptCursor->colors[0];
@@ -56,57 +43,36 @@ void SeekEnvironmentScript(s32 targetTime) {
     g_EnvironmentColors.fields.slots[6].cur = g_EnvScriptCursor->colors[6];
     g_EnvironmentColors.fields.slots[7].cur = g_EnvScriptCursor->colors[7];
     g_EnvironmentColors.fields.slots[8].cur = g_EnvScriptCursor->colors[8];
+    g_EnvironmentColors.fields.mode = g_EnvScriptCursor->mode;
 
-    g_EnvironmentMode = g_EnvScriptCursor->mode;
-    cueTime = &g_EnvScriptCursor[1].time;
-    nextId = *cueTime;
-    g_EnvScriptCursor = g_EnvScriptCursor + 1;
-    if (nextId < 0) {
+    g_EnvScriptCursor++;
+    if (g_EnvScriptCursor->time < 0) {
         g_EnvScriptCursor = g_EnvScriptCues;
     }
 
-    cue = g_EnvScriptCursor;
-    duration = cue->duration;
-    g_EnvLerpDuration = duration;
-    cueTime = &cue->time;
-    frame = (u16)g_EnvScriptClock - (u16)*cueTime;
-    g_EnvLerpFrame = frame;
-    clampedFrame = frame;
-    /* Keep the unclamped store and the call-value copy as distinct lifetimes. */
-    asm("" : "=r"(clampedFrame) : "0"(clampedFrame));
-    signedFrame = (s16)frame;
-    if ((s16)duration < signedFrame) {
-        clampedFrame = duration;
-    }
-    g_EnvLerpFrame = clampedFrame;
-    LoadEnvironmentCue(cue, duration, clampedFrame);
+    g_EnvironmentColors.fields.lerpDuration = g_EnvScriptCursor->duration;
+    g_EnvironmentColors.fields.lerpFrame = g_EnvScriptClock - g_EnvScriptCursor->time;
+    g_EnvironmentColors.fields.lerpFrame = g_EnvironmentColors.fields.lerpFrame > g_EnvironmentColors.fields.lerpDuration ? g_EnvironmentColors.fields.lerpDuration : g_EnvironmentColors.fields.lerpFrame;
+    LoadEnvironmentCue(g_EnvScriptCursor);
 
-    nextId = g_EnvScriptCursor[1].time;
-    g_EnvScriptCursor = g_EnvScriptCursor + 1;
-    if (nextId < 0) {
+    g_EnvScriptCursor++;
+    if (g_EnvScriptCursor->time < 0) {
         g_EnvScriptCursor = g_EnvScriptCues;
     }
 
-    fogOut = &g_EnvironmentColors.fields.fogEnabled;
     g_EnvScriptEnabled = 1;
-    *fogOut = 1;
+    g_EnvironmentColors.fields.fogEnabled = 1;
     UpdateEnvironment();
-
-    fog = 0;
     if (g_GrandPrixClass >= 5) {
         g_EnvScriptEnabled = 0;
     }
-    fogTarget = fogOut;
-    if ((g_EnvironmentColors.fogColorWord & 0xFFFF0000) != 0x80800000 ||
-        g_EnvironmentColors.fields.slots[0].cur.bytes.b != 0x80) {
-        fog = 1;
-    }
-    *fogTarget = fog;
+    g_EnvironmentColors.fields.fogEnabled = g_EnvironmentColors.fields.slots[0].cur.bytes.r != 0x80 ||
+        g_EnvironmentColors.fields.slots[0].cur.bytes.g != 0x80 ||
+        g_EnvironmentColors.fields.slots[0].cur.bytes.b != 0x80;
     SetFarColor(g_EnvironmentColors.fields.slots[0].cur.bytes.r,
                 g_EnvironmentColors.fields.slots[0].cur.bytes.g,
                 g_EnvironmentColors.fields.slots[0].cur.bytes.b);
-
-    if (g_EnvironmentMode == 2) {
+    if (g_EnvironmentColors.fields.mode == 2) {
         g_FogNear = 0x7FFF;
     } else {
         g_FogNear = 0x1770;
@@ -116,26 +82,22 @@ void SeekEnvironmentScript(s32 targetTime) {
 
 void UpdateEnvironment(void) {
     Rect rect;
-    s32 local[3];
+    s32 color[3];
     u8 out[4];
     s32 i;
-    s32 diff;
-    s32 frac;
-    Rgb *p1;
-    Rgb *p2;
-    EnvironmentPaletteAddress paletteAddress;
-    EnvironmentPaletteAddress colorAddress;
-    GameEnvironmentCue *cur;
+    s32 remaining;
+    s32 blend;
+    GameEnvironmentCue *cue;
 
     if (g_EnvScriptEnabled == 0) {
         return;
     }
 
-    cur = g_EnvScriptCursor;
-    if (cur->time == g_EnvScriptClock) {
+    cue = g_EnvScriptCursor;
+    if (cue->time == g_EnvScriptClock) {
         g_EnvLerpFrame = 0;
-        g_EnvScriptCursor = cur + 1;
-        LoadEnvironmentCue(cur);
+        g_EnvScriptCursor = cue + 1;
+        LoadEnvironmentCue(cue);
         if (g_EnvScriptCursor->time < 0) {
             g_EnvScriptCursor = g_EnvScriptCues;
         }
@@ -153,63 +115,47 @@ void UpdateEnvironment(void) {
         }
     }
 
-    diff = g_EnvLerpDuration - g_EnvLerpFrame;
-    frac = (g_EnvLerpFrame << 12) / g_EnvLerpDuration;
+    remaining = g_EnvLerpDuration - g_EnvLerpFrame;
+    blend = (g_EnvLerpFrame << 12) / g_EnvLerpDuration;
 
     for (i = 0; i < 0x10; i++) {
-        s16 *dst;
-        paletteAddress.palettePointer = &g_EnvPaletteTable[g_EnvironmentModePrev];
-        colorAddress.value = (i * sizeof(Rgb)) + paletteAddress.value;
-        p1 = colorAddress.colorPointer;
-        local[0] = p1->r << 4;
-        local[1] = p1->g << 4;
-        local[2] = p1->b << 4;
-        paletteAddress.palettePointer = &g_EnvPaletteTable[g_EnvironmentMode];
-        colorAddress.value = (i * sizeof(Rgb)) + paletteAddress.value;
-        p2 = colorAddress.colorPointer;
-        SetFarColor(p2->r, p2->g, p2->b);
-        Intpl(local, frac, out);
-        {
-            EnvironmentClutAddress idx;
-            register s32 palo asm("$5");
-
-            idx.clutOffset = i * sizeof(g_EnvironmentClut[0]);
-            LA_ORDERED(palo, g_EnvironmentClut, idx.clutOffset);
-            idx.value = idx.clutOffset + palo;
-            dst = idx.signedPointer;
-        }
-        *dst = 0;
-        *dst = out[0];
-        *dst |= out[1] << 5;
-        *dst |= out[2] << 10;
+        color[0] = SKY_PALETTES[g_EnvironmentModePrev][i][0] << 4;
+        color[1] = SKY_PALETTES[g_EnvironmentModePrev][i][1] << 4;
+        color[2] = SKY_PALETTES[g_EnvironmentModePrev][i][2] << 4;
+        SetFarColor(SKY_PALETTES[g_EnvironmentMode][i][0], SKY_PALETTES[g_EnvironmentMode][i][1], SKY_PALETTES[g_EnvironmentMode][i][2]);
+        Intpl(color, blend, out);
+        g_EnvironmentClut[i] = 0;
+        g_EnvironmentClut[i] = out[0];
+        g_EnvironmentClut[i] |= out[1] << 5;
+        g_EnvironmentClut[i] |= out[2] << 10;
     }
 
     rect.x = 0xE0;
     rect.y = 0x1E6;
     rect.w = 0x10;
     rect.h = 0x1;
-    LoadImage(&rect);
+    LoadImage(&rect, g_EnvironmentClut);
 
     LerpEnvColor(&g_EnvironmentColors.fields.slots[0].from, &g_EnvironmentColors.fields.slots[0].to,
-                 &g_EnvironmentColors.fields.slots[0].cur, frac);
+                 &g_EnvironmentColors.fields.slots[0].cur, blend);
     LerpEnvColor(&g_EnvironmentColors.fields.slots[1].from, &g_EnvironmentColors.fields.slots[1].to,
-                 &g_EnvironmentColors.fields.slots[1].cur, frac);
+                 &g_EnvironmentColors.fields.slots[1].cur, blend);
     LerpEnvColor(&g_EnvironmentColors.fields.slots[2].from, &g_EnvironmentColors.fields.slots[2].to,
-                 &g_EnvironmentColors.fields.slots[2].cur, frac);
+                 &g_EnvironmentColors.fields.slots[2].cur, blend);
     LerpEnvColor(&g_EnvironmentColors.fields.slots[3].from, &g_EnvironmentColors.fields.slots[3].to,
-                 &g_EnvironmentColors.fields.slots[3].cur, frac);
+                 &g_EnvironmentColors.fields.slots[3].cur, blend);
     LerpEnvColor(&g_EnvironmentColors.fields.slots[4].from, &g_EnvironmentColors.fields.slots[4].to,
-                 &g_EnvironmentColors.fields.slots[4].cur, frac);
+                 &g_EnvironmentColors.fields.slots[4].cur, blend);
     if (g_CourseIndex == 2) {
         LerpEnvColor(&g_EnvironmentColors.fields.slots[5].from, &g_EnvironmentColors.fields.slots[5].to,
-                     &g_EnvironmentColors.fields.slots[5].cur, frac);
+                     &g_EnvironmentColors.fields.slots[5].cur, blend);
         LerpEnvColor(&g_EnvironmentColors.fields.slots[6].from, &g_EnvironmentColors.fields.slots[6].to,
-                     &g_EnvironmentColors.fields.slots[6].cur, frac);
+                     &g_EnvironmentColors.fields.slots[6].cur, blend);
     } else {
         LerpEnvColor(&g_EnvironmentColors.fields.slots[7].from, &g_EnvironmentColors.fields.slots[7].to,
-                     &g_EnvironmentColors.fields.slots[7].cur, frac);
+                     &g_EnvironmentColors.fields.slots[7].cur, blend);
         LerpEnvColor(&g_EnvironmentColors.fields.slots[8].from, &g_EnvironmentColors.fields.slots[8].to,
-                     &g_EnvironmentColors.fields.slots[8].cur, frac);
+                     &g_EnvironmentColors.fields.slots[8].cur, blend);
     }
 
     SetFarColor(g_EnvironmentColors.fields.slots[0].cur.bytes.r,
@@ -217,7 +163,7 @@ void UpdateEnvironment(void) {
                 g_EnvironmentColors.fields.slots[0].cur.bytes.b);
 
     if (g_EnvSpareLerp != 0) {
-        g_EnvironmentColors.fields.slots[0].cur.bytes.unused = (g_EnvSpareFrom * diff + g_EnvSpareTo * g_EnvLerpFrame) / g_EnvLerpDuration;
+        g_EnvironmentColors.fields.slots[0].cur.bytes.unused = (g_EnvSpareFrom * remaining + g_EnvSpareTo * g_EnvLerpFrame) / g_EnvLerpDuration;
     }
 
     if (g_EnvLerpFrame == g_EnvLerpDuration) {

@@ -3,208 +3,77 @@
 #include "psyq/snd.h"
 #include "game/audio.h"
 
-#define SND_KEY_ON_QUALIFIER volatile
-#define SND_KEY_OFF_QUALIFIER volatile
 #include "psyq/snd_internal.h"
 /* The four pending key registers, flushed below into the SPU as
  * spu[0xC4]/[0xC5] = KON 0x1F801D88 and spu[0xC6]/[0xC7] = KOFF 0x1F801D8C,
  * which is what settles which pair is which. */
 
 void SsUtFlush(void) {
-    volatile long stack[4];
-    register long i asm("$16");
-    register long voiceOffset asm("$17");
-    register long voiceValue asm("$2");
-    long voiceIndex;
-    long two;
-    long oneSaved;
-    u_long commonMask;
-    u_short keyOffLow;
-    u_short keyOffHigh;
-    u_short keyOnLow;
-    u_short keyOnHigh;
-    u_short reverbOnLow;
-    u_short reverbOnHigh;
+    long i;
+    u_long silent;
 
-    {
-        long count;
-        long historyWork;
-        u_long *historyBase;
-        u_long *history;
-        u_long one;
-        long voiceCount;
-        u_short *pitchPtr;
-        volatile u_short *spu;
-
-        i = 0;
-        historyWork = g_SndVoiceSilenceIndex;
-        count = g_SndVoiceCount;
-        historyBase = g_SndVoiceSilenceHistory;
-        historyWork = (historyWork + 1) & 0xF;
-        g_SndVoiceSilenceIndex = historyWork;
-        historyWork = (long)&historyBase[historyWork];
-        *(u_long *)historyWork = 0;
-        if (count > 0) {
-        history = (u_long *)historyWork;
-        one = 1;
-        voiceCount = count;
-        pitchPtr = (u_short *)((u_char *)g_SndVoiceState + 6);
-        spu = g_SndSpuRegs;
-        do {
-            *pitchPtr = spu[6];
-            if (*pitchPtr == 0) {
-                *history |= one << i;
-            }
-            i++;
-            pitchPtr = (u_short *)((u_char *)pitchPtr + 0x34);
-            spu += 8;
-        } while (i < voiceCount);
+    g_SndVoiceSilenceIndex = (g_SndVoiceSilenceIndex + 1) & 0xF;
+    g_SndVoiceSilenceHistory[g_SndVoiceSilenceIndex] = 0;
+    for (i = 0; i < g_SndVoiceCount; i++) {
+        g_SndVoiceState[i].env = ((u_short *)g_SndSpuRegs)[i * 8 + 6];
+        if (g_SndVoiceState[i].env == 0) {
+            g_SndVoiceSilenceHistory[g_SndVoiceSilenceIndex] |= 1 << i;
         }
     }
 
     if (g_SndReservedVoiceCount == 0) {
-        u_long *historyScan;
-
-        commonMask = ~0U;
-        i = 0;
-        historyScan = g_SndVoiceSilenceHistory;
-        do {
-            commonMask &= *historyScan++;
-            i++;
-        } while (i < 15);
-
-        {
-            long activeVoices;
-
-            activeVoices = g_SndVoiceCount;
-        if (activeVoices > 0) {
-            i = 0;
-            oneSaved = 1;
-            two = 2;
-            voiceOffset = 0;
-for (;;) {
-            if ((commonMask & (oneSaved << i)) != 0) {
-                if (((u_char *)g_SndVoiceState + 27)[voiceOffset] == two) {
+        silent = 0xFFFFFFFF;
+        for (i = 0; i < 15; i++) {
+            silent &= g_SndVoiceSilenceHistory[i];
+        }
+        for (i = 0; i < g_SndVoiceCount; i++) {
+            if (silent & (1 << i)) {
+                if (g_SndVoiceState[i].active == 2) {
                     SpuSetNoiseVoice(0, 0xFFFFFF);
                 }
-                ((u_char *)g_SndVoiceState + 27)[voiceOffset] = 0;
+                g_SndVoiceState[i].active = 0;
             }
-            activeVoices = g_SndVoiceCount;
-            i++;
-            if (i < activeVoices) {
-                voiceOffset += 0x34;
-                continue;
-            }
-break;
-}
-        }
         }
     }
 
-    {
-        u_short mask;
-        u_short activeMask;
-
-        i = 0;
-        voiceIndex = 0;
-        mask = g_SndKeyOffLow;
-        activeMask = g_SndKeyOnLow;
-        mask = ~mask;
-        activeMask &= mask;
-        mask = g_SndKeyOffHigh;
-        asm("" : "=r"(mask) : "0"(mask) : "$17");
-        voiceOffset = 0;
-        g_SndKeyOnLow = activeMask;
-        activeMask = g_SndKeyOnHigh;
-        mask = ~mask;
-        activeMask &= mask;
-        g_SndKeyOnHigh = activeMask;
-    }
-    do {
-        if (*(short *)&((u_char *)g_SndVoiceState + 28)[voiceOffset] != 0) {
-            SpuVmAutoVolTick(voiceIndex >> 16);
+    g_SndKeyOnLow &= ~g_SndKeyOffLow;
+    g_SndKeyOnHigh &= ~g_SndKeyOffHigh;
+    for (i = 0; i < 24; i++) {
+        if (g_SndVoiceState[i].auto_volume) {
+            SpuVmAutoVolTick((short)i);
         }
-        if (*(short *)&((u_char *)g_SndVoiceState + 40)[voiceOffset] != 0) {
-            SpuVmAutoPanTick(voiceIndex >> 16);
+        if (g_SndVoiceState[i].auto_pan) {
+            SpuVmAutoPanTick((short)i);
         }
-        voiceOffset += 0x34;
-        voiceValue = 0x10000;
-        voiceIndex += voiceValue;
-        i++;
-    } while (i < 24);
-
-    {
-        register u_char *flagsPtr asm("$5");
-        u_char *src0;
-        u_char *src2;
-        u_char *src8;
-        u_char *src10;
-        long spuOffset;
-        u_short value;
-        u_char *srcBase;
-
-        spuOffset = 0;
-        flagsPtr = g_SndVoiceFlags;
-        srcBase = g_SndVoiceRegs;
-        src10 = srcBase + 10;
-        src8 = srcBase + 8;
-        src2 = srcBase + 2;
-        src0 = srcBase;
-        do {
-        if (*flagsPtr % 2) {
-            voiceValue = (long)((u_char *)g_SndSpuRegs + spuOffset);
-            value = *(u_short *)src0;
-            ((volatile u_short *)voiceValue)[0] = value;
-            value = *(u_short *)src2;
-            ((volatile u_short *)voiceValue)[1] = value;
-        }
-        if (*flagsPtr & 4) {
-            voiceValue = (long)((u_char *)g_SndSpuRegs + spuOffset);
-            value = *(u_short *)&((u_char *)g_SndVoiceRegs + 4)[spuOffset];
-            ((volatile u_short *)voiceValue)[2] = value;
-        }
-        if (*flagsPtr & 8) {
-            voiceValue = (long)((u_char *)g_SndSpuRegs + spuOffset);
-            value = *(u_short *)&((u_char *)g_SndVoiceRegs + 6)[spuOffset];
-            ((volatile u_short *)voiceValue)[3] = value;
-        }
-        if (*flagsPtr & 0x10) {
-            voiceValue = (long)((u_char *)g_SndSpuRegs + spuOffset);
-            value = *(u_short *)src8;
-            ((volatile u_short *)voiceValue)[4] = value;
-            value = *(u_short *)src10;
-            ((volatile u_short *)voiceValue)[5] = value;
-        }
-        *flagsPtr = 0;
-        flagsPtr++;
-        src2 += 16;
-        src10 += 16;
-        src8 += 16;
-        spuOffset += 16;
-        src0 += 16;
-        } while ((long)flagsPtr < (long)g_SndVoiceState);
     }
 
-    {
-    volatile u_short *spu = g_SndSpuRegs;
-    keyOffLow = g_SndKeyOffLow;
-    keyOffHigh = g_SndKeyOffHigh;
-    keyOnLow = g_SndKeyOnLow;
-    keyOnHigh = g_SndKeyOnHigh;
-    reverbOnLow = g_SndReverbOnLow;
-    reverbOnHigh = g_SndReverbOnHigh;
+    for (i = 0; i < 24; i++) {
+        if (g_SndVoiceFlags[i] & 1) {
+            ((u_short *)g_SndSpuRegs)[i * 8] = ((u_short *)g_SndVoiceRegs)[i * 8];
+            ((u_short *)g_SndSpuRegs)[i * 8 + 1] = ((u_short *)g_SndVoiceRegs)[i * 8 + 1];
+        }
+        if (g_SndVoiceFlags[i] & 4) {
+            ((u_short *)g_SndSpuRegs)[i * 8 + 2] = ((u_short *)g_SndVoiceRegs)[i * 8 + 2];
+        }
+        if (g_SndVoiceFlags[i] & 8) {
+            ((u_short *)g_SndSpuRegs)[i * 8 + 3] = ((u_short *)g_SndVoiceRegs)[i * 8 + 3];
+        }
+        if (g_SndVoiceFlags[i] & 0x10) {
+            ((u_short *)g_SndSpuRegs)[i * 8 + 4] = ((u_short *)g_SndVoiceRegs)[i * 8 + 4];
+            ((u_short *)g_SndSpuRegs)[i * 8 + 5] = ((u_short *)g_SndVoiceRegs)[i * 8 + 5];
+        }
+        g_SndVoiceFlags[i] = 0;
+    }
+
+    ((volatile u_short *)g_SndSpuRegs)[198] = g_SndKeyOffLow;
+    ((volatile u_short *)g_SndSpuRegs)[199] = g_SndKeyOffHigh;
+    ((volatile u_short *)g_SndSpuRegs)[196] = g_SndKeyOnLow;
+    ((volatile u_short *)g_SndSpuRegs)[197] = g_SndKeyOnHigh;
+    ((volatile u_short *)g_SndSpuRegs)[204] = g_SndReverbOnLow;
+    ((volatile u_short *)g_SndSpuRegs)[205] = g_SndReverbOnHigh;
     g_SndKeyOffLow = 0;
     g_SndKeyOffHigh = 0;
     g_SndKeyOnLow = 0;
     g_SndKeyOnHigh = 0;
-    spu[0xC6] = keyOffLow;
-    spu[0xC7] = keyOffHigh;
-    spu[0xC4] = keyOnLow;
-    spu[0xC5] = keyOnHigh;
-    spu[0xCC] = reverbOnLow;
-    spu[0xCD] = reverbOnHigh;
-    }
-
     asm(".globl func_80076060\nfunc_80076060 = SsUtFlush + 0xbc");
-    (void)stack;
 }

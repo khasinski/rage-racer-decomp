@@ -8,17 +8,11 @@
 #include "psyq/gpu.h"
 #include "psyq/gte.h"
 
-typedef union MirrorPanelPositionAddress {
-    s32 *position;
-    u16 *screenY;
-} MirrorPanelPositionAddress;
-
 void ResetMirrorState(void) {
     g_MirrorViewEnabled = 1;
     g_MirrorPanelY = -0x2C;
     g_MirrorUnlocked = 0;
 }
-
 
 /*
  * Sets up the scratchpad render state (0x1F800000) for the rear-view mirror
@@ -29,68 +23,43 @@ void ResetMirrorState(void) {
  * is active, else 0.
  */
 s32 BeginMirrorPass(void) {
-    GameScratchpadRenderState *scratch;
-    s32 mirrorEnabled;
-    register s32 v0reg asm("$2");
-    s32 v1reg;
-    s32 y0;
-    MirrorPanelPositionAddress panelPosition;
-    RenderBufferAddress drawBuffer;
+    GameScratchpadRenderState *scratch = SCRATCHPAD;
+    s32 active = 0;
+    s32 bottom;
+    s32 height;
 
-    mirrorEnabled = 0;
-    scratch = SCRATCHPAD;
-
-    if ((g_MirrorUnlocked != 0) &&
-        (g_MirrorViewEnabled != 0) &&
-        (g_CameraViewMode == CAMERA_VIEW_CAR) &&
-        (g_GrandPrixMode != 0) &&
-        (g_RacePhase == 2)) {
-        mirrorEnabled = 1;
+    if (g_MirrorUnlocked != 0 && g_MirrorViewEnabled != 0 && g_CameraViewMode == CAMERA_VIEW_CAR
+        && g_GrandPrixMode != 0 && g_RacePhase == 2) {
+        active = 1;
     }
 
-    if (mirrorEnabled != 0) {
+    if (active) {
         g_CameraMatrixSaved = scratch->matrix;
         scratch->matrix = g_MirrorViewMatrix;
 
         SetGeomOffset(0xA0, 0x24);
         SetGeomScreen(0xC0);
-
-        v0reg = 9;
-        scratch->mode = v0reg;
-        v0reg = 0x56;
-        scratch->x0 = v0reg;
-        drawBuffer.bytes = g_DrawBuffer;
-        v0reg = drawBuffer.value;
-        panelPosition.position = &g_MirrorPanelY;
-        y0 = *panelPosition.screenY;
+        scratch->mode = 9;
+        scratch->primData = g_DrawBuffer + 0xBCC;
+        scratch->orderingFlag ^= 1;
+        scratch->x0 = 0x56;
+        scratch->y0 = g_MirrorPanelY;
         scratch->x1 = 0xEA;
-        __asm__("");
-        v1reg = g_MirrorPanelY;
-        v0reg += 0xBCC;
-        drawBuffer.value = v0reg;
-        scratch->primData = drawBuffer.pointer;
-        v0reg = scratch->orderingFlag;
-        scratch->y0 = y0;
-        v0reg ^= 1;
-        scratch->orderingFlag = v0reg;
-        v0reg = y0 + 0x24;
-        scratch->y1 = v0reg;
+        scratch->y1 = g_MirrorPanelY + 0x24;
 
-        if (v1reg > 0) {
-            g_MirrorDrawEnv0ClipY = y0;
-            v0reg = y0 + 0xF0;
+        if (g_MirrorPanelY > 0) {
+            g_MirrorDrawEnv0ClipY = g_MirrorPanelY;
+            g_MirrorDrawEnv1ClipY = g_MirrorPanelY + 0xF0;
         } else {
-            v0reg = 0xF0;
             g_MirrorDrawEnv0ClipY = 0;
+            g_MirrorDrawEnv1ClipY = 0xF0;
         }
-        g_MirrorDrawEnv1ClipY = v0reg;
 
-        v0reg = g_MirrorPanelY;
-        v1reg = v0reg + 0x24;
-        if (v1reg > 0) {
-            v0reg = v1reg - g_MirrorDrawEnv0ClipY;
-            g_MirrorDrawEnv0ClipH = v0reg;
-            g_MirrorDrawEnv1ClipH = v0reg;
+        bottom = g_MirrorPanelY + 0x24;
+        if (bottom > 0) {
+            height = bottom - g_MirrorDrawEnv0ClipY;
+            g_MirrorDrawEnv0ClipH = height;
+            g_MirrorDrawEnv1ClipH = height;
         } else {
             g_MirrorDrawEnv0ClipH = 0;
             g_MirrorDrawEnv1ClipH = 0;
@@ -100,8 +69,7 @@ s32 BeginMirrorPass(void) {
         g_VisibleCellList = g_MirrorVisibleCellList;
         scratch->depth += 0x800;
     }
-
-    return mirrorEnabled;
+    return active;
 }
 
 /*
@@ -111,132 +79,81 @@ s32 BeginMirrorPass(void) {
  * saved main-view matrix from g_CameraMatrixSaved.
  */
 void EndMirrorPass(void) {
-    GameScratchpadRenderState *scratch;
-    register s32 v0reg asm("$2");
-    s32 v1reg;
-    VisibilityMaskAddress visibilityMask;
-    RenderBufferAddress drawBuffer;
-
-    scratch = SCRATCHPAD;
+    GameScratchpadRenderState *scratch = SCRATCHPAD;
 
     SetGeomOffset(0xA0, 0x78);
     SetGeomScreen(0x140);
-
-    v0reg = 0xA;
-    scratch->mode = v0reg;
-    v0reg = 0x140;
-    scratch->x1 = v0reg;
-    v0reg = 0xF0;
-    scratch->y1 = v0reg;
-    visibilityMask.pointer = g_MainVisibleCellMask;
-    v0reg = visibilityMask.value;
-    visibilityMask.value = v0reg;
-    g_VisibleCellMask = visibilityMask.pointer;
-    drawBuffer.bytes = g_DrawBuffer;
-    v0reg = drawBuffer.value;
-    g_VisibleCellList = g_MainVisibleCellList;
-    v1reg = scratch->depth;
+    scratch->mode = 10;
     scratch->x0 = 0;
     scratch->y0 = 0;
-    v0reg += 0xCC;
-    drawBuffer.value = v0reg;
-    scratch->primData = drawBuffer.pointer;
-    v0reg = scratch->orderingFlag;
-    scratch->depth = v1reg - 0x800;
-    scratch->orderingFlag = v0reg ^ 1;
+    scratch->x1 = 0x140;
+    scratch->y1 = 0xF0;
+    scratch->primData = g_DrawBuffer + 0xCC;
+    scratch->orderingFlag ^= 1;
+    g_VisibleCellMask = g_MainVisibleCellMask;
+    g_VisibleCellList = g_MainVisibleCellList;
+    scratch->depth -= 0x800;
     scratch->matrix = g_CameraMatrixSaved;
 }
 
 DrawPacket *DrawMirrorFrame(u8 *packet) {
-    MirrorPanelPositionAddress panelPosition;
-    u8 *otArg;
-    u8 *prim;
-    u8 *ot;
-    u8 *base;
-    u8 *base2;
-    s32 colorIndex;
-    s32 paletteIndex;
-    s32 color;
-    u8 *next;
-    TILE *tile;
-    RenderBufferAddress tileAddress;
+    TILE *tile = (TILE *)packet;
+    void *ot = g_DrawBuffer + 0xD0;
+    s32 style;
 
-    base = g_DrawBuffer;
-    ot = base + 0xD0;
-
-    tileAddress.bytes = packet;
-    tile = tileAddress.tile;
     SetTile(tile);
-    otArg = ot;
-    prim = tileAddress.bytes;
-
-    tile->x0 = 0x54;
-    color = 0x98;
     tile->t.r0 = 0;
     tile->t.g0 = 0;
     tile->t.b0 = 0;
-    tile->w = color;
-    panelPosition.position = &g_MirrorPanelY;
-    tile->y0 = *panelPosition.screenY - 2;
+    tile->x0 = 0x54;
+    tile->y0 = g_MirrorPanelY - 2;
+    tile->w = 0x98;
     tile->h = 0x28;
-    packet += sizeof(*tile);
-    AddPrim(otArg, prim);
+    packet += sizeof(TILE);
+    AddPrim(ot, tile);
 
-    colorIndex = g_CarMirrorBadgeStyles[g_PlayerCarIndex];
-    paletteIndex = colorIndex * 3;
-    base2 = g_DrawBuffer;
-    ot = base2 + 0xBD0;
-    next = GameQueueSprite(ot, packet, 0x56, g_MirrorPanelY, g_MirrorBadgeWidths[paletteIndex], 8, g_MirrorBadgeTexU[paletteIndex], g_MirrorBadgeTexV[paletteIndex], 0x7800);
-    tileAddress.bytes = QueueDrawModePrim(ot, next, 9);
-    return tileAddress.drawPacket;
+    ot = g_DrawBuffer + 0xBD0;
+    style = g_CarMirrorBadgeStyles[g_PlayerCarIndex] * 3;
+    packet = GameQueueSprite(ot, packet, 0x56, g_MirrorPanelY, g_MirrorBadgeWidths[style], 8,
+                             g_MirrorBadgeTexU[style], g_MirrorBadgeTexV[style], 0x7800);
+    return (DrawPacket *)QueueDrawModePrim(ot, packet, 9);
 }
 
-
 void DrawRearViewMirror(s32 mode) {
-    void **scratch;
     DrawPacket *packet;
-    DrawPacket *prim;
 
     if (mode >= 0x169) {
         g_MirrorUnlocked = 1;
     }
+    if (g_MirrorUnlocked == 0) {
+        return;
+    }
 
-    if (g_MirrorUnlocked != 0) {
-        if (g_MirrorViewEnabled != 0) {
-            if (g_MirrorPanelY < 0x12) {
-                g_MirrorPanelY++;
-            }
-        } else if (g_MirrorPanelY >= -0x2B) {
-            g_MirrorPanelY--;
+    if (g_MirrorViewEnabled != 0) {
+        if (g_MirrorPanelY < 0x12) {
+            g_MirrorPanelY++;
         }
+    } else if (g_MirrorPanelY >= -0x2B) {
+        g_MirrorPanelY--;
+    }
 
-        if (BeginMirrorPass() != 0) {
-            scratch = &SCRATCH_PRIM_CURSOR_AS(void);
+    if (BeginMirrorPass()) {
+        DrawSkyBackground();
+        packet = DrawMirrorFrame(SCRATCH_PRIM_CURSOR_AS(u8));
+        SetDrawArea(packet, &GetGameFrameContext(g_DrawBuffer)->environment.mirrorDraw.clip);
+        AddPrim(g_DrawBuffer + 0x16C8, packet++);
+        SCRATCH_PRIM_CURSOR_AS(DrawPacket) = packet;
+        BuildVisibleCells(-0x3000, 0x6000);
+        SetRotMatrix(SCRATCH_VIEW_MATRIX_GTE);
+        SCRATCH_ENV_MODE4 = g_IsEnvironmentMode4;
+        SubmitTerrainCells(SCRATCHPAD, g_VisibleCellList, 0x40);
 
-            DrawSkyBackground();
-            packet = DrawMirrorFrame(*scratch);
-            SetDrawArea(packet,
-                        &GetGameFrameContext(g_DrawBuffer)
-                             ->environment.mirrorDraw.clip);
-            prim = packet;
-            packet++;
-            AddPrim(g_DrawBuffer + 0x16C8, prim);
-            *scratch = packet;
-            BuildVisibleCells(-0x3000, 0x6000);
-            SetRotMatrix(SCRATCH_VIEW_MATRIX_GTE);
-            SCRATCH_ENV_MODE4 = g_IsEnvironmentMode4;
-            SubmitTerrainCells(SCRATCHPAD, g_VisibleCellList, 0x40);
-
-            packet = *scratch;
-            SetDrawArea(packet,
-                        &GetGameFrameContext(g_DrawBuffer)->environment.draw.clip);
-            prim = packet;
-            packet++;
-            AddPrim(g_DrawBuffer + 0xBD0, prim);
-            *scratch = packet;
-            DrawCourseObjects();
-            DrawCars();
-            EndMirrorPass();
-        }
+        packet = SCRATCH_PRIM_CURSOR_AS(DrawPacket);
+        SetDrawArea(packet, &GetGameFrameContext(g_DrawBuffer)->environment.draw.clip);
+        AddPrim(g_DrawBuffer + 0xBD0, packet++);
+        SCRATCH_PRIM_CURSOR_AS(DrawPacket) = packet;
+        DrawCourseObjects();
+        DrawCars();
+        EndMirrorPass();
     }
 }

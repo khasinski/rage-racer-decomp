@@ -157,58 +157,18 @@ void intrDMADispatcher(void) {
 }
 
 u_long setIntrDMA(long channel, u_long handler) {
-    long index;
-    u_long callback;
-    u_long *base;
-    long offset;
-    u_long *slot;
-    u_long oldCallback;
+    u_long previous = g_DmaCallbacks[channel];
 
-    index = channel;
-    base = g_DmaCallbacks;
-    offset = index << 2;
-    slot = (u_long *)((long)base + offset);
-    oldCallback = *slot;
-    callback = handler;
-
-    if (callback != oldCallback) {
-        if (callback != 0) {
-            volatile u_long *bits = g_DmaIrqControl;
-            u_long value;
-            register long shift asm("$3");
-            register u_long mask asm("$2") = 0xFFFFFF;
-
-            *slot = callback;
-            value = *bits;
-            shift = index + 0x10;
-            value &= mask;
-            mask = 1;
-            mask <<= shift;
-            shift = 0x800000;
-            mask |= shift;
-            value |= mask;
-            *bits = value;
+    if (handler != previous) {
+        if (handler != 0) {
+            g_DmaCallbacks[channel] = handler;
+            *g_DmaIrqControl = (*g_DmaIrqControl & 0xFFFFFF) | 0x800000 | (1 << (channel + 16));
         } else {
-            register volatile u_long *bits asm("$5") = g_DmaIrqControl;
-            u_long value;
-            long shift;
-            register u_long mask asm("$2") = 0xFFFFFF;
-
-            *slot = callback;
-            value = *bits;
-            shift = index + 0x10;
-            value &= mask;
-            mask = 0x800000;
-            value |= mask;
-            mask = 1;
-            mask <<= shift;
-            mask = ~mask;
-            value &= mask;
-            *bits = value;
+            g_DmaCallbacks[channel] = handler;
+            *g_DmaIrqControl = ((*g_DmaIrqControl & 0xFFFFFF) | 0x800000) & ~(1 << (channel + 16));
         }
     }
-
-    return oldCallback;
+    return previous;
 }
 
 void clearIntrDMACallbacks(u_long *dst, long count) {

@@ -5,6 +5,9 @@
 #include "game/replay_internal.h"
 #include "game/work_buffer.h"
 
+/* Japanese build: thirty seconds of replay is 0x708 frames at 60 fps, and
+ * the two-lap variant packs 12,12 rather than 10,10. */
+
 void ResetReplayFrameCounts(void) {
     g_ReplayFramesGp = g_ReplayFrameBuffer.grandPrixReplay;
     g_ReplayFramesTimeAttack = g_ReplayFrameBuffer.timeAttackReplay;
@@ -16,9 +19,17 @@ void ResetReplayWriteCursor(void) {
     value = g_GrandPrixMode;
     g_ReplayWriteCursor = 0;
     if (value != 0) {
+#if defined(VERSION_PAL)
         value = 0x5DC;
+#else
+        value = 0x708;
+#endif
     } else {
+#if defined(VERSION_PAL)
         value = 0xA0A;
+#else
+        value = 0xC0C;
+#endif
     }
     g_ReplayFrameCount = value;
     g_ReplayBufferWrapped = 0;

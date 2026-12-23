@@ -317,23 +317,17 @@ void DrawGrandprixIntro(void) {
 }
 
 void DrawRaceTimePanel(s32 slideY) {
-    s32 base;
-    s32 i;
-    s32 *times;
-    s32 *selectedPtr;
     s32 count;
+    s32 i;
     s32 x;
-    s32 textPos;
+    s32 y;
     s32 column;
-    s32 columnBase;
-    s32 drawColor;
-    s32 quotient;
-    PlayerLapTimeAddress highlightAddress;
-    char text[24];
+    s32 *times;
+    PlayerCarRuntime *car;
+    char text[16];
     s32 color;
 
-    base = slideY;
-    DrawProportionalText(0x10, base + 0x80, g_CaptionTotalTime, 0x7812);
+    DrawProportionalText(0x10, slideY + 0x80, g_CaptionTotalTime, 0x7812);
 
     text[0] = 0x54;
     text[1] = 0x2F;
@@ -343,41 +337,24 @@ void DrawRaceTimePanel(s32 slideY) {
     if (g_BestTotalTimes[g_GrandPrixSeries][g_CourseIndex][g_GrandPrixMode] == g_RaceTotalTime) {
         color = 0x784C;
     }
-    drawColor = color;
-    count = base + 0x90;
-    DrawProportionalText(0x14, count, text, drawColor);
+    DrawProportionalText(0x14, slideY + 0x90, text, color);
 
-    DrawProportionalText(0x10, base + 0xA4, g_CaptionLapTime, 0x7812);
+    DrawProportionalText(0x10, slideY + 0xA4, g_CaptionLapTime, 0x7812);
 
     count = 6;
     if (g_CourseIndex != 3) {
         count = 3;
     }
-
-    i = 0;
-    if (count != 0) {
-        times = g_PlayerCar.lapTimes.table.milliseconds;
-        selectedPtr = g_PlayerCar.lapTimes.table.milliseconds;
-        do {
-            x = 0xB0;
-            if (i < 3) {
-                x = 0x14;
-            }
-            quotient = i / 3;
-            column = i - quotient * 3;
-            text[0] = i + 0x31;
-            columnBase = 0xB0;
-            textPos = column * 0xC + (base + columnBase);
-            FormatLapTime(&text[2], *times);
-            color = 0x7812;
-            highlightAddress.timePointer = selectedPtr;
-            highlightAddress.bytes -= PLAYER_LAP_HIGHLIGHT_TO_MILLISECONDS;
-            if (*highlightAddress.halfwordPointer == i) {
-                color = 0x784C;
-            }
-            DrawProportionalText(x, textPos, text, color);
-            i++;
-            times++;
-        } while (i < count);
+    for (i = 0; i < count; i++) {
+        x = i < 3 ? 0x14 : 0xB0;
+        text[0] = i + 0x31;
+        column = 0xB0;
+        y = i % 3 * 0xC + (slideY + column);
+        FormatLapTime(&text[2], g_PlayerCar.lapTimes.table.milliseconds[i]);
+        color = 0x7812;
+        if (g_PlayerCar.drive.hudLapHighlightRow == i) {
+            color = 0x784C;
+        }
+        DrawProportionalText(x, y, text, color);
     }
 }

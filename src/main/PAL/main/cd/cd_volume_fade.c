@@ -12,74 +12,35 @@ void StartCdVolumeFade(s32 frames) {
     }
 }
 
-/* The live CdlATV mixer, in 12.12 fixed point: the four values are shifted
- * right 12 to make the 0..0x7F bytes CdMix wants, so 0x7F000 is full. The
- * matching g_CdMixFull* four at +0x10 are the target the fade ramps toward.
- * Channel order is CdlATV's: L->L, L->R, R->R, R->L. */
-
+/* Ramps the live mix (g_CdMix) to silence while g_CdFadeFrames is positive and
+ * back up to g_CdMixFull while it is negative. Both are 12.12 fixed point:
+ * shifted right 12 they give the 0..0x7F bytes CdMix wants. */
 void StepCdVolumeFade(void) {
-    u8 buf[4];
-    s32 cnt;
+    u8 volume[4];
 
-    cnt = g_CdFadeFrames;
-    if (cnt > 0) {
-        u32 *p;
-        s32 n;
-        u32 q1;
-        u32 q2;
-        u32 q3;
-        u32 q4;
+    if (g_CdFadeFrames > 0) {
+        g_CdMix.leftToLeft = g_CdMix.leftToLeft * (g_CdFadeFrames - 1) / g_CdFadeFrames;
+        g_CdMix.leftToRight = g_CdMix.leftToRight * (g_CdFadeFrames - 1) / g_CdFadeFrames;
+        g_CdMix.rightToRight = g_CdMix.rightToRight * (g_CdFadeFrames - 1) / g_CdFadeFrames;
+        g_CdMix.rightToLeft = g_CdMix.rightToLeft * (g_CdFadeFrames - 1) / g_CdFadeFrames;
+        g_CdFadeFrames--;
+    } else if (g_CdFadeFrames < 0) {
+        s32 framesLeft = ~g_CdFadeFrames;
 
-        p = &g_CdMixLL;
-        n = cnt - 1;
-        q1 = (*p * n) / cnt;
-        q2 = (g_CdMixLR * n) / cnt;
-        q3 = (g_CdMixRR * n) / cnt;
-        q4 = (g_CdMixRL * n) / cnt;
-        g_CdFadeFrames = n;
-        *p = q1;
-        g_CdMixLR = q2;
-        g_CdMixRR = q3;
-        g_CdMixRL = q4;
-    } else if (cnt < 0) {
-        register u32 *p asm("$12");
-        u32 v184;
-        u32 inv;
-        u32 div2;
-        u32 d1;
-        u32 v188;
-        u32 d2;
-        u32 v18C;
-        u32 d3;
-        u32 v190;
-        u32 d4;
-        s32 c2;
-
-        p = &g_CdMixLL;
-        v184 = g_CdMixFullLL;
-        inv = ~cnt;
-        div2 = inv + 1;
-        d1 = ((v184 - *p) * inv) / div2;
-        v188 = g_CdMixFullLR;
-        d2 = ((v188 - g_CdMixLR) * inv) / div2;
-        v18C = g_CdMixFullRR;
-        d3 = ((v18C - g_CdMixRR) * inv) / div2;
-        v190 = g_CdMixFullRL;
-        d4 = ((v190 - g_CdMixRL) * inv) / div2;
-        v184 = v184 - d1;
-        *p = v184;
-        c2 = cnt + 1;
-        g_CdFadeFrames = c2;
-        v188 = v188 - d2;
-        g_CdMixLR = v188;
-        v18C = v18C - d3;
-        g_CdMixRR = v18C;
-        v190 = v190 - d4;
-        g_CdMixRL = v190;
+        g_CdMix.leftToLeft = g_CdMixFull.leftToLeft -
+            (g_CdMixFull.leftToLeft - g_CdMix.leftToLeft) * framesLeft / (framesLeft + 1);
+        g_CdMix.leftToRight = g_CdMixFull.leftToRight -
+            (g_CdMixFull.leftToRight - g_CdMix.leftToRight) * framesLeft / (framesLeft + 1);
+        g_CdMix.rightToRight = g_CdMixFull.rightToRight -
+            (g_CdMixFull.rightToRight - g_CdMix.rightToRight) * framesLeft / (framesLeft + 1);
+        g_CdMix.rightToLeft = g_CdMixFull.rightToLeft -
+            (g_CdMixFull.rightToLeft - g_CdMix.rightToLeft) * framesLeft / (framesLeft + 1);
+        g_CdFadeFrames++;
     }
-    buf[0] = g_CdMixLL / 4096;
-    buf[1] = g_CdMixLR / 4096;
-    buf[2] = g_CdMixRR / 4096;
-    buf[3] = g_CdMixRL / 4096;
-    CdMix(buf);
+
+    volume[0] = g_CdMix.leftToLeft / 4096;
+    volume[1] = g_CdMix.leftToRight / 4096;
+    volume[2] = g_CdMix.rightToRight / 4096;
+    volume[3] = g_CdMix.rightToLeft / 4096;
+    CdMix(volume);
 }

@@ -21,17 +21,9 @@ typedef struct FmvDecodeContext {
     s32 vlcIndex;
     volatile u32 *stripBuffers[2];
     s32 stripIndex;
-    struct {
-        u16 x;
-        u16 y;
-        u16 w;
-        u16 h;
-    } displayRects[2];
-    s32 frameParity;
-    u16 stripWidth;
-    u16 stripHeight;
-    u16 sliceHeight;
-    u16 decodedHeight;
+    Rect displayRects[2];
+    s32 rectIndex; /* display rect being decoded into */
+    Rect slice;    /* VRAM strip the MDEC output goes to next */
     s32 decodeComplete;
 } FmvDecodeContext;
 

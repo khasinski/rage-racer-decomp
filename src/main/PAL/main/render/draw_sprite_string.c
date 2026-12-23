@@ -9,54 +9,29 @@
 #include "psyq/gpu.h"
 
 void DrawSpriteString(long x, long y, u_char *str, long clutIndex) {
-    volatile SPRT *packet;
-    long idx;
-    u_char *next;
-    register u_char *sr __asm("$21");
-    register u_char *tableA __asm("$23");
-    long ga;
-    long gb;
-    long w;
-    volatile SPRT *oldPacket;
-    u_char *otv;
-    u_char *tableB;
-    RenderBufferAddress packetAddress;
+    SPRT *prim = SCRATCH_PRIM_CURSOR_AS(SPRT);
+    long cell;
+    u_char u, v;
 
-    sr = str;
-    next = SCRATCH_PRIM_CURSOR_AS(u_char);
-    if (*sr != 0) {
-        tableA = g_SpriteFontU;
-        tableB = g_SpriteFontV;
-        packetAddress.bytes = next;
-        packet = packetAddress.volatileSprite;
-        do {
-            idx = *sr++ - 0x20;
-            if (idx != 0) {
-                ga = tableA[idx * 2];
-                gb = tableB[idx * 2];
-                packetAddress.bytes = next;
-                SetSprt(packetAddress.sprite);
-                SetShadeTex(next, 1);
-                next += 0x14;
-                oldPacket = packet;
-                packet->x0 = x;
-                packet->y0 = y;
-                packet->u0 = ga;
-                packet->v0 = gb;
-                w = g_SpriteFontWidth[idx];
-                packet->h = 0x18;
-                otv = g_DrawBuffer;
-                packet->clut = clutIndex;
-                packet->w = w;
-                packet++;
-                packetAddress.volatileSprite = oldPacket;
-                AddPrim(otv + 0xCC, packetAddress.sprite);
-            }
-            x += g_SpriteFontWidth[idx];
-        } while (*sr != 0);
+    while (*str != 0) {
+        cell = *str++ - ' ';
+        if (cell != 0) {
+            u = g_SpriteFontU[cell * 2];
+            v = g_SpriteFontU[cell * 2 + 1];
+            SetSprt(prim);
+            SetShadeTex(prim, 1);
+            prim->x0 = x;
+            prim->y0 = y;
+            prim->u0 = u;
+            prim->v0 = v;
+            prim->w = g_SpriteFontWidth[cell];
+            prim->h = 24;
+            prim->clut = clutIndex;
+            AddPrim(g_DrawBuffer + 0xCC, prim++);
+        }
+        x += g_SpriteFontWidth[cell];
     }
-    packetAddress.bytes = next;
-    SetDrawMode(packetAddress.drawPacket, 0, 1, 0x1D, g_DrawModeEnv);
-    AddPrim(g_DrawBuffer + 0xCC, next);
-    SCRATCH_PRIM_CURSOR_AS(u_char) = next + 0xC;
+    SetDrawMode((DrawPacket *)prim, 0, 1, 0x1D, g_DrawModeEnv);
+    AddPrim(g_DrawBuffer + 0xCC, prim);
+    SCRATCH_PRIM_CURSOR_AS(u_char) = (u_char *)prim + sizeof(DrawPacket);
 }

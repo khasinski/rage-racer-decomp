@@ -90,7 +90,11 @@ void SetupDisplay240(s32 r, s32 g, s32 b) {
         FRAME_CONTEXT_ENVIRONMENT(offset).mirrorDraw.r0 = r;
         FRAME_CONTEXT_ENVIRONMENT(offset).mirrorDraw.g0 = g;
         FRAME_CONTEXT_ENVIRONMENT(offset).mirrorDraw.b0 = b;
+#if !defined(VERSION_NTSC)
         FRAME_CONTEXT_ENVIRONMENT(offset).display.screen.y = value2 + 29;
+#else
+        FRAME_CONTEXT_ENVIRONMENT(offset).display.screen.y = value2 + 0;
+#endif
         offset += stride;
     } while (i < 2);
 
@@ -143,7 +147,11 @@ void SetupDisplay480(s32 mode, s32 x, s32 y) {
         FRAME_CONTEXT_ENVIRONMENT(offset).mirrorDraw.r0 = mode;
         FRAME_CONTEXT_ENVIRONMENT(offset).mirrorDraw.g0 = x;
         FRAME_CONTEXT_ENVIRONMENT(offset).mirrorDraw.b0 = y;
+#if !defined(VERSION_NTSC)
         FRAME_CONTEXT_ENVIRONMENT(offset).display.screen.y = value2 + 29;
+#else
+        FRAME_CONTEXT_ENVIRONMENT(offset).display.screen.y = value2 + 0;
+#endif
         offset += stride;
     } while (i < 2);
 

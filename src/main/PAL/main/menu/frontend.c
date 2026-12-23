@@ -14,6 +14,13 @@
 #include "game/state.h"
 #include "psyq/cd.h"
 #include "psyq/gpu.h"
+#if defined(VERSION_NTSC)
+/* Japanese build: the demo-handoff countdown parks g_SceneTimer at 540
+ * (0x21c) rather than PAL's 460, the same wall-clock at 60 fps. */
+
+#define FRAME_CONTEXT_ENVIRONMENT(offset)                                      \
+    (*(volatile GameFrameEnvironmentHeader *)(g_FrameContexts[0].bytes + (offset)))
+#endif
 
 void UpdateMainMenuExit(void) {
     s32 value;
@@ -54,57 +61,28 @@ void UpdateMainMenuExit(void) {
 }
 
 
+
 void UpdateTitleAttract(void) {
-    s32 alpha;
-    void *base;
-    s32 color;
-    s32 h88;
-    register RenderBufferAddress scratch asm("$22");
-    s32 hF0;
-    s32 clut0;
-    void *next;
-    s32 tmp;
-    s32 clamped;
-    s32 x28;
-    s32 yA0;
+    u8 *ot;
+    u8 *prim;
+    s32 fade;
+    s32 clut;
 
-    tmp = g_MainMenuSlide;
-    tmp <<= 1;
-    clamped = 0x7F;
-    alpha = clamped - tmp;
-    if (alpha >= 0x30) {
-        clamped = alpha;
-        if (clamped >= 0x80) {
-            clamped = 0x7F;
-        }
-    } else {
-        clamped = 0x30;
-    }
-    alpha = clamped;
+    fade = 0x7F - g_MainMenuSlide * 2;
+    fade = fade < 0x30 ? 0x30 : fade >= 0x80 ? 0x7F : fade;
+    ot = g_DrawBuffer + 0xD0;
+    prim = SCRATCH_PRIM_CURSOR_AS(u8);
+    prim = GameQueueShadedSprite(ot, prim, 0x28, 0xA0, 0xF0, 0x18, 0, 0x88, 0x7DC0, fade);
+    prim = GameQueueShadedSprite(ot, prim, 0x20, 0xB8, 0x100, 0x10, 0, 0xF0, 0x7DC1, fade);
+    prim = GameQueueShadedSprite(ot, prim, 0x11A, 0xAF, 0xC, 8, 0xE0, 0xB0, 0x7DC0, fade);
+    prim = QueueDrawModePrim(ot, prim, 0x19);
 
-    x28 = 0x28;
-    yA0 = 0xA0;
-    asm("" : "=r"(x28), "=r"(yA0) : "0"(x28), "1"(yA0)); /* Match note: materialize first-call argument registers before the stack-arg temp. */
-    color = 0x7E00;
-    scratch.value = SCRATCHPAD_ADDR;
-    hF0 = 0xF0;
-    asm("" : "=r"(scratch.value), "=r"(hF0) : "0"(scratch.value), "1"(hF0)); /* Match note: keep scratchpad base and 0xf0 materialized before the first stack-arg temp. */
-    tmp = 0x18;
-    next = *scratch.pointerLink;
-    h88 = 0x88;
-    clut0 = 0x7DC0;
-
-    next = GameQueueShadedSprite(base = g_DrawBuffer + 0xD0, next, x28, yA0, hF0, tmp, 0, h88, clut0, alpha);
-    next = GameQueueShadedSprite(base, next, 0x20, 0xB8, 0x100, 0x10, 0, hF0, 0x7DC1, alpha);
-    next = GameQueueShadedSprite(base, next, 0x11A, 0xAF, 0xC, 8, 0xE0, 0xB0, clut0, alpha);
-    next = QueueDrawModePrim(base, next, 0x19);
-
+    clut = 0x7E00;
     if (g_ClassWinCount >= 0xB) {
-        color = 0x7D80;
+        clut = 0x7D80;
     }
-
-    next = GameQueueShadedSprite(base, next, 0x34, 0x18, 0x6C, h88, 0, 0, color, alpha);
-    *scratch.pointerLink = GameQueueShadedTexturedRect(base, next, 0xA0, 0x18, -0x6C, h88, 0, 0, color, 0x99, alpha);
+    prim = GameQueueShadedSprite(ot, prim, 0x34, 0x18, 0x6C, 0x88, 0, 0, clut, fade);
+    SCRATCH_PRIM_CURSOR_AS(u8) = GameQueueShadedTexturedRect(ot, prim, 0xA0, 0x18, -0x6C, 0x88, 0, 0, clut, 0x99, fade);
 }
 
 
@@ -130,12 +108,20 @@ void UpdateFrontend(void) {
     }
 
     state = g_SceneTimer;
+#if defined(VERSION_PAL)
     if (state < 0x1cc) {
+#else
+    if (state < 0x21c) {
+#endif
         g_SceneTimer = state + 1;
     } else {
         if (!(g_FrontendState == FRONTEND_STATE_MENU_EXIT) &&
             !(g_AttractCycleCount % 2)) {
+#if defined(VERSION_PAL)
         if (state == 0x1cc) {
+#else
+        if (state == 0x21c) {
+#endif
             g_GrandPrixSeries = 0;
             g_GrandPrixClass = (Random15() & 0xfff) % 5;
             b = Random15() & 0xfff;
@@ -146,14 +132,26 @@ void UpdateFrontend(void) {
             }
             RequestTrackLoad();
             g_SceneTimer++;
+#if defined(VERSION_PAL)
         } else if (state == 0x1cd) {
+#else
+        } else if (state == 0x21d) {
+#endif
             if (g_AssetLoadState == 0) {
                 RequestRaceStart();
                 g_SceneTimer++;
             }
+#if defined(VERSION_PAL)
         } else if (state == 0x1ce) {
+#else
+        } else if (state == 0x21e) {
+#endif
             if (g_AssetLoadState == 0) {
+#if defined(VERSION_PAL)
                 g_SceneTimer = 0x1cf;
+#else
+                g_SceneTimer = 0x21f;
+#endif
             }
         }
         }
@@ -176,7 +174,11 @@ void UpdateFrontend(void) {
             BeginIntroFmv(3);
             g_AttractCycleCount++;
         } else {
+#if defined(VERSION_PAL)
             if (g_SceneTimer == 0x1cf) {
+#else
+            if (g_SceneTimer == 0x21f) {
+#endif
                 g_GrandPrixMode = 1;
                 g_SceneId = 0x1d;
                 g_AttractCycleCount++;
@@ -186,3 +188,7 @@ void UpdateFrontend(void) {
 
     UpdateTitleAttract();
 }
+
+#if defined(VERSION_NTSC)
+#undef FRAME_CONTEXT_ENVIRONMENT
+#endif

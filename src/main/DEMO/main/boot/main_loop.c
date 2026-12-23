@@ -14,6 +14,7 @@
 #include "psyq/gpu.h"
 #include "psyq/kernel.h"
 #include "psyq/snd.h"
+#include "game/test_mode.h"
 
 /* A pre-release test-harness entry point, still reached directly from
  * _start's tail call with the BIOS-supplied argc/argv-style registers: the
@@ -27,11 +28,6 @@ typedef struct TestHarnessParams {
     s32 param;
 } TestHarnessParams;
 
-extern s32 g_TestMode;
-extern s32 g_TestFrameLimit;
-extern s32 g_TestParam;
-extern s32 g_TestFrameCount;
-extern u16 g_TestExitFlags;
 
 s32 main_loop(s32 argc, TestHarnessParams *params) {
     s32 frameLimit;

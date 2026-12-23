@@ -23,7 +23,8 @@ long CdGetToc2(long maxTracks, u_char *out) {
     oldHandler = CdSyncCallback(0);
 
     if (CdControlB(0x13, 0, response) == 0) {
-    } else {
+        goto error;
+    }
 
     {
         u_char firstBcd = response[1];
@@ -34,12 +35,13 @@ long CdGetToc2(long maxTracks, u_char *out) {
     }
 
     if (g_CdDebugLevel >= 2) {
-        printf(g_MsgCdTrackRange, firstTrack, lastTrack);
+        printf("track=%d,%d\n", firstTrack, lastTrack);
     }
 
     command[0] = 0;
     if (CdControlB(0x14, command, response) == 0) {
-    } else {
+        goto error;
+    }
 
     value = response[1];
     toc[0] = value;
@@ -53,11 +55,7 @@ long CdGetToc2(long maxTracks, u_char *out) {
         do {
             command[0] = ((firstTrack / 10) << 4) + (firstTrack % 10);
             if (CdControlB(0x14, command, response) == 0) {
-    if (g_CdDebugLevel != 0) {
-        printf(g_MsgCdGetToc2Error);
-    }
-    CdSyncCallback(oldHandler);
-    return 0;
+                goto error;
             }
             count++;
             value = response[1];
@@ -80,7 +78,7 @@ long CdGetToc2(long maxTracks, u_char *out) {
             count = 0;
             entry = toc;
             do {
-                fmt = g_MsgCdGetToc2Entry;
+                fmt = "CdGetToc2: %02x:%02x:00\n";
                 first = entry[0];
                 second = entry[1];
                 printf(fmt, first, second);
@@ -93,10 +91,10 @@ long CdGetToc2(long maxTracks, u_char *out) {
     CdSyncCallback(oldHandler);
     return (long)ptr;
 
-    }
-    }
+
+error:
     if (g_CdDebugLevel != 0) {
-        printf(g_MsgCdGetToc2Error);
+        printf("CdGetToc2: error\n");
     }
     CdSyncCallback(oldHandler);
     return 0;
@@ -109,7 +107,7 @@ long CdInit(void) {
     while (CD_init(1) != 1) {
         retries--;
         if (retries == -1) {
-            printf(g_MsgCdInitFailed);
+            printf("CdInit: Init failed\n");
             return 0;
         }
     }

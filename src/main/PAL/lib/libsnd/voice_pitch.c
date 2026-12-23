@@ -6,95 +6,53 @@
 #include "psyq/snd_internal.h"
 
 u_short SpuVmCalculateCurrentPitch(void) {
-    register long delta asm("a0");
-    register long nibble asm("a2");
-    register long temp asm("v0");
-    long quotient;
+    short key;
+    short octave;
+    short semitone;
+    u_short fine;
+    u_short pitch;
 
-    delta = (short)(g_SndCurrentNote + 0x3C - g_SndCurrentToneCenter);
-    quotient = delta / 12;
-    {
-        register long raw asm("v1");
-        raw = g_SndCurrentToneShift;
-        nibble = raw >> 3;
+    key = g_SndCurrentNote + 60 - g_SndCurrentToneCenter;
+    octave = key / 12;
+    semitone = key % 12;
+    fine = g_SndCurrentToneShift / 8;
+    if (fine >= 16) {
+        fine = 15;
     }
-    delta -= quotient * 12;
-    if (nibble >= 0x10U) {
-        nibble = 0xF;
+    pitch = g_SndPitchTable[fine + semitone * 16];
+    octave -= 5;
+    if (octave > 0) {
+        pitch <<= octave;
+    } else if (octave < 0) {
+        pitch >>= -octave;
     }
-
-    temp = (delta << 16) >> 12;
-    {
-        register long value asm("v1");
-        value = g_SndPitchTable[nibble + temp];
-        temp = (short)(quotient - 5);
-        if (temp > 0) {
-            value <<= temp;
-        } else if (temp < 0) {
-            value = (u_short)value;
-            value >>= -temp;
-        }
-        return value;
-    }
+    return pitch;
 }
 
-u_short SpuVmCalculateTonePitch(long center, long fine) {
-    u_char *entry;
-    long centerHold;
-    long bank;
-    long quotient8;
-    long sum;
-    register long nibble asm("a3");
-    register long raw_delta asm("v0");
-    long delta;
-    long quotient;
-    long table_index;
-    long shift;
+u_short SpuVmCalculateTonePitch(u_short note, u_short tuning) {
+    VagAtr *tone = &g_SndCurrentToneTable[g_SndCurrentTone + g_SndCurrentProgActual * 16];
+    short key;
+    short octave;
+    short semitone;
+    short fine;
+    short carry;
+    u_short pitch;
 
-    entry = (u_char *)g_SndCurrentToneTable +
-            (((g_SndCurrentTone + (g_SndCurrentProgActual << 4)) << 5));
-    sum = (u_short)fine + entry[5];
-    if (sum < 0) {
-        centerHold = center;
-        sum += 7;
-    } else {
-        centerHold = center;
+    fine = (tuning + tone->shift) / 8;
+    carry = 0;
+    if (fine >= 16) {
+        carry = 1;
+        fine -= 16;
     }
+    key = note + 60 - tone->center + carry;
+    octave = key / 12 - 5;
+    semitone = key % 12;
+    pitch = g_SndPitchTable[(semitone << 4) + fine];
 
-    quotient8 = sum >> 3;
-    nibble = quotient8;
-    bank = 0;
-    if (quotient8 >= 0x10) {
-        bank = 1;
-        nibble = quotient8 - 0x10;
+    if (octave > 0) {
+        pitch <<= octave;
+    } else if (octave < 0) {
+        pitch >>= -octave;
     }
-
-    {
-        long entry_value = *(entry + 4);
-        raw_delta = centerHold + (0x3C - entry_value);
-        raw_delta = bank + raw_delta;
-    }
-    raw_delta <<= 16;
-    delta = raw_delta >> 16;
-    quotient = delta / 12;
-    __asm__ volatile("" : "=r"(quotient) : "0"(quotient));
-    delta -= quotient * 12;
-    table_index = (delta << 16) >> 12;
-    {
-        register long signed_nibble asm("v0") = (short)nibble;
-        table_index += signed_nibble;
-    }
-    shift = (short)(quotient - 5);
-
-    {
-        register long value asm("v1");
-        value = g_SndPitchTable[table_index];
-        if (shift > 0) {
-            value <<= shift;
-        } else if (shift < 0) {
-            value = (u_short)value;
-            value >>= -shift;
-        }
-        return value;
-    }
+    return pitch;
 }

@@ -13,39 +13,31 @@
 #include "psyq/gte.h"
 
 
-void DrawMenuAltPanel(s32 stepA, s32 stepB) {
-    s32 step0;
-    s32 step1;
-    void *scratch;
+s32 DrawMenuAltPanel(s32 stepA, s32 stepB) {
+    void *ot = SCRATCH_OT_BASE;
     s32 value;
-    s32 offset;
-    s32 x0;
-    register s32 y0 asm("$6");
-    s32 render1;
-    s16 y1;
-    register void *callScratch asm("$4");
-    s32 callX;
+    s32 progress;
+    s32 halfHeight;
+    s16 left;
+    s16 right;
+    s16 top;
+    s16 bottom;
 
-    scratch = SCRATCH_OT_BASE;
-    step0 = stepA;
-    step1 = stepB;
-
-    if (step0 == 0 && step1 == 0) {
-        g_MenuAltPanelProgressA = step0;
-        g_MenuAltPanelProgressB = step1;
+    if (stepA == 0 && stepB == 0) {
+        g_MenuAltPanelProgressA = 0;
+        g_MenuAltPanelProgressB = 0;
         return;
     }
 
-    if (step0 < 0) {
-        value = g_MenuAltPanelProgressA + step0;
+    if (stepA < 0) {
+        value = g_MenuAltPanelProgressA + stepA;
         g_MenuAltPanelProgressA = value;
         if (value < 0) {
             g_MenuAltPanelProgressA = 0;
         }
     }
-
-    if (step1 < 0) {
-        value = g_MenuAltPanelProgressB + step1;
+    if (stepB < 0) {
+        value = g_MenuAltPanelProgressB + stepB;
         g_MenuAltPanelProgressB = value;
         if (value < 0) {
             g_MenuAltPanelProgressB = 0;
@@ -54,151 +46,104 @@ void DrawMenuAltPanel(s32 stepA, s32 stepB) {
 
     value = g_MenuAltPanelProgressA;
     if (value != 0) {
-        offset = (value - 1) * 2;
-        x0 = (g_MenuAltLayout != 0) ? 0x69 : 0xA8;
-        y0 = 0x9E;
-        callScratch = scratch;
-        callX = x0;
-        y0 = (s16)(y0 - offset);
-        x0 += 0x1C;
-        y1 = (s16)(offset + 0x9F);
-        GameDrawTexturedQuad(
-            callScratch,
-            callX,
-            y0,
-            x0,
-            y0,
-            callX,
-            y1,
-            x0,
-            y1,
-            0xB0,
-            0x38,
-            0xCC,
-            0x38,
-            0xB0,
-            0x6C,
-            0xCC,
-            0x6C,
-            0x7F,
-            0x7F,
-            0x7F,
-            0x232,
-            0,
-            0,
-            0x1C);
+        halfHeight = (value - 1) * 2;
+        left = (g_MenuAltLayout != 0) ? 0x69 : 0xA8;
+        right = left + 0x1C;
+        top = 0x9E;
+        top -= halfHeight;
+        bottom = halfHeight + 0x9F;
+        GameDrawTexturedQuad(ot,
+            left, top, right, top, left, bottom, right, bottom,
+            0xB0, 0x38, 0xCC, 0x38, 0xB0, 0x6C, 0xCC, 0x6C,
+            0x7F, 0x7F, 0x7F, 0x232, 0, 0, 0x1C);
     }
 
-    render1 = g_MenuAltPanelProgressB;
-    if (render1 != 0) {
-        offset = render1 - 1;
-        x0 = (g_MenuAltLayout != 0) ? 0x92 : 0xC0;
-        y0 = 0x128;
-        callScratch = scratch;
-        callX = x0;
-        y0 = (s16)(y0 - offset);
-        x0 += 0x4E;
-        y1 = (s16)(render1 + 0x128);
-        GameDrawTexturedQuad(
-            callScratch,
-            callX,
-            y0,
-            x0,
-            y0,
-            callX,
-            y1,
-            x0,
-            y1,
-            0x61,
-            0x38,
-            0xAF,
-            0x38,
-            0x61,
-            0x58,
-            0xAF,
-            0x58,
-            0x7F,
-            0x7F,
-            0x7F,
-            0x259,
-            0,
-            0,
-            0x1C);
+    progress = g_MenuAltPanelProgressB;
+    if (progress != 0) {
+        halfHeight = progress - 1;
+        left = (g_MenuAltLayout != 0) ? 0x92 : 0xC0;
+        right = left + 0x4E;
+        top = 0x128;
+        top -= halfHeight;
+        bottom = progress + 0x128;
+        GameDrawTexturedQuad(ot,
+            left, top, right, top, left, bottom, right, bottom,
+            0x61, 0x38, 0xAF, 0x38, 0x61, 0x58, 0xAF, 0x58,
+            0x7F, 0x7F, 0x7F, 0x259, 0, 0, 0x1C);
     }
 
-    if (step0 > 0) {
-        value = g_MenuAltPanelProgressA + step0;
+    if (stepA > 0) {
+        value = g_MenuAltPanelProgressA + stepA;
         g_MenuAltPanelProgressA = value;
         if (value >= 0xF) {
             g_MenuAltPanelProgressA = 0xE;
         }
     }
-
-    if (step1 > 0) {
-        value = g_MenuAltPanelProgressB + step1;
+    if (stepB > 0) {
+        value = g_MenuAltPanelProgressB + stepB;
         g_MenuAltPanelProgressB = value;
         if (value >= 0x11) {
-            __asm__ volatile("" ::);
             g_MenuAltPanelProgressB = 0x10;
         }
     }
 }
 
-void FlipCourseCard(s32 *p0, s32 *p1, s32 *p2) {
+void FlipCourseCard(s32 *target, s32 *spin, s32 *pendingGrade) {
     SVec verts[4];
-    MenuProjectedVertex out[4];
+    MenuProjectedVertex projected[4];
     Matrix mtx;
-    u32 *scratch2;
-    s32 n;
-    s32 v;
-    s32 depth;
+    u32 *ot;
+    s32 angle;
+    s32 grade;
+    s32 clut;
 
     verts[0] = g_CourseCardVerts[0];
     verts[1] = g_CourseCardVerts[1];
     verts[2] = g_CourseCardVerts[2];
     verts[3] = g_CourseCardVerts[3];
 
-    scratch2 = SCRATCH_OT_BASE_AS(u32) + 1;
+    ot = SCRATCH_OT_BASE_AS(u32) + 1;
 
-    n = *p0 - *p1;
-    if (n != 0) {
-        if (n > 0)
-            n = (n + 12) / 12;
-        else
-            n = (n - 12) / 12;
+    angle = *target - *spin;
+    if (angle != 0) {
+        if (angle > 0) {
+            angle = (angle + 12) / 12;
+        } else {
+            angle = (angle - 12) / 12;
+        }
     }
-    *p1 = *p1 + n;
-    n = *p1 / 1000;
-    if (n < 11) {
-        n = 11;
+    *spin += angle;
+    angle = *spin / 1000;
+    if (angle < 11) {
+        angle = 11;
     }
-    if (n < 1024) {
-        v = *p2;
-        if (v >= 0) {
-            g_CourseCardFace = v;
-            *p2 = -1;
+    if (angle < 1024) {
+        grade = *pendingGrade;
+        if (grade >= 0) {
+            g_CourseCardFace = grade;
+            *pendingGrade = -1;
         }
     }
 
     switch (g_CourseCardFace) {
     case 1:
-        depth = 0x1F8;
+        clut = 0x1F8;
         break;
     case 2:
-        depth = 0x20B;
+        clut = 0x20B;
         break;
     case 3:
-        depth = 0x1F9;
+        clut = 0x1F9;
         break;
     default:
         return;
     }
 
-    BuildRotMatrixY(&mtx, n);
-    ApplyMatrixSV(&mtx, &verts[0], out[0].components);
-    ApplyMatrixSV(&mtx, &verts[1], out[1].components);
-    ApplyMatrixSV(&mtx, &verts[2], out[2].components);
-    ApplyMatrixSV(&mtx, &verts[3], out[3].components);
+    BuildRotMatrixY(&mtx, angle);
+    ApplyMatrixSV(&mtx, &verts[0], projected[0].components);
+    ApplyMatrixSV(&mtx, &verts[1], projected[1].components);
+    ApplyMatrixSV(&mtx, &verts[2], projected[2].components);
+    ApplyMatrixSV(&mtx, &verts[3], projected[3].components);
 
     {
         s16 x0;
@@ -210,14 +155,14 @@ void FlipCourseCard(s32 *p0, s32 *p1, s32 *p2) {
         s16 x3;
         s16 y3;
 
-        x0 = out[0].position.x;
-        x1 = out[1].position.x;
-        x2 = out[2].position.x;
-        x3 = out[3].position.x;
-        y0 = out[0].position.y;
-        y1 = out[1].position.y;
-        y2 = out[2].position.y;
-        y3 = out[3].position.y;
+        x0 = projected[0].position.x;
+        x1 = projected[1].position.x;
+        x2 = projected[2].position.x;
+        x3 = projected[3].position.x;
+        y0 = projected[0].position.y;
+        y1 = projected[1].position.y;
+        y2 = projected[2].position.y;
+        y3 = projected[3].position.y;
 
         x0 += 0xE4;
         y0 += 0x58;
@@ -228,23 +173,22 @@ void FlipCourseCard(s32 *p0, s32 *p1, s32 *p2) {
         y3 += 0x58;
         x1 += 0xE4;
 
-        GameDrawTexturedQuad(scratch2,
+        GameDrawTexturedQuad(ot,
             x0, y0, x1, y1, x2, y2, x3, y3,
             0xA0, 0x70, 0xDF, 0x70, 0xA0, 0xBF, 0xDF, 0xBF,
             0x7F, 0x7F, 0x7F,
-            depth,
+            clut,
             0, 0,
             0x1C);
     }
 }
 
-void DrawTimeAttackPlate(s32 stepArg) {
-    void *scratch = SCRATCH_OT_BASE;
-    s32 step = stepArg;
+s32 DrawTimeAttackPlate(s32 step) {
+    void *ot = SCRATCH_OT_BASE;
+    s32 progress;
     s32 value;
-    s32 renderValue;
-    s32 y0;
-    s16 y1;
+    s16 top;
+    s16 bottom;
 
     if (step == 0) {
         g_TimeAttackPlateProgress = 0;
@@ -259,43 +203,20 @@ void DrawTimeAttackPlate(s32 stepArg) {
         }
     }
 
-    renderValue = g_TimeAttackPlateProgress;
-    y0 = 0xD7;
-    if (renderValue != 0) {
-        y0 = (s16)(y0 - renderValue);
-        y1 = (s16)(renderValue + 0xD8);
-        GameDrawTexturedQuad(
-            scratch,
-            0x4C,
-            y0,
-            0x7C,
-            y0,
-            0x4C,
-            y1,
-            0x7C,
-            y1,
-            0xCC,
-            0x38,
-            0xFC,
-            0x38,
-            0xCC,
-            0x50,
-            0xFC,
-            0x50,
-            0,
-            0,
-            0,
-            0x20F,
-            1,
-            0,
-            0x1C);
+    progress = g_TimeAttackPlateProgress;
+    if (progress != 0) {
+        top = 0xD7 - progress;
+        bottom = progress + 0xD8;
+        GameDrawTexturedQuad(ot,
+            0x4C, top, 0x7C, top, 0x4C, bottom, 0x7C, bottom,
+            0xCC, 0x38, 0xFC, 0x38, 0xCC, 0x50, 0xFC, 0x50,
+            0, 0, 0, 0x20F, 1, 0, 0x1C);
     }
 
     if (step > 0) {
         value = g_TimeAttackPlateProgress + step;
         g_TimeAttackPlateProgress = value;
         if (value >= 0xD) {
-            __asm__ volatile("" ::);
             g_TimeAttackPlateProgress = 0xC;
         }
     }
@@ -313,23 +234,15 @@ void InitMenuLighting(void) {
 }
 
 void InitMenuMode(void) {
-    GameRaceProgress *p;
     s32 *scratch;
 
     SetDispMask(0);
     g_MirrorMode = 0;
-    p = g_RaceProgress;
-    {
-        s32 t0 = p->course;
-        s32 t1 = p->carIndex;
-        s32 t2 = p->classIndex;
-        s32 t3 = p->money.value;
-        g_FrameSyncThreshold = 0x80;
-        g_CourseIndex = t0;
-        g_PlayerCarIndex = t1;
-        g_GrandPrixClass = t2;
-        g_PlayerMoney = t3;
-    }
+    g_CourseIndex = g_RaceProgress->course;
+    g_PlayerCarIndex = g_RaceProgress->carIndex;
+    g_GrandPrixClass = g_RaceProgress->classIndex;
+    g_PlayerMoney = g_RaceProgress->money.value;
+    g_FrameSyncThreshold = 0x80;
     InitRenderState(1);
 
     SetupDisplay480(0, 0, 0);
@@ -340,7 +253,7 @@ void InitMenuMode(void) {
     } else {
         g_GrandPrixSeries = g_RaceProgress->money.half[0];
     }
-    g_CourseIndex = (g_GrandPrixSeries << 2) | g_CourseIndex;
+    g_CourseIndex |= g_GrandPrixSeries << 2;
     InitMenuLighting();
 
     scratch = &SCRATCH_PRIM_CURSOR_WORD;
@@ -419,17 +332,13 @@ void InitMenuMode(void) {
 /* Counts the enabled entries of g_CarTable. */
 s32 CountOwnedCars(void) {
     s32 count = 0;
-    s32 i = 0;
-    CarEntry *entries = g_CarTable;
-    s32 flag;
+    s32 car;
 
-    do {
-        flag = entries[i].enabled;
-        if (flag != 0) {
+    for (car = 0; car < 13; car++) {
+        if (g_CarTable[car].enabled != 0) {
             count++;
         }
-        i++;
-    } while (i < 0xD);
+    }
 
     return count;
 }

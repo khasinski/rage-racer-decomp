@@ -13,120 +13,56 @@
 #include "game/vector.h"
 #include "psyq/gte.h"
 
-
-static inline void ClearScratchRenderMode3DF68(void) {
-    SCRATCH_ENV_MODE4 = 0;
-}
-
 void DrawStaticScenery(s32 shifted) {
-    Matrix mtx;
-    Vec4 state;
-    s32 wordIndex;
-    s32 bitIndex;
-    s32 value;
-    u32 *visibility;
-    u32 *wordPtr;
-    VisibilityMaskAddress visibilityAddress;
-    s32 bit;
-    s32 visible;
-    s16 drawArg;
-    s32 frameValue;
+    Matrix rotation;
+    Vec4 position;
 
-    state = g_StaticSceneryPos;
-
+    position = g_StaticSceneryPos[0];
     if (shifted != 0) {
-        state.z += 0x5000;
+        position.z += 0x5000;
     }
-
-    wordIndex = state.z + 0x400;
-    if (wordIndex < 0) {
-        wordIndex = state.z + 0xBFF;
-    }
-    wordIndex >>= 11;
-
-    value = state.x;
-    visibility = g_VisibleCellMask;
-    bit = value + 0x400;
-    visibilityAddress.pointer = visibility;
-    visibilityAddress.value = (wordIndex << 2) + visibilityAddress.value;
-    wordPtr = visibilityAddress.pointer;
-    if (bit < 0) {
-        bit = value + 0xBFF;
-    }
-    bitIndex = bit >> 11;
-    visible = 1 << bitIndex;
-    visible &= *wordPtr;
-
-    if (visible != 0) {
-        BuildRotMatrixY(&mtx, g_StaticSceneryYaw);
-        MulMatrix2(SCRATCH_VIEW_MATRIX_GTE, &mtx);
-
+    if (g_VisibleCellMask[(position.z + 0x400) / 0x800] & (1 << (position.x + 0x400) / 0x800)) {
+        BuildRotMatrixY(&rotation, g_StaticSceneryYaw);
+        MulMatrix2(SCRATCH_VIEW_MATRIX_GTE, &rotation);
         if (g_IsEnvironmentMode4 != 0) {
-            SetGteObjectMatrix(SCRATCH_OBJECT_MATRIX_WORK, &state, &mtx);
-            frameValue = g_CourseModelCount;
-            ClearScratchRenderMode3DF68();
-            drawArg = 1;
-            if (frameValue >= 0x3B) {
-                drawArg = 0x3A;
-            }
-            SubmitCourseModel(SCRATCHPAD, drawArg);
+            SetGteObjectMatrix(SCRATCH_OBJECT_MATRIX_WORK, &position, &rotation);
+            SCRATCH_ENV_MODE4 = 0;
+            SubmitCourseModel(SCRATCHPAD, g_CourseModelCount > 0x3A ? 0x3A : 1);
         } else {
-            SetGteObjectMatrix(SCRATCH_OBJECT_MATRIX_WORK, &state, &mtx);
-            frameValue = g_CourseModelCount;
-            ClearScratchRenderMode3DF68();
-            drawArg = 1;
-            if (frameValue >= 0x3A) {
-                drawArg = 0x39;
-            }
-            SubmitCourseModel2(SCRATCHPAD, drawArg);
+            SetGteObjectMatrix(SCRATCH_OBJECT_MATRIX_WORK, &position, &rotation);
+            SCRATCH_ENV_MODE4 = 0;
+            SubmitCourseModel2(SCRATCHPAD, g_CourseModelCount > 0x39 ? 0x39 : 1);
         }
     }
 }
 
 void DrawHighClassScenery(void) {
-    Matrix mtx;
-    s32 pad[4];
-    s32 *state;
-    s32 drawArg;
+    Matrix rotation;
+    Vec4 unused;
+    
 
-    (void)pad;
-    state = &g_HighClassSceneryYaw;
-    BuildRotMatrixY(&mtx, state[0]);
-    MulMatrix2(SCRATCH_VIEW_MATRIX_GTE, &mtx);
-
+    BuildRotMatrixY(&rotation, g_StaticSceneryPos[1].w);
+    MulMatrix2(SCRATCH_VIEW_MATRIX_GTE, &rotation);
     if (g_IsEnvironmentMode4 != 0) {
-        SetGteObjectMatrix(SCRATCH_OBJECT_MATRIX_WORK, state - 3, &mtx);
+        SetGteObjectMatrix(SCRATCH_OBJECT_MATRIX_WORK, &g_StaticSceneryPos[1], &rotation);
         SCRATCH_ENV_MODE4 = 0x10000;
-        drawArg = 1;
-        if (g_CourseModelCount >= 0x40) {
-            drawArg = 0x3F;
-        }
-        SubmitCourseModel(SCRATCHPAD, drawArg);
+        SubmitCourseModel(SCRATCHPAD, g_CourseModelCount > 0x3F ? 0x3F : 1);
     } else {
-        SetGteObjectMatrix(SCRATCH_OBJECT_MATRIX_WORK, state - 3, &mtx);
+        SetGteObjectMatrix(SCRATCH_OBJECT_MATRIX_WORK, &g_StaticSceneryPos[1], &rotation);
         SCRATCH_ENV_MODE4 = 0;
-        drawArg = 1;
-        if (g_CourseModelCount >= 0x40) {
-            drawArg = 0x3F;
-        }
-        SubmitCourseModel2(SCRATCHPAD, drawArg);
+        SubmitCourseModel2(SCRATCHPAD, g_CourseModelCount > 0x3F ? 0x3F : 1);
     }
 }
 
 void DrawCourseScenery(s32 course, s32 timer, s32 animate) {
-    s32 mode = course;
-    s32 value = timer;
-    s32 flag = animate;
-
-    DrawAnimatedScenery(value, 0);
-
+    DrawAnimatedScenery(timer, 0);
     if (g_GrandPrixClass == 5) {
-        flag = 0;
+        animate = 0;
     }
 
-    switch (mode) {
+    switch (course) {
     case 0:
-        DrawSpinningScenery(value, flag);
+        DrawSpinningScenery(timer, animate);
         if (g_GrandPrixClass >= 4) {
             DrawHighClassScenery();
         }
@@ -134,16 +70,16 @@ void DrawCourseScenery(s32 course, s32 timer, s32 animate) {
         break;
     case 1:
         if (g_GrandPrixClass >= 2) {
-            DrawSpinningScenery(value, flag);
+            DrawSpinningScenery(timer, animate);
         }
-        if (flag != 0) {
+        if (animate != 0) {
             UpdateShuttleScenery(0);
         }
         DrawShuttleScenery(0);
         DrawStaticScenery(0);
         break;
     case 2:
-        if (flag != 0) {
+        if (animate != 0) {
             UpdateShuttleScenery(0);
             UpdateShuttleScenery(1);
         }
@@ -152,29 +88,21 @@ void DrawCourseScenery(s32 course, s32 timer, s32 animate) {
         DrawStaticScenery(0);
         break;
     case 3:
-        DrawAnimatedScenery(value, 1);
+        DrawAnimatedScenery(timer, 1);
         DrawStaticScenery(1);
-        break;
-    default:
         break;
     }
 }
 
 void DrawCourseScenery2(s32 timer, s32 animate) {
-    s32 value = timer;
-    s32 flag = animate;
-    s32 mode;
-
     if (g_GrandPrixClass == 5) {
-        flag = 0;
+        animate = 0;
     }
+    DrawAnimatedScenery2(timer, 0, g_SceneId == 0x11, animate);
 
-    DrawAnimatedScenery2(value, 0, g_SceneId == 0x11, flag);
-
-    mode = g_CourseIndex & 3;
-    switch (mode) {
+    switch (g_CourseIndex & 3) {
     case 0:
-        DrawSpinningScenery(value, flag);
+        DrawSpinningScenery(timer, animate);
         if (g_GrandPrixClass >= 4) {
             DrawHighClassScenery();
         }
@@ -182,16 +110,16 @@ void DrawCourseScenery2(s32 timer, s32 animate) {
         break;
     case 1:
         if (g_GrandPrixClass >= 2) {
-            DrawSpinningScenery(value, flag);
+            DrawSpinningScenery(timer, animate);
         }
-        if (flag != 0) {
+        if (animate != 0) {
             UpdateShuttleScenery(0);
         }
         DrawShuttleScenery(0);
         DrawStaticScenery(0);
         break;
     case 2:
-        if (flag != 0) {
+        if (animate != 0) {
             UpdateShuttleScenery(0);
             UpdateShuttleScenery(1);
         }
@@ -200,53 +128,28 @@ void DrawCourseScenery2(s32 timer, s32 animate) {
         DrawStaticScenery(0);
         break;
     case 3:
-        DrawAnimatedScenery2(value, 1, g_SceneId == 0x11, flag);
+        DrawAnimatedScenery2(timer, 1, g_SceneId == 0x11, animate);
         DrawStaticScenery(1);
-        break;
-    default:
         break;
     }
 }
 
-
 void SeedFlybyScenery(void) {
-    SceneryMotionData *data;
-    FlybySceneryState *out;
-    s32 count;
-    s16 value;
-    s32 index;
-    s32 cmp;
-    s32 scene0;
-    s32 scene1;
-    s32 recordIndex;
+    SceneryMotionData *data = g_FlybySceneryData;
+    FlybySceneryState *state = &g_FlybyScenery;
 
-    data = g_FlybySceneryData;
-    out = &g_FlybyScenery;
-    index = Random15();
-    count = g_LapCount;
-    value = index % count;
-    value++;
-    out->lap = value;
-    value = (s16)value;
-
-    if (value <= 0) {
-        out->lap = (u16)g_LapCount - 1;
-    } else {
-        cmp = count < value;
-        if (cmp != 0) {
-            out->lap = (u16)g_LapCount;
-        }
+    state->lap = Random15() % g_LapCount + 1;
+    if (state->lap <= 0) {
+        state->lap = g_LapCount - 1;
+    } else if (state->lap > g_LapCount) {
+        state->lap = g_LapCount;
     }
 
-    scene0 = g_RaceSeries;
-    out->soundEnabled = 1;
-    scene1 = g_RaceSeries;
-    out->timer = 0;
-
-    out->position = (scene0 + data->start)->position;
-    recordIndex = (scene1 + data->firstKeyframe)[0][0];
-    out->volume = 0;
-    g_FlybySceneryKeyframe = &data->keyframes[recordIndex];
+    state->timer = 0;
+    state->soundEnabled = 1;
+    state->position = (data->start + g_RaceSeries)->position;
+    g_FlybySceneryKeyframe = &data->keyframes[*data->firstKeyframe[g_RaceSeries]];
+    state->volume = 0;
 }
 
 /*

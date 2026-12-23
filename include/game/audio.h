@@ -156,10 +156,6 @@ typedef struct EngineSoundState {
     s32 bank;
     s32 extraVabLoaded;
     s32 maxRpm;
-    /* ForceSoundSlotVoicePlayback keeps this member's address in a saved
-     * register. Its base[-4], base[-3], and base[6] accesses are position,
-     * bank, and volumeScale; spelling them as members changes that register's
-     * base and breaks the original instruction stream. */
     s32 slotActive[6];
     s32 volumeScale;
 } EngineSoundState;
@@ -209,6 +205,12 @@ extern const SoundCueParams g_SoundCueParams[];
 extern const SoundCueParams g_SoundCueParams2[];
 extern s32 g_SpecialCueVoiceA;
 extern s32 g_SpecialCueVoiceB;
+/* The two hardware voices a cue was last started on, as one record. */
+typedef struct SpecialCueVoices {
+    s32 first;
+    s32 second;
+} SpecialCueVoices;
+#define g_SpecialCueVoices (*(SpecialCueVoices *)&g_SpecialCueVoiceA)
 extern const s32 g_SpecialVoiceBits[];
 extern s32 g_StereoOutput;
 extern VabSlotVoice g_VabSlotVoices[10];

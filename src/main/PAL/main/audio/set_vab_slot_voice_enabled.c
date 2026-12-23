@@ -4,23 +4,15 @@
 #include "psyq/snd.h"
 
 void SetVabSlotVoiceEnabled(s32 voice, s32 enabled, s32 vabSlot) {
-    s32 *state;
-
     if (enabled != 0) {
-        s32 *base = g_EngineSoundState.slotActive;
-
-        state = base + voice;
-        if (*state == 0) {
+        if (g_EngineSoundState.slotActive[voice] == 0) {
             StartVabSlotVoice(voice, 0, (s16)vabSlot);
-            *state = 1;
+            g_EngineSoundState.slotActive[voice] = 1;
         }
     } else {
-        s32 *base = g_EngineSoundState.slotActive;
-
-        state = base + voice;
-        if (*state != 0) {
+        if (g_EngineSoundState.slotActive[voice] != 0) {
             StopDirectVoice(voice);
-            *state = 0;
+            g_EngineSoundState.slotActive[voice] = 0;
         }
     }
 }

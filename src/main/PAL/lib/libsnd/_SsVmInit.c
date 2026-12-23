@@ -1,92 +1,50 @@
 #include "psyq/snd.h"
 
 #define SND_CURRENT_VOICE_QUALIFIER volatile
-#define SND_KEY_ON_QUALIFIER volatile
-#define SND_KEY_OFF_QUALIFIER volatile
-#define SND_VOICE_COUNT_QUALIFIER volatile
 #include "psyq/snd_internal.h"
 
 void _SsVmInit(int voices) {
-    register long i asm("$8");
-    long ff;
-    long one;
-    register long index asm("$4");
-    long offset;
-    long shifted;
-    u_long lowMask;
-    register u_long highMask asm("$6");
-    register u_long lowBits asm("$3");
-    long next;
+    short i;
+    short offset;
+    u_short voice;
+    u_short lowMask;
+    u_short highMask;
     volatile u_short *spu;
-    u_long bits;
 
-    i = 0;
-    if (g_SndVoiceCount != 0) {
-        ff = 0xFF;
-        one = 1;
-        do {
-            index = (short)i;
-            offset = index * 0x34;
-            lowBits = 0x18;
-            shifted = index << 19;
-            *(short *)&((u_char *)g_SndVoiceState + 2)[offset] = lowBits;
-            *(short *)((u_char *)g_SndVoiceState + offset) = ff;
-            ((u_char *)g_SndVoiceState + 27)[offset] = 0;
-            *(short *)&((u_char *)g_SndVoiceState + 4)[offset] = 0;
-            *(short *)&((u_char *)g_SndVoiceState + 6)[offset] = 0;
-            *(short *)&((u_char *)g_SndVoiceState + 14)[offset] = ff;
-            *(short *)&((u_char *)g_SndVoiceState + 16)[offset] = 0;
-            *(short *)&((u_char *)g_SndVoiceState + 18)[offset] = 0;
-            *(short *)&((u_char *)g_SndVoiceState + 20)[offset] = ff;
+    for (i = 0; i < g_SndVoiceCount; i++) {
+        g_SndVoiceState[i].age = 0x18;
+        g_SndVoiceState[i].vag = 0xFF;
+        g_SndVoiceState[i].active = 0;
+        g_SndVoiceState[i].pitch = 0;
+        g_SndVoiceState[i].env = 0;
+        g_SndVoiceState[i].seq_sep = 0xFF;
+        g_SndVoiceState[i].program_index = 0;
+        g_SndVoiceState[i].program = 0;
+        g_SndVoiceState[i].tone = 0xFF;
+        offset = i * 8;
+        spu = (volatile u_short *)g_SndSpuRegs + offset;
+        spu[3] = 0x200;
+        spu[2] = 0x1000;
+        spu[4] = 0x80FF;
+        spu[0] = 0;
+        spu[1] = 0;
+        spu[5] = 0x4000;
 
-            shifted = shifted >> 15;
-            spu = (volatile u_short *)(shifted + (long)g_SndSpuRegs);
-            spu[3] = 0x200;
-            spu[2] = 0x1000;
-            spu[4] = 0x80FF;
-            spu[0] = 0;
-            spu[1] = 0;
-            spu[5] = 0x4000;
-
-            g_SndCurrentVoice = i;
-            lowBits = (u_short)g_SndCurrentVoice;
-            /* This barrier is load-bearing: it hides the halfword load, whose
-             * known-zero high bits would otherwise let gcc drop the mask. */
-            asm("" : "=r"(lowBits) : "0"(lowBits));
-            index = lowBits & 0xFFFF;
-            if ((u_long)index < 0x10) {
-                lowMask = one << index;
-                highMask = 0;
-            } else {
-                lowMask = 0;
-                offset = index - 0x10;
-                highMask = one << offset;
-            }
-
-            next = i + 1;
-            i = next;
-            lowBits &= 0xFFFF;
-            offset = lowBits * 0x34;
-            ((u_char *)g_SndVoiceState + 27)[offset] = 0;
-            lowBits = g_SndKeyOffLow;
-            index = g_SndKeyOffHigh;
-            __asm__ volatile("" ::);
-            next <<= 16;
-            *(short *)&((u_char *)g_SndVoiceState + 4)[offset] = 0;
-            *(short *)((u_char *)g_SndVoiceState + offset) = 0;
-
-            bits = g_SndKeyOnLow;
-            /* These barriers are load-bearing. Without them `combine` folds the
-             * single-use `zero_extend(mem)` that defines the second operand into
-             * the `ior`, tripping its "complex expression first" rule and
-             * swapping the operands; retail keeps the written mask-first order. */
-            lowBits = lowMask | lowBits;
-            g_SndKeyOffLow = lowBits;
-            g_SndKeyOnLow = bits & ~lowBits;
-            bits = g_SndKeyOnHigh;
-            index = highMask | index;
-            g_SndKeyOffHigh = index;
-            g_SndKeyOnHigh = bits & ~index;
-        } while ((next >> 16) < g_SndVoiceCount);
+        g_SndCurrentVoice = i;
+        voice = g_SndCurrentVoice;
+        if (voice < 16) {
+            lowMask = 1 << voice;
+            highMask = 0;
+        } else {
+            lowMask = 0;
+            highMask = 1 << (voice - 16);
+        }
+        g_SndVoiceState[voice].active = 0;
+        g_SndVoiceState[voice].pitch = 0;
+        g_SndVoiceState[voice].vag = 0;
+        g_SndKeyOffLow |= lowMask;
+        g_SndKeyOffHigh |= highMask;
+        g_SndKeyOnLow &= ~g_SndKeyOffLow;
+        g_SndKeyOnHigh &= ~g_SndKeyOffHigh;
     }
 }

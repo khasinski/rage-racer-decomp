@@ -45,17 +45,24 @@ typedef union GameEnvironmentColors {
     struct {
         s16 fogEnabled;
         GameEnvColorSlot slots[9];
+        s16 lerpFrame;
+        s16 lerpDuration;
+        s16 mode;
+        s16 spareLerp;
+        s16 spareFrom;
+        s16 spareTo;
     } fields;
     u32 fogColorWord;
 } GameEnvironmentColors;
 
-/* The fields occupy the retail symbol's exact 0x6E bytes. The word overlay
- * raises the C union's alignment and rounds sizeof to 0x70; this type is never
+/* The interpolation state follows the slots; its fields also have symbols of
+ * their own (g_EnvLerpFrame to g_EnvSpareTo). The word overlay raises the C
+ * union's alignment and rounds sizeof to 0x7C; this type is never
  * used as an array or to allocate the assembly-owned BSS object. */
 typedef char GameEnvironmentColorsPayloadSizeCheck[
-    sizeof(((GameEnvironmentColors *)0)->fields) == 0x6E ? 1 : -1];
+    sizeof(((GameEnvironmentColors *)0)->fields) == 0x7A ? 1 : -1];
 typedef char GameEnvironmentColorsOverlaySizeCheck[
-    sizeof(GameEnvironmentColors) == 0x70 ? 1 : -1];
+    sizeof(GameEnvironmentColors) == 0x7C ? 1 : -1];
 
 extern GameEnvironmentColors g_EnvironmentColors;
 

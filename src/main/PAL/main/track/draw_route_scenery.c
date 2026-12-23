@@ -9,79 +9,42 @@
 #include "psyq/gte.h"
 
 void DrawRouteScenery(void) {
-    Matrix mtx0;
-    Matrix mtx1;
-    Matrix *mtx1Ptr;
-    s32 frameValue;
-    s32 drawId;
+    Matrix yaw;
+    Matrix tilt;
 
-    BuildRotMatrixY(&mtx0, 0x800 - g_RouteSceneryRotY);
-    mtx1Ptr = &mtx1;
-    BuildRotMatrixX(mtx1Ptr, g_RouteSceneryRotX);
-    MulMatrix2(&mtx0, mtx1Ptr);
-    MulMatrix2(SCRATCH_VIEW_MATRIX_GTE, mtx1Ptr);
-    BuildRotMatrixZ(&mtx0, g_RouteSceneryRotZ);
-    MulMatrix2(mtx1Ptr, &mtx0);
+    BuildRotMatrixY(&yaw, 0x800 - g_RouteScenery.rotationY);
+    BuildRotMatrixX(&tilt, g_RouteScenery.rotationX);
+    MulMatrix2(&yaw, &tilt);
+    MulMatrix2(SCRATCH_VIEW_MATRIX_GTE, &tilt);
+    BuildRotMatrixZ(&yaw, g_RouteScenery.rotationZ);
+    MulMatrix2(&tilt, &yaw);
     SelectModelBank(1);
-    SetGteObjectMatrix(SCRATCH_OBJECT_MATRIX_WORK, &g_RouteSceneryX, &mtx0);
-    frameValue = g_ModelBankCount;
+    SetGteObjectMatrix(SCRATCH_OBJECT_MATRIX_WORK, &g_RouteScenery.position, &yaw);
     SCRATCH_ENV_MODE4 = 0;
-    drawId = 1;
-    if (frameValue >= 0x26) {
-        drawId = 0x25;
-    }
-    SubmitModel(SCRATCHPAD, drawId);
+    SubmitModel(SCRATCHPAD, g_ModelBankCount > 0x25 ? 0x25 : 1);
 }
 
 void InitShuttleScenery(void) {
-    GameShuttleScenery *state;
-    s32 index;
-    s32 value;
-    s32 v1;
-    AssetAddress angleAddress;
+    GameShuttleScenery *entry = &g_ShuttleScenery[0];
 
-    state = &g_ShuttleScenery[0];
     if ((g_CourseIndex & 3) == 2) {
         g_ShuttleScenery[1].pathIndex = 2;
-        g_ShuttleScenery[1].position = g_ShuttlePath2Points.endpoint[0];
-
-        index = g_ShuttleScenery[1].pathIndex;
-        g_ShuttleScenery[1].angleX = g_ShuttlePathAngles[index].vx;
-        g_ShuttleScenery[1].angleY = g_ShuttlePathAngles[index].vy;
-        value = g_ShuttlePathAngles[index].vz;
+        g_ShuttleScenery[1].position = g_ShuttlePathPoints[2].endpoint[0];
+        g_ShuttleScenery[1].angleX = g_ShuttlePathAngles[g_ShuttleScenery[1].pathIndex].vx;
+        g_ShuttleScenery[1].angleY = g_ShuttlePathAngles[g_ShuttleScenery[1].pathIndex].vy;
+        g_ShuttleScenery[1].angleZ = g_ShuttlePathAngles[g_ShuttleScenery[1].pathIndex].vz;
         g_ShuttleScenery[1].startEndpoint = 0;
         g_ShuttleScenery[1].travelStep = 0;
-        g_ShuttleScenery[1].angleZ = value;
-        v1 = g_ShuttlePathDwellMax[index];
-        state->pathIndex = 1;
-        g_ShuttleScenery[1].dwellCounter = v1;
+        g_ShuttleScenery[1].dwellCounter = g_ShuttlePathDwellMax[g_ShuttleScenery[1].pathIndex];
+        entry->pathIndex = 1;
     } else {
-
-    state->pathIndex = 0;
+        entry->pathIndex = 0;
     }
-    state->position = g_ShuttlePathPoints[state->pathIndex].endpoint[0];
-    value = state->pathIndex;
-    value <<= 3;
-    angleAddress.pointer = g_ShuttlePathAngles;
-    angleAddress.bytes += value;
-    v1 = angleAddress.shortVector->vx;
-    asm("" ::: "memory");
-    value = state->pathIndex;
-    value <<= 3;
-    state->angleX = v1;
-    angleAddress.pointer = g_ShuttlePathAngles;
-    angleAddress.bytes += value;
-    v1 = angleAddress.shortVector->vy;
-    value = state->pathIndex;
-    value <<= 3;
-    state->angleY = v1;
-    angleAddress.pointer = g_ShuttlePathAngles;
-    angleAddress.bytes += value;
-    v1 = angleAddress.shortVector->vz;
-    value = state->pathIndex;
-    state->startEndpoint = 0;
-    state->travelStep = 0;
-    state->angleZ = v1;
-    value = g_ShuttlePathDwellMax[value];
-    state->dwellCounter = value;
+    entry->position = g_ShuttlePathPoints[entry->pathIndex].endpoint[0];
+    entry->angleX = g_ShuttlePathAngles[entry->pathIndex].vx;
+    entry->angleY = g_ShuttlePathAngles[entry->pathIndex].vy;
+    entry->angleZ = g_ShuttlePathAngles[entry->pathIndex].vz;
+    entry->startEndpoint = 0;
+    entry->travelStep = 0;
+    entry->dwellCounter = g_ShuttlePathDwellMax[entry->pathIndex];
 }

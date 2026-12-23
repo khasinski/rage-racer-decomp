@@ -188,36 +188,21 @@ class RegionalSourceLayoutTest(unittest.TestCase):
 
 
 class RegionalCoverageManifestTest(unittest.TestCase):
-    def test_every_regional_text_range_has_source(self):
-        asm_segment = re.compile(r"\[0x([0-9A-Fa-f]+),\s*asm,")
-        for version in ("USA", "JAP10", "JAP11"):
+    def test_every_text_range_has_source(self):
+        for version in ("PAL", "USA", "JAP10", "JAP11", "DEMO"):
             with self.subTest(version=version):
-                config_dir = ROOT / "configs" / version
-                report = json.loads((config_dir / "portable_text.json").read_text())
-                text_start = int(report["text_start"], 16)
-                text_end = int(report["text_end"], 16)
-
-                self.assertEqual(report["source_coverage_percent"], 100.0)
-                self.assertEqual(report["source_text_bytes"], text_end - text_start)
+                document = yaml.safe_load(
+                    (ROOT / "configs" / version / "main.yaml").read_text()
+                )
+                main = next(segment for segment in document["segments"]
+                            if isinstance(segment, dict) and segment.get("name") == "main")
+                units = [sub for sub in main["subsegments"]
+                         if isinstance(sub, list) and len(sub) >= 3]
+                self.assertEqual([sub for sub in units if sub[1] == "asm"], [])
+                sources = {sub[2] for sub in units if sub[1] in ("c", ".data", ".rodata")}
                 self.assertEqual(
-                    report["source_units"],
-                    report["portable_units"] + report["regional_units"],
-                )
-
-                regional = json.loads(
-                    (config_dir / "regional_text_units.json").read_text()
-                )
-                for unit in [*report["selected"], *regional]:
-                    stem = ROOT / "src" / "main" / unit["path"]
-                    sources = [stem.with_suffix(".c"), stem.with_suffix(".s")]
-                    self.assertTrue(
-                        any(source.is_file() for source in sources),
-                        " or ".join(str(source) for source in sources),
-                    )
-
-                for match in asm_segment.finditer((config_dir / "main.yaml").read_text()):
-                    address = int(match.group(1), 16)
-                    self.assertFalse(text_start <= address < text_end)
+                    sorted(path for path in sources
+                           if not (ROOT / "src/main" / f"{path}.c").is_file()), [])
 
     def test_sources_do_not_include_other_c_files(self):
         offenders = []
@@ -248,7 +233,7 @@ class RegionalDataLayoutTest(unittest.TestCase):
 
                 data = next(sub for sub in subsegments
                             if isinstance(sub, list) and sub[0] == data_start)
-                self.assertEqual(data[1], "data")
+                self.assertIn(data[1], ("data", ".data"))
 
                 bss = next(sub for sub in subsegments
                            if isinstance(sub, dict) and sub.get("type") == "bss")

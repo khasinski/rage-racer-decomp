@@ -7,31 +7,16 @@
 #include "psyq/gte.h"
 
 void DrawSpinningScenery(s32 timer, s32 animate) {
-    s16 yawMatrix[16];
-    s16 objectMatrix[16];
-    s32 frame = timer;
-    s32 update = animate;
-    s16 *dst;
-    u16 *delta;
-    u16 *deltaBase;
-    s16 *work = objectMatrix;
-    register s16 *base asm("$21");
-    s32 offset;
-    s32 end;
+    Matrix yaw;
+    Matrix spin;
+    s32 busyCourse;
     s32 start;
-    s16 loopIndex;
-    s32 limit;
-    s32 active;
-    s32 activeValue;
-    s32 frameMask;
-    SpinningSceneryDataAddress dataAddress;
-    ShortPointer cursorAddress;
-    ShortPointer endAddress;
+    s32 end;
+    s32 i;
+    s32 model;
 
-    activeValue = g_CourseIndex;
-    active = activeValue & 3;
-    active = active != 0;
-    if (active) {
+    busyCourse = (g_CourseIndex & 3) != 0;
+    if (busyCourse) {
         start = 1;
         end = 4;
     } else {
@@ -39,48 +24,22 @@ void DrawSpinningScenery(s32 timer, s32 animate) {
         end = 1;
     }
 
-    loopIndex = start;
-    if (loopIndex < end) {
-        deltaBase = g_SpinningSceneryRate;
-        delta = &deltaBase[active];
-        work = objectMatrix;
-        base = g_SpinningSceneryAngle;
-        dst = &base[loopIndex];
-        offset = loopIndex * 0x10;
+    for (i = start; i < end; i++) {
+        if (animate) {
+            g_SpinningSceneryAngle[i] += g_SpinningSceneryRate[busyCourse];
+        }
+        g_SpinningSceneryAngle[i] &= 0xFFF;
 
-        do {
-            if (update != 0) {
-                *dst += *delta;
-            }
-            *dst &= 0xFFF;
-
-            dataAddress.orientationPointer = g_SpinningSceneryYaw;
-            dataAddress.bytes += offset;
-            BuildRotMatrixY(yawMatrix, dataAddress.orientationPointer->yaw);
-            MulMatrix2(SCRATCH_VIEW_MATRIX_GTE, yawMatrix);
-            BuildRotMatrixZ(work, *dst);
-            MulMatrix2(yawMatrix, work);
-            dataAddress.positionPointer = g_SpinningSceneryPos;
-            dataAddress.bytes += offset;
-            SetGteObjectMatrix(SCRATCH_OBJECT_MATRIX_WORK, dataAddress.positionPointer, work);
-
-            SCRATCH_ENV_MODE4 = 0;
-            limit = 1;
-            if (g_CourseModelCount >= 0x3F) {
-                limit = 0x3E;
-            }
-            SubmitCourseModel2(SCRATCHPAD, limit);
-
-            dst++;
-            offset += 0x10;
-            cursorAddress.pointer = dst;
-            endAddress.pointer = base;
-            endAddress.value = (end * 2) + endAddress.value;
-        } while (cursorAddress.value < endAddress.value);
+        BuildRotMatrixY(&yaw, g_SpinningSceneryYaw[i].yaw);
+        MulMatrix2(SCRATCH_VIEW_MATRIX_GTE, &yaw);
+        BuildRotMatrixZ(&spin, g_SpinningSceneryAngle[i]);
+        MulMatrix2(&yaw, &spin);
+        SetGteObjectMatrix(SCRATCH_OBJECT_MATRIX_WORK, &g_SpinningSceneryPos[i], &spin);
+        SCRATCH_ENV_MODE4 = 0;
+        SubmitCourseModel2(SCRATCHPAD, g_CourseModelCount > 0x3E ? 0x3E : 1);
     }
 
-    frameMask = frame & 0x1FF;
-    if ((frameMask == 0) && (update != 0)) {
+    if ((timer & 0x1FF) == 0 && animate) {
         g_SpinningSceneryRate[0] = Random15() & 0x1F;
         g_SpinningSceneryRate[1] = Random15() & 0x3F;
     }

@@ -2,27 +2,27 @@
   {
     "start": "0x1518C",
     "end": "0x15378",
-    "path": "JAP10/main/menu/screen_adjust_update"
+    "path": "PAL/main/menu/screen_adjust_update"
   },
   {
     "start": "0x4EC6C",
     "end": "0x4EEA0",
-    "path": "JAP10/main/save/save_header"
+    "path": "PAL/main/save/save_header"
   },
   {
     "start": "0x4FB38",
     "end": "0x501F4",
-    "path": "JAP11/main/save/memory_card_io"
+    "path": "PAL/main/save/memory_card_io"
   },
   {
     "start": "0xEF60",
     "end": "0xF1B0",
-    "path": "DEMO/main/race/replay_recording"
+    "path": "PAL/main/race/replay_recording"
   },
   {
     "start": "0xF1B0",
     "end": "0xFAB0",
-    "path": "DEMO/main/race/replay"
+    "path": "PAL/main/race/replay"
   },
   {
     "start": "0x17CC8",
@@ -32,7 +32,7 @@
   {
     "start": "0x11108",
     "end": "0x11320",
-    "path": "DEMO/main/save/save_defaults"
+    "path": "PAL/main/save/save_defaults"
   },
   {
     "start": "0x32DCC",
@@ -52,25 +52,25 @@
   {
     "start": "0x25D2C",
     "end": "0x26E70",
-    "path": "DEMO/main/race/race_scene"
+    "path": "PAL/main/race/race_scene"
   },
   {
     "start": "0x255F0",
     "end": "0x25D2C",
-    "path": "DEMO/main/race/update_lap_and_finish"
+    "path": "PAL/main/race/update_lap_and_finish"
   },
   {
     "start": "0x167A0",
     "end": "0x16EC0",
-    "path": "DEMO/main/race/prologue"
+    "path": "PAL/main/race/prologue"
   },
   {
     "start": "0x42354",
     "end": "0x445C0",
-    "path": "DEMO/main/menu/course_select",
+    "path": "PAL/main/menu/course_select",
     "rodata_start": "0x1A30",
     "rodata_end": "0x1A70",
-    "rodata_path": "DEMO/main/menu/course_select"
+    "rodata_path": "PAL/main/menu/course_select"
   },
   {
     "start": "0x445C0",
@@ -88,25 +88,25 @@
   {
     "start": "0xC160",
     "end": "0xD18C",
-    "path": "DEMO/main/menu/round_screen"
+    "path": "PAL/main/menu/round_screen"
   },
   {
     "start": "0x2AD44",
     "end": "0x2C148",
-    "path": "DEMO/main/car/race_car_update"
+    "path": "PAL/main/car/race_car_update"
   },
   {
     "start": "0x32E74",
     "end": "0x331B4",
-    "path": "DEMO/main/cd/cd_track_requests",
+    "path": "PAL/main/cd/cd_track_requests",
     "rodata_start": "0x1524",
     "rodata_end": "0x1544",
-    "rodata_path": "DEMO/main/cd/cd_track_requests"
+    "rodata_path": "PAL/main/cd/cd_track_requests"
   },
   {
     "start": "0x113A8",
     "end": "0x1187C",
-    "path": "DEMO/main/race/race_end_screens"
+    "path": "PAL/main/race/race_end_screens"
   },
   {
     "start": "0x526B8",

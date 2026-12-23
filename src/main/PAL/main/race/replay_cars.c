@@ -50,101 +50,70 @@ void UpdateReplayCars(void) {
 }
 
 s32 GetTrackZoneBlend(s32 position) {
-    TrackEventData *data;
-    s32 scene;
-    TrackZoneAddress first;
-    register TrackZoneAddress zone asm("$6");
-    s32 status;
-    s32 two;
+    TrackZone *zones;
+    s32 i;
     s32 start;
-    s32 finish;
-    s32 code;
-    u16 rawCode;
+    s32 end;
+    s32 status;
 
-    data = g_TrackEventData;
-    scene = g_RaceSeries;
-    first.pointer = data->zones;
-    if (scene != 0) {
+    zones = g_TrackEventData->zones;
+    if (g_RaceSeries != 0) {
         position = g_TrackLength - position;
     }
 
     status = 0;
-    two = 2;
-    zone.pointer = first.pointer;
     g_TrackZoneCode = 0;
     g_ReverbZoneDepth = 0;
     g_TrackZoneDark = 0;
 
-    do {
-    start = zone.pointer->start;
-    finish = zone.pointer->end;
-    if (start == -1) {
-        goto done;
+    for (i = 0; i < 20; i++) {
+        start = zones[i].start;
+        end = zones[i].end;
+        if (start == -1) {
+            break;
+        }
+        if (start < position && position < end) {
+            if (position < start + 0x100) {
+                status = 1;
+            } else if (end - 0x100 < position) {
+                status = 2;
+            } else {
+                status = 3;
+            }
+
+            g_TrackZoneCode = zones[i].code;
+            switch (g_TrackZoneCode) {
+            case 0:
+                g_TrackZoneDark = 3;
+                break;
+            case 2:
+                status = 4;
+                /* fall through */
+            case -3:
+                if (status == 2) {
+                    status = 3;
+                }
+                g_TrackZoneCode = 1;
+                break;
+            default:
+                if (g_TrackZoneCode < 0) {
+                    g_TrackZoneCode = -g_TrackZoneCode;
+                    status = 3;
+                }
+                break;
+            }
+            g_ReverbZoneDepth = zones[i].value;
+        }
+        if (status > 0) {
+            break;
+        }
     }
 
-    if ((start < position) && (position < finish)) {
-        if (position < start + 0x100) {
-            status = 1;
-        } else if (finish - 0x100 < position) {
-            status = 2;
-        } else {
-            status = 3;
-        }
-
-        rawCode = zone.pointer->code;
-        {
-            s16 *zoneCode = &g_TrackZoneCode;
-            *zoneCode = rawCode;
-        }
-        code = (s16)rawCode;
-        if (!(code == 0)) {
-        if (code > 0) {
-        } else {
-        if (code == -3) {
-            goto code_minus_three;
-        }
-        goto normalize_code;
-
-        }
-        if (code == two) {
-            goto code_two;
-        }
-
-        } else {
-        g_TrackZoneDark = 3;
-        goto zone_code_done;
-
-code_two:
-        status = 4;
-code_minus_three:
-        if (status == two) {
-            status = 3;
-        }
-        g_TrackZoneCode = 1;
-        goto zone_code_done;
-
-        }
-normalize_code:
-        if (g_TrackZoneCode < 0) {
-            g_TrackZoneCode = -g_TrackZoneCode;
-            status = 3;
-        }
-zone_code_done:
-        g_ReverbZoneDepth = zone.pointer->value;
-    }
-
-    if (status > 0) {
-        break;
-    }
-    zone.pointer++;
-    } while (zone.value < first.value + 0xF0);
-
-done:
     switch (status) {
     case 1:
         return position - start;
     case 2:
-        return finish - position;
+        return end - position;
     case 3:
         return 0x100;
     default:
@@ -171,7 +140,6 @@ void UpdateSplitTimes(PlayerCarRuntime *car, s32 grandPrixMode, s32 lapEvent) {
     s32 timeout;
     s32 threshold;
     PlayerCarRaceState *raceState;
-    SectorTimeTableAddress sectorAddress;
 
     raceState = GetPlayerCarRaceState(car);
 
@@ -224,13 +192,7 @@ void UpdateSplitTimes(PlayerCarRuntime *car, s32 grandPrixMode, s32 lapEvent) {
                 g_SplitTargetTime = g_RefSectorTimes.values[nextSlot];
             }
 
-            nextSlot = g_SectorIndex;
-            nextSlot += 2;
-            nextSlot %= 3;
-            nextSlot <<= 2;
-            sectorAddress.pointer = g_SectorTimes;
-            sectorAddress.bytes += nextSlot;
-            g_LastSectorTime = *sectorAddress.pointer;
+            g_LastSectorTime = g_SectorTimes[(g_SectorIndex + 2) % 3];
             goto split_update_done;
         }
     }

@@ -31,4 +31,9 @@ static inline u16 ReadStableFmvDisplayCoordinate(const volatile u16 *coordinate)
     address.live = coordinate;
     return *address.stable;
 }
+
+/* The `disp` rectangles of the two display environments. */
+#define g_DispEnv0Rect (*(Rect *)&g_DispEnv0X)
+#define g_DispEnv1Rect (*(Rect *)&g_DispEnv1X)
+
 #endif

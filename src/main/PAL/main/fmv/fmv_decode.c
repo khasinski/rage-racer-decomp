@@ -12,9 +12,13 @@
 
 
 void DecodeFmvFrame(void) {
+#if !defined(VERSION_JAP10)
     s32 value;
     u32 sector;
     u8 streamLoc[12];
+#else
+    u8 streamLoc[8];
+#endif
 
     g_SceneTimer++;
     if (g_SceneTimer == 4) {
@@ -24,6 +28,7 @@ void DecodeFmvFrame(void) {
     DecDCTin(g_FmvDecodeContext.vlcBuffers[g_FmvDecodeContext.vlcIndex], 3);
     DecDCTout(g_FmvStripBuffers[g_FmvStripIndex], (g_FmvStripWidth * g_FmvStripHeight) / 2);
 
+#if !defined(VERSION_JAP10)
     while (PresentFmvFrame(&g_FmvDecodeContext) == -1) {
         value = StGetBackloc(streamLoc);
         printf(g_MsgFmvSector, value);
@@ -34,6 +39,9 @@ void DecodeFmvFrame(void) {
             StartStreamRead(streamLoc);
         }
     }
+#else
+    PresentFmvFrame(&g_FmvDecodeContext);
+#endif
 
     WaitFmvDecode(&g_FmvDecodeContext, 0);
     if (g_FmvStreamEnded == 1) {
@@ -84,10 +92,10 @@ void InitFmvContext(volatile FmvDecodeContext *ctx, s32 width, s32 height,
     ctx->displayRects[1].x = half20;
     word28 = g_FrameParity;
     half22 = g_DispEnv1Y;
-    ctx->stripWidth = width;
-    ctx->stripHeight = height;
+    ctx->slice.x = width;
+    ctx->slice.y = height;
     ctx->decodeComplete = 0;
-    ctx->frameParity = word28;
-    ctx->sliceHeight = 0x18;
+    ctx->rectIndex = word28;
+    ctx->slice.w = 0x18;
     contextAddress.pointer->displayRects[1].y = half22;
 }

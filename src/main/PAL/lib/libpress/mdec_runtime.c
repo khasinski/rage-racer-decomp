@@ -5,32 +5,27 @@
 #include "psyq/cd.h"
 #include "psyq/press_internal.h"
 
-
 void MDEC_reset(long mode) {
-    register long option asm("$5") = mode;
-    register long zero asm("$0");
-    volatile u_long *inBuffer = (volatile u_long *)g_MdecQuantCmd;
-
-    switch (option) {
+    switch (mode) {
     case 0:
-    *g_MdecCtrlReg = 0x80000000;
-    *g_MdecInDmaChcr = zero;
-    *g_MdecOutDmaChcr = zero;
-    *g_MdecCtrlReg = 0x60000000;
-    MDEC_in(inBuffer, 0x20);
-    MDEC_in((volatile u_long *)g_MdecIdctCmd, 0x20);
-    return;
-
+        *g_MdecCtrlReg = 0x80000000;
+        *g_MdecInDmaChcr = 0;
+        *g_MdecOutDmaChcr = 0;
+        *g_MdecCtrlReg = 0x60000000;
+        MDEC_in((volatile u_long *)g_MdecQuantCmd, 0x20);
+        MDEC_in((volatile u_long *)g_MdecIdctCmd, 0x20);
+        break;
     case 1:
-    *g_MdecCtrlReg = 0x80000000;
-    *g_MdecInDmaChcr = 0;
-    *g_MdecOutDmaChcr = 0;
-    *g_MdecOutDmaChcr;
-    *g_MdecCtrlReg = 0x60000000;
-    return;
-
+        *g_MdecCtrlReg = 0x80000000;
+        *g_MdecInDmaChcr = 0;
+        *g_MdecOutDmaChcr = 0;
+        *g_MdecOutDmaChcr;
+        *g_MdecCtrlReg = 0x60000000;
+        break;
+    default:
+        printf(g_FmtMdecBadOption, mode);
+        break;
     }
-    printf(g_FmtMdecBadOption);
 }
 
 void MDEC_in(volatile u_long *buf, long words) {
@@ -81,11 +76,9 @@ long MDEC_out_sync(void) {
     return 0;
 }
 
-long MDEC_timeout(u_char *name) {
+static __inline__ void PrintMdecState(void) {
     u_long status;
-    register long ret;
 
-    printf(g_FmtMdecTimeout, name);
     status = *g_MdecCtrlReg;
     printf(g_FmtMdecTimeoutDma, (*g_MdecInDmaChcr >> 24) & 1, (*g_MdecOutDmaChcr >> 24) & 1, *g_MdecInDmaMadr, *g_MdecOutDmaMadr);
     printf(g_FmtMdecTimeoutStatus,
@@ -96,6 +89,13 @@ long MDEC_timeout(u_char *name) {
                   (status >> 27) & 1,
                   (status >> 25) & 1,
                   (status >> 23) & 1);
+}
+
+long MDEC_timeout(u_char *name) {
+    register long ret;
+
+    printf(g_FmtMdecTimeout, name);
+    PrintMdecState();
 
     *g_MdecCtrlReg = 0x80000000;
     *g_MdecInDmaChcr = 0;
@@ -108,6 +108,8 @@ long MDEC_timeout(u_char *name) {
     return ret;
 }
 
+#if !defined(VERSION_NTSC)
 /* The VLC decoder and the buffer-size word the original placed inside
  * .text. See src/main/PAL/lib/libpress/mdec_runtime.s. */
 HANDWRITTEN_ASM("src/main/PAL/lib/libpress", mdec_runtime);
+#endif

@@ -15,91 +15,61 @@
 #include "game/state.h"
 #include "psyq/gpu.h"
 
-
-typedef union RankingTextBuffer {
-    char value[56];
-    volatile char first;
-} RankingTextBuffer;
-
 void DrawRankingPanel(s32 slideX) {
-    s32 panel;
-    SignedWord iter;
-    s32 countOrIndex;
-    s32 xOrField;
-    s32 destination;
-    s32 color;
-    PlayerLapTimeAddress scoreOrX;
-    RankingTextBuffer text;
-    s32 mode;
-    s32 row;
-    s32 doubledRow;
+    char text[48];
+    s32 n;
+    s32 i;
+    s32 x;
     s32 value;
-    s32 scoreValue;
-    s32 limit;
+    s32 color;
+    s32 carY;
+    s32 nameY;
+    s32 left;
+    s32 rowX;
 
-    panel = slideX;
-    DrawProportionalText(panel + 0x10, 0x4C, g_CaptionLapTime2, 0x7852);
-    mode = g_CourseIndex;
-    text.value[1] = 0x2F;
-    limit = 6;
-    if (mode != 3) {
-        limit = 3;
+    DrawProportionalText(slideX + 0x10, 0x4C, g_CaptionLapTime2, 0x7852);
+    text[1] = '/';
+    n = 6;
+    if (g_CourseIndex != 3) {
+        n = 3;
     }
-    iter.value = 0;
-    if (limit > 0) {
-        scoreOrX.timePointer = g_PlayerCar.lapTimes.table.milliseconds;
-        do {
-            /* row = iter / 2 and value = (iter % 2) * 8: two lap times per
-             * table row, the odd one 8 px to the right. This is gcc's own
-             * expansion of the signed divide; writing it back as `iter / 2`
-             * does not re-expand to the same code here, so it stays. */
-            scoreValue = iter.value + (iter.unsignedValue >> 31);
-            row = scoreValue >> 1;
-            doubledRow = row * 2;
-            value = iter.value - doubledRow;
-            value <<= 3;
-            xOrField = value + 0x58;
-            text.first = iter.value + 0x31;
-            doubledRow = (doubledRow + row) << 5;
-            scoreValue = *scoreOrX.timePointer;
-            value = (destination = panel + 0x14);
-            FormatLapTime(&text.value[2], scoreValue);
-            destination = doubledRow;
-            destination = destination + value;
-            color = 0x78CC;
-            if (g_BestLapIndex == iter.value) {
-                color = 0x780F;
-            }
-            DrawText8x8(destination, xOrField, text.value, color);
-            iter.value++;
-            scoreOrX.timePointer++;
-        } while (iter.value < limit);
-    }
-    DrawProportionalText(panel + 0x10, 0x6C, g_CaptionRanking2, 0x7812);
-    countOrIndex = 0;
-    scoreOrX.value = 0x82;
-    destination = 0x78;
-    do {
-        text.value[0] = g_PlaceSuffixNames[countOrIndex][0];
-        text.value[1] = g_PlaceSuffixNames[countOrIndex][1];
-        text.value[2] = g_PlaceSuffixNames[countOrIndex][2];
-        text.value[3] = 0x2F;
-        FormatLapTime(&text.value[4], g_RankingRecords[g_GrandPrixSeries][g_CourseIndex][countOrIndex].raceTime);
-        xOrField = g_RankingRecords[g_GrandPrixSeries][g_CourseIndex][countOrIndex].carIndex;
-        sprintf(&text.value[0xC], g_FmtRecordName,
-                      &g_RankingRecords[g_GrandPrixSeries][g_CourseIndex][countOrIndex],
-                      g_CarClassNames[xOrField]);
+    for (i = 0; i < n; i++) {
+        rowX = i / 2 * 0x60;
+        left = slideX + 0x14;
+        x = rowX + left;
+        value = i % 2 * 8 + 0x58;
+        text[0] = i + '1';
+        FormatLapTime(&text[2], g_PlayerCar.lapTimes.table.milliseconds[i]);
         color = 0x78CC;
-        if (g_RankingInsertRow == countOrIndex) {
+        if (g_BestLapIndex == i) {
             color = 0x780F;
         }
-        DrawText8x8(panel + 0x14, destination, text.value, color);
-        sprintf(text.value, g_FmtCarName, g_CarNames[xOrField]);
-        DrawText8x8(panel + 0x2C, scoreOrX.value, text.value, color);
-        destination += 0x14;
-        scoreOrX.value += 0x14;
-        countOrIndex++;
-    } while (countOrIndex < 5);
+        DrawText8x8(x, value, text, color);
+    }
+
+    DrawProportionalText(slideX + 0x10, 0x6C, g_CaptionRanking2, 0x7812);
+    n = 0;
+    carY = 0x82;
+    nameY = 0x78;
+    for (; n < 5; n++) {
+        text[0] = g_PlaceSuffixNames[n][0];
+        text[1] = g_PlaceSuffixNames[n][1];
+        text[2] = g_PlaceSuffixNames[n][2];
+        text[3] = '/';
+        FormatLapTime(&text[4], g_RankingRecords[g_GrandPrixSeries][g_CourseIndex][n].raceTime);
+        value = g_RankingRecords[g_GrandPrixSeries][g_CourseIndex][n].carIndex;
+        sprintf(&text[12], g_FmtRecordName, &g_RankingRecords[g_GrandPrixSeries][g_CourseIndex][n],
+                g_CarClassNames[value]);
+        color = 0x78CC;
+        if (g_RankingInsertRow == n) {
+            color = 0x780F;
+        }
+        DrawText8x8(slideX + 0x14, nameY, text, color);
+        sprintf(text, g_FmtCarName, g_CarNames[value]);
+        DrawText8x8(slideX + 0x2C, carY, text, color);
+        nameY += 0x14;
+        carY += 0x14;
+    }
 }
 
 void DrawTimeRecordPanel(s32 s5) {
@@ -166,175 +136,52 @@ void DrawNameEntryCursor(s32 charIndex, s32 row) {
 void InsertRaceRecords(void) {
     s32 count;
     s32 i;
-    s32 row_offset;
-    s32 best;
     s32 j;
-    s32 *score_ptr;
-    register RaceRecordAddress entryAddress asm("$5");
-    register s32 score_offset asm("$3");
-    s32 score_value;
-    s32 mode;
-    RaceRecordAddress baseAddress;
-    s32 letter;
-    s32 code;
-    s32 letter2;
-    s32 code2;
-    RaceRecordAddress recordAddress;
-    RaceRecordAddress rankingBaseAddress;
-    RaceRecordAddress timeBaseAddress;
-    s32 fill_offset;
+    s32 best;
 
     count = 3;
     if (g_CourseIndex == 3) {
         count = 6;
     }
 
-    best = 0x927C0;
-    i = 0;
-    if (i < count) {
-        score_ptr = g_PlayerCar.lapTimes.table.milliseconds;
-        while (i < count) {
-            if (*score_ptr < best) {
-                best = *score_ptr;
-                g_BestLapIndex = i;
-            }
-            i++;
-            score_ptr++;
+    best = 600000;
+    for (i = 0; i < count; i++) {
+        if (g_PlayerCar.lapTimes.table.milliseconds[i] < best) {
+            best = g_PlayerCar.lapTimes.table.milliseconds[i];
+            g_BestLapIndex = i;
         }
     }
 
-    i = 0;
-    rankingBaseAddress.pointer = &g_RankingRecords[0][0][0];
-    letter = 0x41;
-    code = 0xB;
-    row_offset = 0;
-    while (i < 5) {
-        score_offset = row_offset + (g_CourseIndex * 0x50);
-        score_offset += g_GrandPrixSeries * 0x140;
-        recordAddress.pointer = &g_RankingRecords[0][0][0];
-        recordAddress.bytePointer += score_offset;
-        if (best < recordAddress.pointer->raceTime) {
-            if (i < 4) {
-                j = 4;
-                do {
-                    entryAddress.recordOffset = j * sizeof(RaceRecord);
-                    j--;
-                    mode = g_CourseIndex;
-                    score_offset =
-                        (g_GrandPrixSeries * 0x140) + rankingBaseAddress.value;
-                    baseAddress.value = (mode * 0x50) + score_offset;
-                    entryAddress.value = entryAddress.recordOffset + baseAddress.value;
-                    entryAddress.pointer--;
-                    entryAddress.pointer[1] = entryAddress.pointer[0];
-                } while (i < j);
+    for (i = 0; i < 5; i++) {
+        if (best < g_RankingRecords[g_GrandPrixSeries][g_CourseIndex][i].raceTime) {
+            for (j = 4; i < j; j--) {
+                g_RankingRecords[g_GrandPrixSeries][g_CourseIndex][j] = g_RankingRecords[g_GrandPrixSeries][g_CourseIndex][j - 1];
             }
-            score_offset = row_offset + (g_CourseIndex * 0x50);
-            score_offset += g_GrandPrixSeries * 0x140;
-            {
-                RaceRecordAddress rankingTimeAddress;
-
-                rankingTimeAddress.pointer = &g_RankingRecords[0][0][0];
-                rankingTimeAddress.bytePointer += score_offset;
-                rankingTimeAddress.pointer->raceTime = best;
+            g_RankingRecords[g_GrandPrixSeries][g_CourseIndex][i].raceTime = best;
+            for (j = 0; j < 6; j++) {
+                g_RankingRecords[g_GrandPrixSeries][g_CourseIndex][i].driverName[j] = 'A';
+                g_RankingNameCodes[j] = 0xB;
             }
-            j = 0;
-            fill_offset = row_offset;
-            for (; j < 6; j++) {
-                RaceRecordAddress nameAddress;
-
-                score_offset = fill_offset + (g_CourseIndex * 0x50);
-                score_offset += g_GrandPrixSeries * 0x140;
-                nameAddress.bytePointer = rankingBaseAddress.bytePointer;
-                nameAddress.value = score_offset + nameAddress.value;
-                nameAddress.bytePointer += j;
-                *nameAddress.volatileBytePointer = letter;
-                g_RankingNameCodes[j] = code;
-            }
-
-            score_offset = row_offset + (g_CourseIndex * 0x50);
-            score_offset += g_GrandPrixSeries * 0x140;
-            {
-                RaceRecordAddress rankingCarAddress;
-
-                rankingCarAddress.pointer = &g_RankingRecords[0][0][0];
-                rankingCarAddress.bytePointer += score_offset;
-                rankingCarAddress.pointer->carIndex = g_PlayerCarIndex;
-            }
+            g_RankingRecords[g_GrandPrixSeries][g_CourseIndex][i].carIndex = g_PlayerCarIndex;
             break;
         }
-        i++;
-        row_offset += 0x10;
     }
-
     g_RankingInsertRow = i;
-    i = 0;
-    timeBaseAddress.pointer = &g_TimeRecords[0][0][0];
-    letter2 = 0x41;
-    code2 = 0xB;
-    row_offset = 0;
-    while (i < 5) {
-        score_offset = row_offset + (g_CourseIndex * 0x50);
-        score_offset += g_GrandPrixSeries * 0x140;
-        {
-            RaceRecordAddress timeValueAddress;
 
-            timeValueAddress.pointer = &g_TimeRecords[0][0][0];
-            timeValueAddress.bytePointer += score_offset;
-            score_value = timeValueAddress.pointer->raceTime;
-        }
-        if (g_RaceTotalTime < score_value) {
-            if (i < 4) {
-                j = 4;
-                do {
-                    entryAddress.recordOffset = j * sizeof(RaceRecord);
-                    j--;
-                    mode = g_CourseIndex;
-                    score_offset =
-                        (g_GrandPrixSeries * 0x140) + timeBaseAddress.value;
-                    baseAddress.value = (mode * 0x50) + score_offset;
-                    entryAddress.value = entryAddress.recordOffset + baseAddress.value;
-                    entryAddress.pointer--;
-                    entryAddress.pointer[1] = entryAddress.pointer[0];
-                } while (i < j);
+    for (i = 0; i < 5; i++) {
+        if (g_TimeRecords[g_GrandPrixSeries][g_CourseIndex][i].raceTime > g_RaceTotalTime) {
+            for (j = 4; i < j; j--) {
+                g_TimeRecords[g_GrandPrixSeries][g_CourseIndex][j] = g_TimeRecords[g_GrandPrixSeries][g_CourseIndex][j - 1];
             }
-            score_offset = row_offset + (g_CourseIndex * 0x50);
-            score_offset += g_GrandPrixSeries * 0x140;
-            {
-                RaceRecordAddress timeRecordAddress;
-
-                timeRecordAddress.pointer = &g_TimeRecords[0][0][0];
-                timeRecordAddress.bytePointer += score_offset;
-                timeRecordAddress.pointer->raceTime = g_RaceTotalTime;
+            g_TimeRecords[g_GrandPrixSeries][g_CourseIndex][i].raceTime = g_RaceTotalTime;
+            for (j = 0; j < 6; j++) {
+                g_TimeRecords[g_GrandPrixSeries][g_CourseIndex][i].driverName[j] = 'A';
+                g_TimeRecordNameCodes[j] = 0xB;
             }
-            j = 0;
-            fill_offset = row_offset;
-            for (; j < 6; j++) {
-                RaceRecordAddress nameAddress;
-
-                score_offset = fill_offset + (g_CourseIndex * 0x50);
-                score_offset += g_GrandPrixSeries * 0x140;
-                nameAddress.bytePointer = timeBaseAddress.bytePointer;
-                nameAddress.value = score_offset + nameAddress.value;
-                nameAddress.bytePointer += j;
-                *nameAddress.volatileBytePointer = letter2;
-                g_TimeRecordNameCodes[j] = code2;
-            }
-
-            score_offset = row_offset + (g_CourseIndex * 0x50);
-            score_offset += g_GrandPrixSeries * 0x140;
-            {
-                RaceRecordAddress timeCarAddress;
-
-                timeCarAddress.pointer = &g_TimeRecords[0][0][0];
-                timeCarAddress.bytePointer += score_offset;
-                timeCarAddress.pointer->carIndex = g_PlayerCarIndex;
-            }
+            g_TimeRecords[g_GrandPrixSeries][g_CourseIndex][i].carIndex = g_PlayerCarIndex;
             break;
         }
-        i++;
-        row_offset += 0x10;
     }
-
     g_TimeRecordInsertRow = i;
 }
 

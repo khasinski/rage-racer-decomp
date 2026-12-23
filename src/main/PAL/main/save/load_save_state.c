@@ -8,344 +8,121 @@
 #include "game/save_internal.h"
 
 s32 LoadSaveStateBlock(GameSaveBlock *block) {
-    register GameSaveBlock *base asm("$17") = block;
     s32 i;
-    __asm__("" : "=r"(base) : "0"(base));
-    {
-        u32 sum;
-        u32 checksumIndex;
-        GameSaveBlockAddress checksumAddress;
-        u16 *p;
+    s32 j;
+    s32 k;
+    u32 checksum = 0;
+    u16 *halfwords;
 
-        i = 0;
-        __asm__("" : "=r"(i) : "0"(i));
-        sum = i;
-        checksumAddress.pointer = base;
-        p = checksumAddress.halfwordPointer;
-        do {
-            sum += *p++;
-            i++;
-            checksumIndex = i;
-        } while (checksumIndex < 0x7FE);
-        printf(g_MsgSaveChecksumOk);
-        sum = ~sum;
-        printf(g_FmtSaveChecksum, base->checksum, sum);
-        if (base->checksum != sum) {
-            return 0;
+    halfwords = (u16 *)block;
+    for (checksum = i = 0; (u32)i < 0x7FE; i++) {
+        checksum += halfwords[i];
+    }
+    printf(g_MsgSaveChecksumOk);
+    checksum = ~checksum;
+    printf(g_FmtSaveChecksum, block->checksum, checksum);
+    if (block->checksum != checksum) {
+        return 0;
+    }
+
+    g_PadMappingIndex = block->padMappingIndex;
+    g_NegconMappingIndex = block->negconMappingIndex;
+    g_NegconSteerNeutral = block->negconSteerNeutral;
+    g_NegconSteerPlay = block->negconSteerPlay;
+    g_NegconNeutral[0] = block->negconNeutralI;
+    g_NegconNeutral[1] = block->negconNeutralII;
+    g_NegconNeutral[2] = block->negconNeutralL;
+    g_NegconMaxTwist = block->negconMaxTwist;
+    g_GrandPrixSave.course = block->grandPrixProgress.course;
+    g_GrandPrixSave.carIndex = block->grandPrixProgress.carIndex;
+    g_GrandPrixSave.classIndex = block->grandPrixProgress.classIndex;
+    g_GrandPrixSave.maxClassReached = block->grandPrixProgress.maxClassReached;
+    g_GrandPrixSave.money.value = block->grandPrixProgress.money;
+    g_ExtraGrandPrixSave.course = block->extraGrandPrixProgress.course;
+    g_ExtraGrandPrixSave.carIndex = block->extraGrandPrixProgress.carIndex;
+    g_ExtraGrandPrixSave.classIndex = block->extraGrandPrixProgress.classIndex;
+    g_ExtraGrandPrixSave.maxClassReached = block->extraGrandPrixProgress.maxClassReached;
+    g_ExtraGrandPrixSave.money.value = block->extraGrandPrixProgress.money;
+    g_TimeAttackSave.course = block->timeAttackProgress.course;
+    g_TimeAttackSave.carIndex = block->timeAttackProgress.carIndex;
+    g_TimeAttackSave.classIndex = block->timeAttackProgress.classIndex;
+    g_TimeAttackSave.maxClassReached = block->timeAttackProgress.maxClassReached;
+    g_TimeAttackSave.money.value = block->timeAttackProgress.money;
+    g_BgmSelection = block->bgmSelection;
+    g_AdvancedSeriesUnlocked = block->advancedUnlocked;
+    g_MaxClassReached[0] = block->maxClassReached[0];
+    g_MaxClassReached[1] = block->maxClassReached[1];
+
+    for (i = 0; i < 13; i++) {
+        g_GrandPrixCars[i].modelVariant = block->carSetup[0][i].modelVariant;
+        g_GrandPrixCars[i].tireCompound = block->carSetup[0][i].tireCompound;
+        g_GrandPrixCars[i].transmission = block->carSetup[0][i].transmission;
+        g_GrandPrixCars[i].paintColor1 = block->carSetup[0][i].paintColor1;
+        g_GrandPrixCars[i].paintColor2 = block->carSetup[0][i].paintColor2;
+        g_GrandPrixCars[i].enabled = block->carSetup[0][i].enabled;
+        g_ExtraGrandPrixCars[i].modelVariant = block->carSetup[1][i].modelVariant;
+        g_ExtraGrandPrixCars[i].tireCompound = block->carSetup[1][i].tireCompound;
+        g_ExtraGrandPrixCars[i].transmission = block->carSetup[1][i].transmission;
+        g_ExtraGrandPrixCars[i].paintColor1 = block->carSetup[1][i].paintColor1;
+        g_ExtraGrandPrixCars[i].paintColor2 = block->carSetup[1][i].paintColor2;
+        g_ExtraGrandPrixCars[i].enabled = block->carSetup[1][i].enabled;
+        g_TimeAttackCars[i].modelVariant = block->carSetup[2][i].modelVariant;
+        g_TimeAttackCars[i].tireCompound = block->carSetup[2][i].tireCompound;
+        g_TimeAttackCars[i].transmission = block->carSetup[2][i].transmission;
+        g_TimeAttackCars[i].paintColor1 = block->carSetup[2][i].paintColor1;
+        g_TimeAttackCars[i].paintColor2 = block->carSetup[2][i].paintColor2;
+        g_TimeAttackCars[i].enabled = block->carSetup[2][i].enabled;
+    }
+
+    for (i = 0; i < 11; i++) {
+        g_ClassRecords[i].place = block->classRecords[i].grade;
+        g_ClassRecords[i].clears = block->classRecords[i].clears;
+    }
+
+    for (i = 0; i < 0x10; i++) {
+        g_TeamLogoClut[i] = block->teamLogoClut[i];
+    }
+
+    for (i = 0; i < 0x400; i++) {
+        g_TeamLogoCanvas.halfwords[i] = block->teamLogoCanvas[i];
+    }
+
+    for (i = 0; i < 2; i++) {
+        for (j = 0; j < 4; j++) {
+            g_BestLapTimes[i][j][0] = block->bestLapTimes[i][j][0];
+            g_BestTotalTimes[i][j][0] = block->bestTotalTimes[i][j][0];
         }
     }
 
-    {
-        GameSaveBlockAddress padMappingAddress;
-        GameSaveBlockAddress negconMappingAddress;
-        GameSaveBlockAddress steerNeutralAddress;
-        GameSaveBlockAddress steerPlayAddress;
-        GameSaveBlockAddress neutralIIAddress;
-        GameSaveBlockAddress neutralLAddress;
-        u16 padMappingIndex;
-        u16 negconMappingIndex;
-        u16 negconSteerNeutral;
-        u16 negconSteerPlay;
-
-        padMappingAddress.halfwordPointer = &base->padMappingIndex;
-        padMappingIndex = *padMappingAddress.halfwordPointer;
-        negconMappingAddress.halfwordPointer = &base->negconMappingIndex;
-        negconMappingIndex = *negconMappingAddress.halfwordPointer;
-        steerNeutralAddress.halfwordPointer = &base->negconSteerNeutral;
-        negconSteerNeutral = *steerNeutralAddress.halfwordPointer;
-        steerPlayAddress.halfwordPointer = &base->negconSteerPlay;
-        negconSteerPlay = *steerPlayAddress.halfwordPointer;
-        g_NegconNeutralI = base->negconNeutralI;
-        neutralIIAddress.halfwordPointer = &base->negconNeutralII;
-        g_NegconNeutralII = *neutralIIAddress.halfwordPointer;
-        neutralLAddress.halfwordPointer = &base->negconNeutralL;
-        g_NegconNeutralL = *neutralLAddress.halfwordPointer;
-        {
-            GameSaveBlockAddress maxTwistAddress;
-            u16 hE;
-            s32 extraMaxClass;
-
-            maxTwistAddress.halfwordPointer = &base->negconMaxTwist;
-            hE = *maxTwistAddress.halfwordPointer;
-            g_GrandPrixSave.course = base->grandPrixProgress.course;
-            g_GrandPrixSave.carIndex = base->grandPrixProgress.carIndex;
-            g_GrandPrixSave.classIndex = base->grandPrixProgress.classIndex;
-            g_GrandPrixSave.maxClassReached = base->grandPrixProgress.maxClassReached;
-            g_GrandPrixSave.money.value =
-                base->grandPrixProgress.money;
-            g_ExtraGrandPrixSave.course = base->extraGrandPrixProgress.course;
-            g_ExtraGrandPrixSave.carIndex = base->extraGrandPrixProgress.carIndex;
-            g_ExtraGrandPrixSave.classIndex = base->extraGrandPrixProgress.classIndex;
-            extraMaxClass = base->extraGrandPrixProgress.maxClassReached;
-            g_PadMappingIndex = padMappingIndex;
-            g_NegconMappingIndex = negconMappingIndex;
-            g_NegconSteerNeutral = negconSteerNeutral;
-            g_NegconSteerPlay = negconSteerPlay;
-            g_NegconMaxTwist = hE;
-            g_ExtraGrandPrixSave.maxClassReached = extraMaxClass;
-        }
-        g_ExtraGrandPrixSave.money.value =
-            base->extraGrandPrixProgress.money;
-        g_TimeAttackSave.course = base->timeAttackProgress.course;
-        g_TimeAttackSave.carIndex = base->timeAttackProgress.carIndex;
-        g_TimeAttackSave.classIndex = base->timeAttackProgress.classIndex;
-        g_TimeAttackSave.maxClassReached = base->timeAttackProgress.maxClassReached;
-        g_TimeAttackSave.money.value =
-            base->timeAttackProgress.money;
-        {
-            s32 bgmSelection = base->bgmSelection;
-            u16 advancedUnlocked = base->advancedUnlocked;
-            s32 maxClassReached1;
-            g_MaxClassReached[0] = base->maxClassReached[0];
-            maxClassReached1 = base->maxClassReached[1];
-            g_BgmSelection = bgmSelection;
-            g_AdvancedSeriesUnlocked = advancedUnlocked;
-            g_MaxClassReached[1] = maxClassReached1;
-        }
-    }
-
-    {
-        register GameSaveBlockAddress srcAddress asm("$6");
-        s32 i;
-
-        srcAddress.pointer = base;
-        for (i = 0; i < 13; i++) {
-            CarEntry *grandPrixCar;
-            CarEntry *extraGrandPrixCar;
-            CarEntry *timeAttackCar;
-
-            grandPrixCar = &srcAddress.pointer->carSetup[0][0];
-            extraGrandPrixCar = &srcAddress.pointer->carSetup[1][0];
-            timeAttackCar = &srcAddress.pointer->carSetup[2][0];
-
-            g_GrandPrixCars[i].modelVariant = grandPrixCar->modelVariant;
-            g_GrandPrixCars[i].tireCompound = grandPrixCar->tireCompound;
-            g_GrandPrixCars[i].transmission = grandPrixCar->transmission;
-            g_GrandPrixCars[i].paintColor1 = grandPrixCar->paintColor1;
-            g_GrandPrixCars[i].paintColor2 = grandPrixCar->paintColor2;
-            g_GrandPrixCars[i].enabled = grandPrixCar->enabled;
-            g_ExtraGrandPrixCars[i].modelVariant = extraGrandPrixCar->modelVariant;
-            g_ExtraGrandPrixCars[i].tireCompound = extraGrandPrixCar->tireCompound;
-            g_ExtraGrandPrixCars[i].transmission = extraGrandPrixCar->transmission;
-            g_ExtraGrandPrixCars[i].paintColor1 = extraGrandPrixCar->paintColor1;
-            g_ExtraGrandPrixCars[i].paintColor2 = extraGrandPrixCar->paintColor2;
-            g_ExtraGrandPrixCars[i].enabled = extraGrandPrixCar->enabled;
-            g_TimeAttackCars[i].modelVariant = timeAttackCar->modelVariant;
-            g_TimeAttackCars[i].tireCompound = timeAttackCar->tireCompound;
-            g_TimeAttackCars[i].transmission = timeAttackCar->transmission;
-            g_TimeAttackCars[i].paintColor1 = timeAttackCar->paintColor1;
-            g_TimeAttackCars[i].paintColor2 = timeAttackCar->paintColor2;
-            g_TimeAttackCars[i].enabled = timeAttackCar->enabled;
-            srcAddress.bytePointer += sizeof(CarEntry);
-        }
-    }
-
-    {
-        register GameSaveBlockAddress srcAddress asm("$4");
-        s32 index = 0;
-
-        srcAddress.pointer = base;
-        for (; index < 11; index++) {
-            SavedClassRecord *saved =
-                &srcAddress.pointer->classRecords[0];
-
-            g_ClassRecords[index].place = saved->grade;
-            g_ClassRecords[index].clears = saved->clears;
-            srcAddress.bytePointer += sizeof(SavedClassRecord);
-        }
-    }
-
-    {
-        s32 j;
-        register s32 k asm("$7");
-
-        {
-            u16 *dst;
-            GameSaveBlockAddress srcAddress;
-
-            i = 0;
-            dst = g_TeamLogoClut;
-            srcAddress.pointer = base;
-            for (; i < 0x10; i++) {
-                *dst++ = srcAddress.pointer->teamLogoClut[0];
-                srcAddress.halfwordPointer++;
-            }
-        }
-
-        {
-            u16 *dst;
-            GameSaveBlockAddress srcAddress;
-
-            i = 0;
-            dst = g_TeamLogoCanvas.halfwords;
-            srcAddress.pointer = base;
-            for (; i < 0x400; i++) {
-                *dst++ = srcAddress.pointer->teamLogoCanvas[0];
-                srcAddress.halfwordPointer++;
-            }
-        }
-
-        /* g_BestLapTimes / g_BestTotalTimes */
-        {
-            i = 0;
-            for (; i < 2; i++) {
-                j = 0;
-                for (; j < 4; j++) {
-                    g_BestLapTimes[i][j][0] =
-                        base->bestLapTimes[i][j][0];
-                    g_BestTotalTimes[i][j][0] =
-                        base->bestTotalTimes[i][j][0];
-                }
-            }
-        }
-
-        /* g_RankingRecords / g_TimeRecords */
-        {
-            s32 *cb78;
-            s32 *d1base;
-            s32 ioff;
-            i = 0;
-            cb78 = GetRaceRecordWords(&g_TimeRecords[0][0][0]);
-            d1base = GetRaceRecordWords(&g_RankingRecords[0][0][0]);
-            ioff = 0;
-            for (; i < 2; i++) {
-                s32 iofc;
-                s32 *d1;
-                s32 joff;
-                j = 0;
-                iofc = ioff;
-                d1 = d1base;
-                joff = 0;
-                for (; j < 4; j++) {
-                    register RaceRecordAddress timeAddress asm("$2");
-                    RaceRecordAddress destinationAddress;
-                    register s32 *dst2 asm("$11");
-                    register GameSaveBlockAddress saveAddress asm("$3");
-                    RaceRecordAddress timeSourceAddress;
-                    RaceRecordAddress sourceAddress;
-                    s32 *src2;
-                    s32 *dst1;
-                    register s32 *src1 asm("$6");
-                    RaceRecordAddress rankingSourceAddress;
-                    k = 0;
-                    timeAddress.wordPointer = cb78;
-                    timeAddress.value = iofc + timeAddress.value;
-                    destinationAddress.value = joff + timeAddress.value;
-                    dst2 = destinationAddress.wordPointer;
-                    saveAddress.pointer = base;
-                    saveAddress.offset = iofc + saveAddress.offset;
-                    timeSourceAddress.pointer = &saveAddress.pointer->timeRecords[0][0][0];
-                    sourceAddress.value = joff + timeSourceAddress.value;
-                    src2 = sourceAddress.wordPointer;
-                    dst1 = d1;
-                    rankingSourceAddress.pointer =
-                        &saveAddress.pointer->rankingRecords[0][0][0];
-                    sourceAddress.value = joff + rankingSourceAddress.value;
-                    src1 = sourceAddress.wordPointer;
-                    do {
-                        s32 a0 = src1[0], a1 = src1[1], a2 = src1[2], a3 = src1[3];
-                        dst1[0] = a0;
-                        dst1[1] = a1;
-                        dst1[2] = a2;
-                        dst1[3] = a3;
-                        {
-                            s32 b0 = src2[0], b1 = src2[1], b2 = src2[2], b3 = src2[3];
-                            dst2[0] = b0;
-                            dst2[1] = b1;
-                            dst2[2] = b2;
-                            dst2[3] = b3;
-                        }
-                        dst2 += 4;
-                        __asm__("" : "=r"(src2) : "0"(src2), "r"(dst2));
-                        src2 += 4;
-                        __asm__("" : "=r"(dst1) : "0"(dst1), "r"(src2));
-                        dst1 += 4;
-                        __asm__("" : "=r"(k) : "0"(k), "r"(dst1));
-                        k++;
-                        __asm__("" : "=r"(src1) : "0"(src1), "r"(k));
-                        src1 += 4;
-                    } while (k < 5);
-                    d1 += sizeof(g_RankingRecords[0][0]) / sizeof(*d1);
-                    joff += 0x50;
-                }
-                d1base += sizeof(g_RankingRecords[0]) / sizeof(*d1base);
-                ioff += 0x140;
-            }
-        }
-
-        /* g_BestSectorTimes */
-        {
-            register s32 *e41e8 asm("$10");
-            s32 ioff;
-            i = 0;
-            e41e8 = &g_BestSectorTimes[0][0][0];
-            ioff = 0;
-            for (; i < 2; i++) {
-                s32 iofc;
-                s32 *dbase;
-                s32 joff;
-                j = 0;
-                iofc = ioff;
-                dbase = e41e8;
-                joff = 0;
-                for (; j < 4; j++) {
-                    s32 *dst;
-                    SectorTimeTableAddress sourceAddress;
-                    s32 *src;
-                    k = 0;
-                    dst = dbase;
-                    sourceAddress.saveBlock = base;
-                    sourceAddress.value =
-                        iofc + sourceAddress.value + 0xF5C;
-                    sourceAddress.value = joff + sourceAddress.value;
-                    src = sourceAddress.pointer;
-                    for (; k < 3; k++) {
-                        *dst++ = *src++;
-                    }
-                    dbase += sizeof(g_BestSectorTimes[0][0]) / sizeof(*dbase);
-                    joff += 0xC;
-                }
-                e41e8 += sizeof(g_BestSectorTimes[0]) / sizeof(*e41e8);
-                ioff += 0x30;
+    for (i = 0; i < 2; i++) {
+        for (j = 0; j < 4; j++) {
+            for (k = 0; k < 5; k++) {
+                g_RankingRecords[i][j][k] = block->rankingRecords[i][j][k];
+                g_TimeRecords[i][j][k] = block->timeRecords[i][j][k];
             }
         }
     }
 
-    /* g_BgmVolumeSetting / g_SfxVolumeSetting / g_MonoOutput clamps */
-    {
-        s32 v = base->bgmVolume;
-        s32 c;
-        g_BgmVolumeSetting = v;
-        if (v >= 0) {
-            c = v;
-            if (c >= 0x10) {
-                c = 0xF;
+    for (i = 0; i < 2; i++) {
+        for (j = 0; j < 4; j++) {
+            for (k = 0; k < 3; k++) {
+                g_BestSectorTimes[i][j][k] = block->bestSectorTimes[i][j][k];
             }
-        } else {
-            c = 0;
         }
-        v = base->sfxVolume;
-        g_BgmVolumeSetting = c;
-        g_SfxVolumeSetting = v;
-        if (v >= 0) {
-            c = v;
-            if (c >= 0x10) {
-                c = 0xF;
-            }
-        } else {
-            c = 0;
-        }
-        v = base->monoOutput;
-        g_SfxVolumeSetting = c;
-        g_MonoOutput = v;
-        if (v != 0) {
-            g_MonoOutput = 1;
-        }
+    }
+
+    g_BgmVolumeSetting = block->bgmVolume;
+    g_BgmVolumeSetting = g_BgmVolumeSetting < 0 ? 0 : g_BgmVolumeSetting > 0xF ? 0xF : g_BgmVolumeSetting;
+    g_SfxVolumeSetting = block->sfxVolume;
+    g_SfxVolumeSetting = g_SfxVolumeSetting < 0 ? 0 : g_SfxVolumeSetting > 0xF ? 0xF : g_SfxVolumeSetting;
+    g_MonoOutput = block->monoOutput;
+    if (g_MonoOutput != 0) {
+        g_MonoOutput = 1;
     }
 
     /* g_GrandPrixCourseProgress / g_ExtraGrandPrixCourseProgress unaligned copies */
-    memcpy(&g_GrandPrixCourseProgress, base->grandPrixCourseProgress, 8);
-    memcpy(&g_ExtraGrandPrixCourseProgress, base->extraGrandPrixCourseProgress, 8);
+    memcpy(&g_GrandPrixCourseProgress, block->grandPrixCourseProgress, 8);
+    memcpy(&g_ExtraGrandPrixCourseProgress, block->extraGrandPrixCourseProgress, 8);
 
     LoadPadButtonMapping(g_PadMappingIndex, g_NegconMappingIndex);
     ApplyAudioSettings();

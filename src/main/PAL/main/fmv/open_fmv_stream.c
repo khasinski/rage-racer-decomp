@@ -13,66 +13,39 @@ void OpenFmvStream(s32 callback) {
     DecDCToutCallback(callback);
     StSetRing(g_FmvRingBuffer, 0x20);
     StSetStream(1, 1, -1, 0, 0);
+#if !defined(VERSION_JAP10)
     StartStreamRead(g_StreamLoc);
+#else
+    StartStreamRead();
+#endif
 }
 
+/* MDEC output callback: copies the finished strip to VRAM and starts the next one,
+ * or switches to the other display buffer once the frame is complete. */
 void UploadFmvSlice(void) {
     Rect rect;
-    FmvUploadRectAddress rectAddress;
-    register FmvStripCursorAddress bufferCursor asm("$6");
-    FmvStripCursorAddress bufferAddress;
-    FmvWorkBufferAddress uploadAddress;
-    s32 oldBuffer;
-    s32 state;
-    s32 bufferIndex;
-    s32 bufferAddr;
-    s32 pixelCount;
-    s32 next;
-    s32 index;
-    register u16 x asm("$2");
-    register u16 step asm("$7");
-    register s32 signedStep asm("$2");
+    s32 stripIndex;
 
     if (g_StInterruptPending != 0) {
         StCdInterrupt();
         g_StInterruptPending = 0;
     }
 
-    rectAddress.componentPointer = &g_FmvUploadRectX;
-    rect = *rectAddress.rectPointer;
-
-    bufferCursor.index = &g_FmvStripIndex;
-    oldBuffer = *bufferCursor.index;
-    state = *bufferCursor.index;
-    x = g_FmvUploadRectX;
-    step = g_FmvStripWidth;
-    *bufferCursor.index = state == 0;
-
-    index = g_FmvStripRectIndex;
-    x += step;
-    g_FmvUploadRectX = x;
-
-    if ((s16)x < (g_FmvStripRects.rects[index].x +
-                  g_FmvStripRects.rects[index].w)) {
-        signedStep = (s16)step;
-        pixelCount = signedStep * g_FmvStripHeight;
-        bufferIndex = g_FmvStripIndex;
-        bufferAddr = bufferIndex << 2;
-        asm("" : "=r"(bufferCursor) : "0"(bufferCursor));
-        {
-            s32 relativeAddress = bufferAddr;
-            bufferAddr = bufferCursor.byteAddress + relativeAddress;
-        }
-        bufferAddress.byteAddress = bufferAddr;
-        DecDCTout(bufferAddress.stripBufferFromIndex[-2], pixelCount / 2);
+    stripIndex = g_FmvDecodeContext.stripIndex;
+    rect = g_FmvDecodeContext.slice;
+    g_FmvDecodeContext.stripIndex = g_FmvDecodeContext.stripIndex == 0;
+    g_FmvDecodeContext.slice.x += g_FmvDecodeContext.slice.w;
+    if (g_FmvDecodeContext.slice.x <
+        g_FmvDecodeContext.displayRects[g_FmvDecodeContext.rectIndex].x +
+            g_FmvDecodeContext.displayRects[g_FmvDecodeContext.rectIndex].w) {
+        DecDCTout(g_FmvDecodeContext.stripBuffers[g_FmvDecodeContext.stripIndex],
+                  g_FmvDecodeContext.slice.w * g_FmvDecodeContext.slice.h / 2);
     } else {
-        g_FmvStripDone = 1;
-        next = index == 0;
-        g_FmvStripRectIndex = next;
-        g_FmvUploadRectX = g_FmvStripRects.components[next][0];
-        g_FmvUploadRectY = g_FmvStripRects.components[next][1];
+        g_FmvDecodeContext.decodeComplete = 1;
+        g_FmvDecodeContext.rectIndex = g_FmvDecodeContext.rectIndex == 0;
+        g_FmvDecodeContext.slice.x = g_FmvDecodeContext.displayRects[g_FmvDecodeContext.rectIndex].x;
+        g_FmvDecodeContext.slice.y = g_FmvDecodeContext.displayRects[g_FmvDecodeContext.rectIndex].y;
     }
 
-    uploadAddress.words = g_FmvStripBuffers[oldBuffer];
-    LoadImage(&rect, uploadAddress.data);
+    LoadImage(&rect, (void *)g_FmvDecodeContext.stripBuffers[stripIndex]);
 }

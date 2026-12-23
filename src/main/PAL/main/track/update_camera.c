@@ -7,647 +7,485 @@
 #include "game/vector.h"
 #include "psyq/gte.h"
 
-/* Mode-3 camera path: the eye is eased from one track-camera node to the next
- * over `node->duration` frames. Each of offset (a local xyz applied through the
- * car's matrix) and orientation (pitch/yaw/roll/distance) keeps a start value,
- * a delta to the destination and the current interpolated value. Mode-3 nodes
- * therefore store angles in the first four words where modes 2/4 store a world
- * position -- the record is a union keyed on `node->mode`. */
-/* The orientation quads, same three-group shape as the offsets: delta at
- * 0x8009B1E8, start at +0x10, current at +0x20. Elements 0..2 are pitch, yaw
- * and roll -- 12-bit angles, wrapped to +-0x800 on load and masked with 0xFFF
- * on store -- and element 3 is the pull-back distance, a plain length. */
+/* The path camera eases an offset from the car (in car space) and an
+ * orientation from one track camera node to the next over node->duration
+ * frames. Both keep a start, a delta and a current value; the orientation has
+ * three 12-bit angles and the pull-back distance.
+ *
+ * The chase camera keeps last frame's yaw in g_CamPathAngleDelta[CAMPATH_YAW]:
+ * the two never run in the same frame. */
 #define CAMPATH_PITCH 0
 #define CAMPATH_YAW 1
 #define CAMPATH_ROLL 2
 #define CAMPATH_DIST 3
 
-typedef union CameraMatrixBuffer {
-    Matrix matrix;
-    u16 halfwords[16];
-    s32 words[8];
-} CameraMatrixBuffer;
+/* Track camera nodes choose one of modes 2 to 5; the first two are the views
+ * the player drives with. */
+enum {
+    CAMERA_MODE_CAR,    /* driver's view, turned with the car body */
+    CAMERA_MODE_CHASE,  /* behind the car, lagging its heading */
+    CAMERA_MODE_FOLLOW, /* trackside, pulled part of the way to the car */
+    CAMERA_MODE_PATH,   /* carried by the car, eased from node to node */
+    CAMERA_MODE_SLIDE,  /* trackside, sliding from one point to another */
+    CAMERA_MODE_ORBIT   /* circling the car */
+};
 
-typedef union CameraCarAddress {
-    PlayerCarRuntime *player;
-    GameRenderObject *renderObject;
-    Block16 *blocks;
-} CameraCarAddress;
-
-void UpdateCamera(CameraViewMode cameraModeSel, GameRenderObject *car) {
-    s16 sp10[4];
-    s32 sp18[3];
-    s32 sp28[3];
-    s32 sp38[4];
-    CameraMatrixBuffer objectRotation;
-    CameraMatrixBuffer matrixWork;
-    CameraMatrixBuffer cameraRotation;
-    CameraMatrixBuffer inverseObjectRotation;
-    s32 previousMode;
-    s32 rawAngle;
-    s32 adjustedY;
-    s32 turnLimit;
-    s32 turnAccel;
-    s32 turnFactor;
-    s32 *angleState;
-    s32 *case3Angle;
-    s32 *modeAngle;
-    s32 *scratch;
-    s32 cameraMode;
-    GameTrackCameraNodeAddress case4Base;
-    s32 chaseTargetYaw;
-    s32 yawError;
-    s32 pathBlend;
-    s32 pathYawRelative;
-    s32 *pitchDeltaPtr;
-    s32 speedDamping;
-    s32 toCarX;
-    s32 pathYaw;
-    s32 pathPitch;
-    s32 squaredX;
-    s32 squaredZ;
-    s32 orbitNodeOffset;
-    s32 chaseNodeOffset;
-    s32 pathOffsetZ;
-    s32 pathOffsetY;
-    s32 camPathOffset;
-    s32 camPathAngle;
-    s32 pathDistance;
-    s32 orbitToCarX;
-    s32 orbitToCarY;
-    s32 orbitToCarZ;
-    s32 orbitDx;
-    s32 orbitDz;
-    s32 chaseYawDamping;
-    s32 chaseYawStepLimit;
-    s32 cameraNodeIndex;
-    s32 introNodeOffset;
-    s32 yawStepAhead;
-    s32 yawStepWrapped;
-    s32 yawStepBehind;
-    s32 chaseYawLag;
-    s32 chaseDistance;
-    s32 chaseDx;
-    s32 chaseDz;
-    s32 pathRoll;
-    s32 previousNodeIndex;
-    u8 nodeChanged;
-    s32 chaseCarSpeed;
-    s32 offsetXProduct;
-    s32 offsetYProduct;
-    s32 offsetZProduct;
-    s32 pitchProduct;
-    s32 yawProduct;
-    s32 rollProduct;
-    s32 distProduct;
-    s32 pitchDelta;
-    s32 chaseYaw;
-    s32 screenWidth;
-    s32 negatedAccel;
-    s32 wrappedLag;
-    u8 nextPrevMode;
-    GameTrackCameraNode *pathNode;
-    GameTrackCameraNode *orbitNode;
-    GameTrackCameraNode *chaseNodeAgain;
-    GameTrackCameraNode *chaseNode;
-    GameTrackCameraNode *chaseNodeOffsets;
-    GameTrackCameraNode *prevNode;
-    GameTrackCameraNodeAddress introNode;
-    CameraCarAddress playerAddress;
-    ScratchBlockAddress scratchAddress;
-
-    cameraNodeIndex = FindNearestTrackCamera(car);
-    scratch = &SCRATCH_PRIM_CURSOR_WORD;
-    previousNodeIndex = g_CameraNodeIndex;
-    g_CameraNodeIndex = cameraNodeIndex;
-    nodeChanged = cameraNodeIndex != previousNodeIndex;
-    if (cameraModeSel < 2) {
-        cameraMode = cameraModeSel;
+/* One frame of turning right: the step grows with the square of the ramp, up
+ * to the limit. */
+static inline void StepChaseYawUp(s32 error) {
+    g_ChaseYawStepLimit = error / 17 * 2 & 0xFFF;
+    if (g_ChaseYawStepLimit > 0x40) {
+        g_ChaseYawStepLimit = 0x40;
+    }
+    g_ChaseYawRampNeg = 0;
+    g_ChaseYawRampPos += 8;
+    g_ChaseYawStep = g_ChaseYawRampPos * g_ChaseYawRampPos / g_ChaseYawDamping;
+    if (g_ChaseYawStepLimit < g_ChaseYawStep) {
+        g_ChaseYawLag = g_ChaseYawStepLimit;
+        g_ChaseYawRampPos = SquareRoot0(g_ChaseYawStepLimit * g_ChaseYawDamping);
     } else {
-        cameraMode = g_TrackCameras[cameraNodeIndex].mode;
-    }
-    switch (cameraMode) {
-    case 0:
-        playerAddress.renderObject = car;
-        scratchAddress.words = &scratch[2];
-        scratchAddress.blocks[0] = playerAddress.blocks[0];
-        scratchAddress.words = &scratch[6];
-        scratchAddress.blocks[0] = playerAddress.blocks[2];
-        BuildRotMatrixY(objectRotation.halfwords, scratch[7]);
-        BuildRotMatrixX(matrixWork.halfwords, scratch[6]);
-        MulMatrix2(matrixWork.halfwords, objectRotation.halfwords);
-        BuildRotMatrixZ(matrixWork.halfwords, scratch[8]);
-        MulMatrix2(matrixWork.halfwords, objectRotation.halfwords);
-        sp10[0] = 0;
-        sp10[1] = -0x1C0;
-        sp10[2] = 0;
-        matrixWork.halfwords[0] = objectRotation.halfwords[0];
-        matrixWork.halfwords[1] = objectRotation.halfwords[3];
-        matrixWork.halfwords[2] = objectRotation.halfwords[6];
-        matrixWork.halfwords[3] = objectRotation.halfwords[1];
-        matrixWork.halfwords[4] = objectRotation.halfwords[4];
-        matrixWork.halfwords[5] = objectRotation.halfwords[7];
-        matrixWork.halfwords[6] = objectRotation.halfwords[2];
-        matrixWork.halfwords[7] = objectRotation.halfwords[5];
-        matrixWork.halfwords[8] = objectRotation.halfwords[8];
-        ApplyMatrix(matrixWork.halfwords, &sp10[0], &sp38[0]);
-        scratch[2] += sp38[0] >> 4;
-        scratch[3] += sp38[1] >> 4;
-        scratch[4] += sp38[2] >> 4;
-        scratch[6] += car->tiltCounter;
-        g_CameraModePrev = 0;
-        break;
-    case 1:
-        playerAddress.renderObject = car;
-        scratchAddress.words = &scratch[2];
-        scratchAddress.blocks[0] = playerAddress.blocks[0];
-        chaseYawDamping = car->angleY;
-        chaseTargetYaw = chaseYawDamping & 0xFFF;
-        chaseCarSpeed = car->speed;
-        g_ChaseCarSpeed = chaseCarSpeed;
-        previousMode = g_CameraModePrev;
-        g_ChaseTargetYaw = chaseTargetYaw;
-        if (previousMode == 1) {
-            modeAngle = &g_ChaseYawPrev;
-            *modeAngle &= 0xFFF;
-            g_ChaseYawRampNeg &= 0xFFF;
-            g_ChaseYawRampPos &= 0xFFF;
-        } else {
-            g_ChaseYawPrev = chaseTargetYaw;
-            g_ChaseYawRampNeg = 0;
-            g_ChaseYawRampPos = 0;
-        }
-        if (g_ChaseCarSpeed >= 0x321) {
-            chaseYawDamping = 0x4E2 - g_ChaseCarSpeed;
-            g_ChaseYawDamping = chaseYawDamping;
-            if (chaseYawDamping < 6) {
-                g_ChaseYawDamping = 6;
-            }
-            g_ChaseYawDamping = ((((g_ChaseYawDamping * 8) / 50) + 8) / 10) + 1;
-        } else {
-            speedDamping = 0x4E2 - g_ChaseCarSpeed;
-            g_ChaseYawDamping = speedDamping;
-        g_ChaseYawDamping = ((((g_ChaseYawDamping * 6 * speedDamping) / 2500) - ((speedDamping * 0x46) / 50)) + 0xE0) / 10;
-        }
-        yawError = g_ChaseTargetYaw - g_ChaseYawPrev;
-        if (yawError >= 5) {
-            if (yawError >= 0x800) {
-                chaseYawStepLimit = (((0x1000 - yawError) / 17) * 2) & 0xFFF;
-                g_ChaseYawStepLimit = chaseYawStepLimit;
-                if (chaseYawStepLimit >= 0x41) {
-                    g_ChaseYawStepLimit = 0x40;
-                }
-                turnFactor = g_ChaseYawDamping;
-                turnAccel = ((g_ChaseYawRampNeg + 8) * (g_ChaseYawRampNeg + 8)) / turnFactor;
-                turnLimit = g_ChaseYawStepLimit;
-                g_ChaseYawRampPos = 0;
-                g_ChaseYawRampNeg += 8;
-                g_ChaseYawStep = turnAccel;
-                if (turnLimit >= turnAccel) {
-                    negatedAccel = 0 - turnAccel;
-                    goto block_36;
-                }
-                goto block_34;
-            }
-            yawStepAhead = (((g_ChaseTargetYaw - g_ChaseYawPrev) / 17) * 2) & 0xFFF;
-            g_ChaseYawStepLimit = yawStepAhead;
-            if (yawStepAhead >= 0x41) {
-                g_ChaseYawStepLimit = 0x40;
-            }
-            turnFactor = g_ChaseYawDamping;
-            turnAccel = ((g_ChaseYawRampPos + 8) * (g_ChaseYawRampPos + 8)) / turnFactor;
-            turnLimit = g_ChaseYawStepLimit;
-            g_ChaseYawRampNeg = 0;
-            g_ChaseYawRampPos += 8;
-            g_ChaseYawStep = turnAccel;
-            if (turnLimit < turnAccel) {
-                goto block_29;
-            }
-            goto block_30;
-        }
-        if (yawError < -4) {
-            if (yawError < -0x7FF) {
-                yawStepWrapped = (((0x1000 - (g_ChaseYawPrev - g_ChaseTargetYaw)) / 17) * 2) & 0xFFF;
-                g_ChaseYawStepLimit = yawStepWrapped;
-                if (yawStepWrapped >= 0x41) {
-                    g_ChaseYawStepLimit = 0x40;
-                }
-                turnFactor = g_ChaseYawDamping;
-                turnAccel = ((g_ChaseYawRampPos + 8) * (g_ChaseYawRampPos + 8)) / turnFactor;
-                turnLimit = g_ChaseYawStepLimit;
-                g_ChaseYawRampNeg = 0;
-                g_ChaseYawRampPos += 8;
-                g_ChaseYawStep = turnAccel;
-                if (turnLimit < turnAccel) {
-block_29:
-                    g_ChaseYawLag = turnLimit;
-                    g_ChaseYawRampPos = SquareRoot0(turnLimit * turnFactor);
-                } else {
-block_30:
-                    g_ChaseYawLag = turnAccel;
-                }
-            } else {
-                yawStepBehind = (((g_ChaseYawPrev - g_ChaseTargetYaw) / 17) * 2) & 0xFFF;
-                g_ChaseYawStepLimit = yawStepBehind;
-                if (yawStepBehind >= 0x41) {
-                    g_ChaseYawStepLimit = 0x40;
-                }
-                turnFactor = g_ChaseYawDamping;
-                turnAccel = ((g_ChaseYawRampNeg + 8) * (g_ChaseYawRampNeg + 8)) / turnFactor;
-                turnLimit = g_ChaseYawStepLimit;
-                g_ChaseYawRampPos = 0;
-                g_ChaseYawRampNeg += 8;
-                g_ChaseYawStep = turnAccel;
-                if (turnLimit < turnAccel) {
-block_34:
-                    g_ChaseYawLag = 0 - turnLimit;
-                    g_ChaseYawRampNeg = SquareRoot0(turnLimit * turnFactor);
-                } else {
-                    negatedAccel = 0 - turnAccel;
-block_36:
-                    g_ChaseYawLag = negatedAccel;
-                }
-            }
-        } else {
-            g_ChaseYawLag = 0;
-            g_ChaseYawRampNeg = 0;
-            g_ChaseYawRampPos = 0;
-        }
-        rawAngle = g_ChaseTargetYaw;
-        chaseCarSpeed = (g_ChaseYawPrev + g_ChaseYawLag) & 0xFFF;
-        g_ChaseYaw = chaseCarSpeed;
-        if (rawAngle < chaseCarSpeed) {
-            chaseYawLag = rawAngle - chaseCarSpeed;
-            g_ChaseYawLag = chaseYawLag;
-            wrappedLag = chaseYawLag;
-            if (wrappedLag < -0x7FF) {
-                wrappedLag += 0x1000;
-            }
-            angleState = &g_ChaseYawLag;
-            *angleState = wrappedLag;
-        } else {
-            chaseYawLag = rawAngle - chaseCarSpeed;
-            g_ChaseYawLag = chaseYawLag;
-            wrappedLag = chaseYawLag;
-            if (wrappedLag >= 0x800) {
-                wrappedLag -= 0x1000;
-            }
-            angleState = &g_ChaseYawLag;
-            *angleState = wrappedLag;
-        }
-        angleState = cameraRotation.words;
-        BuildRotMatrixY(angleState, 0 - g_ChaseYawLag);
-        BuildRotMatrixX(matrixWork.halfwords, -0x80);
-        MulMatrix2(matrixWork.halfwords, cameraRotation.halfwords);
-        {
-            volatile s32 *angleY = &car->angleY;
-
-            g_ChaseYawPrev = g_ChaseYaw;
-            BuildRotMatrixY(objectRotation.halfwords, *angleY);
-        }
-        BuildRotMatrixX(matrixWork.halfwords, car->bodyPitch);
-        MulMatrix2(matrixWork.halfwords, objectRotation.halfwords);
-        BuildRotMatrixZ(matrixWork.halfwords, car->bodyRoll);
-        MulMatrix2(matrixWork.halfwords, objectRotation.halfwords);
-        TransposeMatrix(&objectRotation.matrix, &inverseObjectRotation.matrix);
-        MulMatrix2(angleState, objectRotation.halfwords);
-        TransposeMatrix(&objectRotation.matrix, &matrixWork.matrix);
-        sp18[1] = -0x3C;
-        sp18[0] = 0;
-        sp18[2] = 0x32;
-        ApplyMatrixLV(inverseObjectRotation.halfwords, &sp18[0], &sp28[0]);
-        sp18[0] = 0;
-        scratch[2] += sp28[0];
-        scratch[3] += sp28[1];
-        scratch[4] += sp28[2];
-        switch (g_ChaseCameraPreset) {
-        case 0:
-            sp18[1] = 0x3A;
-            screenWidth = 0x118;
-            goto block_52;
-        case 1:
-            sp18[1] = 0x59;
-            screenWidth = 0x140;
-            goto block_52;
-        case 2:
-            sp18[1] = 0x97;
-            screenWidth = 0x190;
-block_52:
-            sp18[2] = screenWidth;
-            break;
-        }
-        ApplyMatrixLV(matrixWork.halfwords, &sp18[0], &sp38[0]);
-        scratch[2] -= sp38[0];
-        scratch[3] -= sp38[1];
-        scratch[4] -= sp38[2];
-        chaseDistance = SquareRoot0((sp38[0] * sp38[0]) + (sp38[2] * sp38[2]));
-        sp38[3] = chaseDistance;
-        scratch[6] = 0x400 - (Atan2(sp38[1] + 0x28, chaseDistance) & 0xFFF);
-        scratch[7] = 0x400 - (Atan2(sp38[0], sp38[2]) & 0xFFF);
-        scratch[8] = car->bodyRoll - car->bodyRollVelocity;
-        if (g_ChaseCameraPreset == 0) {
-            negatedAccel = scratch[6] - 0x90;
-        } else {
-            negatedAccel = scratch[6] - 0x60;
-        }
-        scratch[6] = negatedAccel;
-        g_CameraModePrev = 1;
-        break;
-    case 2:
-        chaseNodeOffset = cameraNodeIndex * 0x24;
-        chaseNode = &g_TrackCameras[cameraNodeIndex];
-        scratchAddress.words = &scratch[2];
-        scratchAddress.blocks[0] = chaseNode->data.block;
-        BuildRotMatrixY(objectRotation.halfwords, car->angleY);
-        BuildRotMatrixX(matrixWork.halfwords, car->bodyPitch);
-        MulMatrix2(matrixWork.halfwords, objectRotation.halfwords);
-        BuildRotMatrixZ(matrixWork.halfwords, car->bodyRoll);
-        MulMatrix2(matrixWork.halfwords, objectRotation.halfwords);
-        TransposeMatrix(&objectRotation.matrix, &inverseObjectRotation.matrix);
-        chaseNodeOffsets = &g_TrackCameras[cameraNodeIndex];
-        sp18[0] = chaseNodeOffsets->offset[0];
-        sp18[1] = chaseNodeOffsets->offset[1];
-        sp18[2] = chaseNodeOffsets->offset[2] + 0x32;
-        ApplyMatrixLV(inverseObjectRotation.halfwords, &sp18[0], &sp28[0]);
-        toCarX = scratch[2] - (car->x + sp28[0]);
-        sp38[0] = toCarX;
-        sp38[1] = scratch[3] - (car->y + sp28[1]);
-        chaseNodeAgain = &g_TrackCameras[cameraNodeIndex];
-        sp38[2] = scratch[4] - (car->z + sp28[2]);
-        scratch[2] -= (toCarX * chaseNodeAgain->data.world.blend) / 10000;
-        scratch[3] -= (sp38[1] * chaseNodeAgain->data.world.blend) / 10000;
-        scratch[4] -= (sp38[2] * chaseNodeAgain->data.world.blend) / 10000;
-        chaseDx = scratch[2] - (car->x + sp28[0]);
-        squaredX = chaseDx * chaseDx;
-        sp38[0] = chaseDx;
-        sp38[1] = scratch[3] - (car->y + sp28[1]);
-        chaseDz = scratch[4] - (car->z + sp28[2]);
-        sp38[2] = chaseDz;
-        squaredZ = chaseDz * chaseDz;
-        scratch[6] = 0x400 - (Atan2(0 - sp38[1], SquareRoot0(squaredX + squaredZ)) & 0xFFF);
-        chaseYaw = 0x400 - (Atan2(0 - sp38[0], 0 - sp38[2]) & 0xFFF);
-        nextPrevMode = 2;
-        scratch[7] = chaseYaw;
-        scratch[8] = 0;
-        g_CameraModePrev = nextPrevMode;
-        break;
-    case 3:
-        playerAddress.renderObject = car;
-        scratchAddress.words = &scratch[2];
-        scratchAddress.blocks[0] = playerAddress.blocks[0];
-        if (((u8)nodeChanged) || (g_CameraModePrev != 3)) {
-            g_CamPathNode = cameraNodeIndex;
-            g_CamPathFrame = 0;
-            if (g_CameraModePrev == 3) {
-                g_CamPathOffsetStart[0] = g_CamPathOffset[0];
-                g_CamPathOffsetStart[1] = g_CamPathOffset[1];
-                g_CamPathOffsetStart[2] = g_CamPathOffset[2];
-                g_CamPathAngleStart[CAMPATH_PITCH] = g_CamPathAngle[CAMPATH_PITCH];
-                g_CamPathAngleStart[CAMPATH_YAW] = g_CamPathAngle[CAMPATH_YAW];
-                g_CamPathAngleStart[CAMPATH_ROLL] = g_CamPathAngle[CAMPATH_ROLL];
-                g_CamPathAngleStart[CAMPATH_DIST] = g_CamPathAngle[CAMPATH_DIST];
-            } else {
-                prevNode = &g_TrackCameras[cameraNodeIndex];
-                g_CamPathOffsetStart[0] = prevNode->offset[0];
-                g_CamPathOffsetStart[1] = prevNode->offset[1];
-                g_CamPathOffsetStart[2] = prevNode->offset[2];
-                g_CamPathAngleStart[CAMPATH_PITCH] = prevNode->data.orientation.pitch;
-                g_CamPathAngleStart[CAMPATH_YAW] = prevNode->data.orientation.yaw;
-                g_CamPathAngleStart[CAMPATH_ROLL] = prevNode->data.orientation.roll;
-                g_CamPathAngleStart[CAMPATH_DIST] = prevNode->data.orientation.distance;
-            }
-            pathNode = &g_TrackCameras[g_CamPathNode];
-            g_CamPathOffsetDelta[0] = pathNode->offset[0] - g_CamPathOffsetStart[0];
-            g_CamPathOffsetDelta[1] = pathNode->offset[1] - g_CamPathOffsetStart[1];
-            g_CamPathOffsetDelta[2] = pathNode->offset[2] - g_CamPathOffsetStart[2];
-            pitchDelta = pathNode->data.orientation.pitch - g_CamPathAngleStart[CAMPATH_PITCH];
-            pitchDeltaPtr = &g_CamPathAngleDelta[CAMPATH_PITCH];
-            *pitchDeltaPtr = pitchDelta;
-            g_CamPathAngleDelta[CAMPATH_YAW] = pathNode->data.orientation.yaw - g_CamPathAngleStart[CAMPATH_YAW];
-            g_CamPathAngleDelta[CAMPATH_ROLL] = pathNode->data.orientation.roll - g_CamPathAngleStart[CAMPATH_ROLL];
-            g_CamPathAngleDelta[CAMPATH_DIST] = pathNode->data.orientation.distance - g_CamPathAngleStart[CAMPATH_DIST];
-            if (pitchDelta > 0) {
-                if (pitchDelta >= 0x800) {
-                    *pitchDeltaPtr = pitchDelta - 0x1000;
-                }
-            } else if (pitchDelta < -0x7FF) {
-                *pitchDeltaPtr = pitchDelta + 0x1000;
-            }
-            case3Angle = &g_CamPathAngleDelta[CAMPATH_YAW];
-            if (*case3Angle > 0) {
-                if (*case3Angle >= 0x800) {
-                    *case3Angle -= 0x1000;
-                }
-            } else if (*case3Angle < -0x7FF) {
-                *case3Angle += 0x1000;
-            }
-            case3Angle = &g_CamPathAngleDelta[CAMPATH_ROLL];
-            if (*case3Angle > 0) {
-                if (*case3Angle >= 0x800) {
-                    *case3Angle -= 0x1000;
-                }
-            } else if (*case3Angle < -0x7FF) {
-                *case3Angle += 0x1000;
-            }
-        } else if (g_CamPathFrame < g_TrackCameras[g_CamPathNode].duration) {
-            g_CamPathFrame += 1;
-        }
-        pathBlend = 0x1000 - rcos((g_CamPathFrame << 0xB) / g_TrackCameras[g_CamPathNode].duration);
-        offsetXProduct = pathBlend * g_CamPathOffsetDelta[0];
-        if (offsetXProduct < 0) {
-            offsetXProduct += 0x1FFF;
-        }
-        camPathOffset = (offsetXProduct >> 0xD) + g_CamPathOffsetStart[0];
-        offsetYProduct = pathBlend * g_CamPathOffsetDelta[1];
-        sp18[0] = camPathOffset;
-        if (offsetYProduct < 0) {
-            offsetYProduct += 0x1FFF;
-        }
-        pathOffsetY = (offsetYProduct >> 0xD) + g_CamPathOffsetStart[1];
-        offsetZProduct = pathBlend * g_CamPathOffsetDelta[2];
-        sp18[1] = pathOffsetY;
-        if (offsetZProduct < 0) {
-            offsetZProduct += 0x1FFF;
-        }
-        pathOffsetZ = (offsetZProduct >> 0xD) + g_CamPathOffsetStart[2];
-        pitchProduct = pathBlend * g_CamPathAngleDelta[CAMPATH_PITCH];
-        sp18[2] = pathOffsetZ;
-        if (pitchProduct < 0) {
-            pitchProduct += 0x1FFF;
-        }
-        pathPitch = (pitchProduct >> 0xD) + g_CamPathAngleStart[CAMPATH_PITCH];
-        yawProduct = pathBlend * g_CamPathAngleDelta[CAMPATH_YAW];
-        sp38[0] = pathPitch;
-        if (yawProduct < 0) {
-            yawProduct += 0x1FFF;
-        }
-        pathYaw = (yawProduct >> 0xD) + g_CamPathAngleStart[CAMPATH_YAW];
-        rollProduct = pathBlend * g_CamPathAngleDelta[CAMPATH_ROLL];
-        sp38[1] = pathYaw;
-        if (rollProduct < 0) {
-            rollProduct += 0x1FFF;
-        }
-        pathRoll = (rollProduct >> 0xD) + g_CamPathAngleStart[CAMPATH_ROLL];
-        distProduct = pathBlend * g_CamPathAngleDelta[CAMPATH_DIST];
-        sp38[2] = pathRoll;
-        if (distProduct < 0) {
-            distProduct += 0x1FFF;
-        }
-        g_CamPathAngle[CAMPATH_PITCH] = pathPitch & 0xFFF;
-        g_CamPathAngle[CAMPATH_YAW] = pathYaw & 0xFFF;
-        g_CamPathAngle[CAMPATH_ROLL] = pathRoll & 0xFFF;
-        g_CamPathOffset[0] = camPathOffset;
-        g_CamPathOffset[1] = pathOffsetY;
-        g_CamPathOffset[2] = pathOffsetZ;
-        camPathAngle = (distProduct >> 0xD) + g_CamPathAngleStart[CAMPATH_DIST];
-        sp38[3] = camPathAngle;
-        g_CamPathAngle[CAMPATH_DIST] = camPathAngle;
-        pathYawRelative = pathYaw - car->angleY;
-        sp38[1] = pathYawRelative;
-        BuildRotMatrixY(cameraRotation.halfwords, pathYawRelative);
-        BuildRotMatrixX(matrixWork.halfwords, sp38[0]);
-        MulMatrix2(matrixWork.halfwords, cameraRotation.halfwords);
-        BuildRotMatrixZ(matrixWork.halfwords, sp38[2]);
-        MulMatrix2(matrixWork.halfwords, cameraRotation.halfwords);
-        BuildRotMatrixY(objectRotation.halfwords, car->angleY);
-        BuildRotMatrixX(matrixWork.halfwords, car->bodyPitch);
-        MulMatrix2(matrixWork.halfwords, objectRotation.halfwords);
-        BuildRotMatrixZ(matrixWork.halfwords, car->bodyRoll);
-        MulMatrix2(matrixWork.halfwords, objectRotation.halfwords);
-        TransposeMatrix(&objectRotation.matrix, &inverseObjectRotation.matrix);
-        MulMatrix2(cameraRotation.halfwords, objectRotation.halfwords);
-        TransposeMatrix(&objectRotation.matrix, &matrixWork.matrix);
-        sp18[2] += 0x32;
-        ApplyMatrixLV(inverseObjectRotation.halfwords, &sp18[0], &sp38[0]);
-        sp28[0] = 0;
-        sp28[1] = 0;
-        scratch[2] += sp38[0];
-        scratch[3] += sp38[1];
-        scratch[4] += sp38[2];
-        sp28[2] = g_CamPathAngle[CAMPATH_DIST];
-        ApplyMatrixLV(matrixWork.halfwords, &sp28[0], &sp38[0]);
-        scratch[2] -= sp38[0];
-        scratch[3] -= sp38[1];
-        scratch[4] -= sp38[2];
-        pathDistance = SquareRoot0((sp38[0] * sp38[0]) + (sp38[2] * sp38[2]));
-        sp38[3] = pathDistance;
-        scratch[6] = 0x400 - (Atan2(sp38[1], pathDistance) & 0xFFF);
-        scratch[7] = 0x400 - (Atan2(sp38[0], sp38[2]) & 0xFFF);
-        scratch[8] = 0;
-        sp18[0] = 0x1000;
-        sp18[1] = 0;
-        sp18[2] = 0;
-        BuildRotMatrixY(cameraRotation.halfwords, 0 - scratch[7]);
-        ApplyMatrixLV(cameraRotation.halfwords, &sp18[0], &sp28[0]);
-        TransposeMatrix(&matrixWork.matrix, &cameraRotation.matrix);
-        ApplyMatrixLV(cameraRotation.halfwords, &sp28[0], &sp18[0]);
-        scratch[8] = 0x400 - (Atan2(sp18[1], sp18[0]) & 0xFFF);
-        g_CameraModePrev = 3;
-        break;
-    case 4:
-        case4Base.pointer = g_TrackCameras;
-        introNodeOffset = cameraNodeIndex * sizeof(GameTrackCameraNode);
-        introNode.value = introNodeOffset + case4Base.value;
-        scratchAddress.words = &scratch[2];
-        scratchAddress.blocks[0] = introNode.pointer->data.block;
-        if (((u8)nodeChanged) || (g_CameraModePrev != 4)) {
-            g_CamPathFrame = 0;
-        } else if (g_CamPathFrame < g_TrackCameras[cameraNodeIndex].duration) {
-            g_CamPathFrame += 1;
-        }
-        BuildRotMatrixY(objectRotation.halfwords, car->angleY);
-        BuildRotMatrixX(matrixWork.halfwords, car->bodyPitch);
-        MulMatrix2(matrixWork.halfwords, objectRotation.halfwords);
-        BuildRotMatrixZ(matrixWork.halfwords, car->bodyRoll);
-        MulMatrix2(matrixWork.halfwords, objectRotation.halfwords);
-        TransposeMatrix(&objectRotation.matrix, &inverseObjectRotation.matrix);
-        sp18[0] = 0;
-        orbitNodeOffset = cameraNodeIndex * 0x24;
-        sp18[1] = g_TrackCameras[cameraNodeIndex].data.orientation.distance;
-        sp18[2] = 0x32;
-        ApplyMatrixLV(inverseObjectRotation.halfwords, &sp18[0], &sp28[0]);
-        orbitNode = &g_TrackCameras[cameraNodeIndex];
-        orbitToCarX = orbitNode->offset[0] - scratch[2];
-        sp38[0] = orbitToCarX;
-        orbitToCarY = orbitNode->offset[1] - scratch[3];
-        sp38[1] = orbitToCarY;
-        orbitToCarZ = orbitNode->offset[2] - scratch[4];
-        sp38[2] = orbitToCarZ;
-        scratch[2] += (orbitToCarX * g_CamPathFrame) / orbitNode->duration;
-        scratch[3] += (sp38[1] * g_CamPathFrame) / orbitNode->duration;
-        scratch[4] += (sp38[2] * g_CamPathFrame) / orbitNode->duration;
-        orbitDx = scratch[2] - (car->x + sp28[0]);
-        squaredX = orbitDx * orbitDx;
-        sp38[0] = orbitDx;
-        sp38[1] = scratch[3] - (car->y + sp28[1]);
-        orbitDz = scratch[4] - (car->z + sp28[2]);
-        sp38[2] = orbitDz;
-        squaredZ = orbitDz * orbitDz;
-        scratch[6] = 0x400 - (Atan2(0 - sp38[1], SquareRoot0(squaredX + squaredZ)) & 0xFFF);
-        chaseYaw = 0x400 - (Atan2(0 - sp38[0], 0 - sp38[2]) & 0xFFF);
-        nextPrevMode = 4;
-        scratch[7] = chaseYaw;
-        scratch[8] = 0;
-        g_CameraModePrev = nextPrevMode;
-        break;
-    case 5:
-        playerAddress.renderObject = car;
-        scratchAddress.words = &scratch[2];
-        scratchAddress.blocks[0] = playerAddress.blocks[0];
-        BuildRotMatrixY(cameraRotation.halfwords, 0 - g_OrbitCameraYaw);
-        BuildRotMatrixY(objectRotation.halfwords, car->angleY);
-        BuildRotMatrixX(matrixWork.halfwords, car->bodyPitch);
-        MulMatrix2(matrixWork.halfwords, objectRotation.halfwords);
-        BuildRotMatrixZ(matrixWork.halfwords, car->bodyRoll);
-        MulMatrix2(matrixWork.halfwords, objectRotation.halfwords);
-        TransposeMatrix(&objectRotation.matrix, &inverseObjectRotation.matrix);
-        MulMatrix2(cameraRotation.halfwords, objectRotation.halfwords);
-        TransposeMatrix(&objectRotation.matrix, &matrixWork.matrix);
-        sp18[0] = 0;
-        sp18[1] = 0;
-        sp18[2] = 0x32;
-        ApplyMatrixLV(inverseObjectRotation.halfwords, &sp18[0], &sp28[0]);
-        sp18[0] = 0;
-        sp18[1] = 0;
-        scratch[2] += sp28[0];
-        scratch[3] += sp28[1];
-        scratch[4] += sp28[2];
-        sp18[2] = g_OrbitCameraDistance;
-        ApplyMatrixLV(matrixWork.halfwords, &sp18[0], &sp38[0]);
-        scratch[6] = 0x400 - (Atan2(sp38[1], g_OrbitCameraDistance) & 0xFFF);
-        scratch[7] = 0x400 - (Atan2(sp38[0], sp38[2]) & 0xFFF);
-        scratch[8] = car->bodyRoll;
-        g_CameraModePrev = 5;
-        scratch[2] -= sp38[0];
-        adjustedY = scratch[3] - 0x28;
-        scratch[3] = adjustedY - sp38[1];
-        scratch[4] -= sp38[2];
-        break;
-    }
-    SetCameraRotMatrix();
-    if (cameraModeSel > 0) {
-        playerAddress.player = &g_PlayerCar;
-        if (car == playerAddress.renderObject) {
-            SelectModelBank(0);
-            DrawPlayerCarModel(car);
-        }
+        g_ChaseYawLag = g_ChaseYawStep;
     }
 }
 
-/* Deliberately raw: the environment script header word 0 is stored here and
- * never read anywhere in the image. */
+/* The same to the left. */
+static inline void StepChaseYawDown(s32 error) {
+    g_ChaseYawStepLimit = error / 17 * 2 & 0xFFF;
+    if (g_ChaseYawStepLimit > 0x40) {
+        g_ChaseYawStepLimit = 0x40;
+    }
+    g_ChaseYawRampPos = 0;
+    g_ChaseYawRampNeg += 8;
+    g_ChaseYawStep = g_ChaseYawRampNeg * g_ChaseYawRampNeg / g_ChaseYawDamping;
+    if (g_ChaseYawStepLimit < g_ChaseYawStep) {
+        g_ChaseYawLag = -g_ChaseYawStepLimit;
+        g_ChaseYawRampNeg = SquareRoot0(g_ChaseYawStepLimit * g_ChaseYawDamping);
+    } else {
+        g_ChaseYawLag = -g_ChaseYawStep;
+    }
+}
 
+/* The faster the car, the quicker the chase camera turns after it. */
+static inline void SetChaseYawDamping(void) {
+    if (g_ChaseCarSpeed > 800) {
+        g_ChaseYawDamping = 1250 - g_ChaseCarSpeed;
+        if (g_ChaseYawDamping < 6) {
+            g_ChaseYawDamping = 6;
+        }
+        g_ChaseYawDamping = (g_ChaseYawDamping * 8 / 50 + 8) / 10 + 1;
+    } else {
+        g_ChaseYawDamping = 1250 - g_ChaseCarSpeed;
+        g_ChaseYawDamping =
+            (g_ChaseYawDamping * 6 * g_ChaseYawDamping / 2500 - g_ChaseYawDamping * 70 / 50 + 224) / 10;
+    }
+}
+
+/* Turns the chase camera towards the heading of the car, the shorter way. */
+static inline void TurnChaseYaw(void) {
+    s32 yawError;
+
+    yawError = g_ChaseTargetYaw - g_CamPathAngleDelta[CAMPATH_YAW];
+    if (yawError > 4) {
+        if (yawError >= 0x800) {
+            StepChaseYawDown(0x1000 - yawError);
+        } else {
+            StepChaseYawUp(g_ChaseTargetYaw - g_CamPathAngleDelta[CAMPATH_YAW]);
+        }
+    } else if (yawError < -4) {
+        if (yawError < -0x7FF) {
+            StepChaseYawUp(0x1000 - (g_CamPathAngleDelta[CAMPATH_YAW] - g_ChaseTargetYaw));
+        } else {
+            StepChaseYawDown(g_CamPathAngleDelta[CAMPATH_YAW] - g_ChaseTargetYaw);
+        }
+    } else {
+        g_ChaseYawLag = 0;
+        g_ChaseYawRampNeg = 0;
+        g_ChaseYawRampPos = 0;
+    }
+}
+
+/* Leaves in g_ChaseYawLag how far the camera still is behind the car. */
+static inline void WrapChaseYaw(void) {
+    s32 lag;
+
+    g_ChaseYaw = (g_CamPathAngleDelta[CAMPATH_YAW] + g_ChaseYawLag) & 0xFFF;
+    if (g_ChaseTargetYaw < g_ChaseYaw) {
+        g_ChaseYawLag = g_ChaseTargetYaw - g_ChaseYaw;
+        lag = g_ChaseYawLag;
+        if (lag < -0x7FF) {
+            lag += 0x1000;
+        }
+        g_ChaseYawLag = lag;
+    } else {
+        g_ChaseYawLag = g_ChaseTargetYaw - g_ChaseYaw;
+        lag = g_ChaseYawLag;
+        if (lag >= 0x800) {
+            lag -= 0x1000;
+        }
+        g_ChaseYawLag = lag;
+    }
+}
+
+static inline void CopyTransposed(Matrix *out, Matrix *in) {
+    out->m[0][0] = in->m[0][0];
+    out->m[0][1] = in->m[1][0];
+    out->m[0][2] = in->m[2][0];
+    out->m[1][0] = in->m[0][1];
+    out->m[1][1] = in->m[1][1];
+    out->m[1][2] = in->m[2][1];
+    out->m[2][0] = in->m[0][2];
+    out->m[2][1] = in->m[1][2];
+    out->m[2][2] = in->m[2][2];
+}
+
+/* Heads for a new node from wherever the path camera is now, or from the node
+ * itself when another camera was showing. */
+static inline void StartCameraPath(s32 node) {
+    g_CamPathNode = node;
+    g_CamPathFrame = 0;
+    if (g_CameraModePrev == CAMERA_MODE_PATH) {
+        g_CamPathOffsetStart[0] = g_CamPathOffset[0];
+        g_CamPathOffsetStart[1] = g_CamPathOffset[1];
+        g_CamPathOffsetStart[2] = g_CamPathOffset[2];
+        g_CamPathAngleStart[CAMPATH_PITCH] = g_CamPathAngle[CAMPATH_PITCH];
+        g_CamPathAngleStart[CAMPATH_YAW] = g_CamPathAngle[CAMPATH_YAW];
+        g_CamPathAngleStart[CAMPATH_ROLL] = g_CamPathAngle[CAMPATH_ROLL];
+        g_CamPathAngleStart[CAMPATH_DIST] = g_CamPathAngle[CAMPATH_DIST];
+    } else {
+        g_CamPathOffsetStart[0] = g_TrackCameras[node].offset[0];
+        g_CamPathOffsetStart[1] = g_TrackCameras[node].offset[1];
+        g_CamPathOffsetStart[2] = g_TrackCameras[node].offset[2];
+        g_CamPathAngleStart[CAMPATH_PITCH] = g_TrackCameras[node].data.orientation.pitch;
+        g_CamPathAngleStart[CAMPATH_YAW] = g_TrackCameras[node].data.orientation.yaw;
+        g_CamPathAngleStart[CAMPATH_ROLL] = g_TrackCameras[node].data.orientation.roll;
+        g_CamPathAngleStart[CAMPATH_DIST] = g_TrackCameras[node].data.orientation.distance;
+    }
+}
+
+void UpdateCamera(CameraViewMode viewMode, GameRenderObject *car) {
+    SVec eyeOffset;
+    LVec local;
+    LVec world;
+    Vec4 toCar;
+    Matrix carRotation;
+    Matrix work;
+    Matrix cameraRotation;
+    Matrix carToWorld;
+    ScratchCamera *view;
+    s32 previousNode;
+    s32 node;
+    s32 mode;
+    u8 nodeChanged;
+    s32 blend;
+    s32 squaredX;
+    s32 squaredZ;
+    s32 *angle;
+    s32 *pitch;
+    s32 *chaseYaw;
+
+    node = FindNearestTrackCamera(car);
+    view = SCRATCH_CAMERA;
+    previousNode = g_CameraNodeIndex;
+    g_CameraNodeIndex = node;
+    nodeChanged = node != previousNode;
+    if (viewMode < CAMERA_VIEW_TRACK) {
+        mode = viewMode;
+    } else {
+        mode = g_TrackCameras[node].mode;
+    }
+
+    switch (mode) {
+    case CAMERA_MODE_CAR:
+        view->position = *(Vec4 *)&car->x;
+        view->angle = *(Vec4 *)&car->bodyPitch;
+        BuildRotMatrixY(&carRotation, view->angle.y);
+        BuildRotMatrixX(&work, view->angle.x);
+        MulMatrix2(&work, &carRotation);
+        BuildRotMatrixZ(&work, view->angle.z);
+        MulMatrix2(&work, &carRotation);
+        eyeOffset.vx = 0;
+        eyeOffset.vy = -0x1C0;
+        eyeOffset.vz = 0;
+        CopyTransposed(&work, &carRotation);
+        ApplyMatrix(&work, &eyeOffset, &toCar);
+        view->position.x += toCar.x >> 4;
+        view->position.y += toCar.y >> 4;
+        view->position.z += toCar.z >> 4;
+        view->angle.x += car->tiltCounter;
+        g_CameraModePrev = CAMERA_MODE_CAR;
+        break;
+
+    case CAMERA_MODE_CHASE:
+        view->position = *(Vec4 *)&car->x;
+        g_ChaseTargetYaw = car->angleY & 0xFFF;
+        g_ChaseCarSpeed = car->speed;
+        if (g_CameraModePrev == CAMERA_MODE_CHASE) {
+            chaseYaw = &g_CamPathAngleDelta[CAMPATH_YAW];
+            *chaseYaw &= 0xFFF;
+            g_ChaseYawRampNeg &= 0xFFF;
+            g_ChaseYawRampPos &= 0xFFF;
+        } else {
+            g_CamPathAngleDelta[CAMPATH_YAW] = g_ChaseTargetYaw;
+            g_ChaseYawRampNeg = 0;
+            g_ChaseYawRampPos = 0;
+        }
+        SetChaseYawDamping();
+        TurnChaseYaw();
+        WrapChaseYaw();
+        BuildRotMatrixY(&cameraRotation, -g_ChaseYawLag);
+        BuildRotMatrixX(&work, -0x80);
+        MulMatrix2(&work, &cameraRotation);
+        g_CamPathAngleDelta[CAMPATH_YAW] = g_ChaseYaw;
+        BuildRotMatrixY(&carRotation, car->angleY);
+        BuildRotMatrixX(&work, car->bodyPitch);
+        MulMatrix2(&work, &carRotation);
+        BuildRotMatrixZ(&work, car->bodyRoll);
+        MulMatrix2(&work, &carRotation);
+        TransposeMatrix(&carRotation, &carToWorld);
+        MulMatrix2(&cameraRotation, &carRotation);
+        TransposeMatrix(&carRotation, &work);
+        local.x = 0;
+        local.y = -0x3C;
+        local.z = 0x32;
+        ApplyMatrixLV(&carToWorld, &local, &world);
+        view->position.x += world.x;
+        view->position.y += world.y;
+        view->position.z += world.z;
+        local.x = 0;
+        switch (g_ChaseCameraPreset) {
+        case 0:
+            local.y = 0x3A;
+            local.z = 0x118;
+            break;
+        case 1:
+            local.y = 0x59;
+            local.z = 0x140;
+            break;
+        case 2:
+            local.y = 0x97;
+            local.z = 0x190;
+            break;
+        }
+        ApplyMatrixLV(&work, &local, &toCar);
+        view->position.x -= toCar.x;
+        view->position.y -= toCar.y;
+        view->position.z -= toCar.z;
+        toCar.w = SquareRoot0(toCar.x * toCar.x + toCar.z * toCar.z);
+        view->angle.x = 0x400 - (Atan2(toCar.y + 0x28, toCar.w) & 0xFFF);
+        view->angle.y = 0x400 - (Atan2(toCar.x, toCar.z) & 0xFFF);
+        view->angle.z = car->bodyRoll - car->bodyRollVelocity;
+        if (g_ChaseCameraPreset == 0) {
+            view->angle.x -= 0x90;
+        } else {
+            view->angle.x -= 0x60;
+        }
+        g_CameraModePrev = CAMERA_MODE_CHASE;
+        break;
+
+    case CAMERA_MODE_FOLLOW:
+        view->position = *(Vec4 *)&g_TrackCameras[node].data;
+        BuildRotMatrixY(&carRotation, car->angleY);
+        BuildRotMatrixX(&work, car->bodyPitch);
+        MulMatrix2(&work, &carRotation);
+        BuildRotMatrixZ(&work, car->bodyRoll);
+        MulMatrix2(&work, &carRotation);
+        TransposeMatrix(&carRotation, &carToWorld);
+        local.x = g_TrackCameras[node].offset[0];
+        local.y = g_TrackCameras[node].offset[1];
+        local.z = g_TrackCameras[node].offset[2] + 0x32;
+        ApplyMatrixLV(&carToWorld, &local, &world);
+        toCar.x = view->position.x - (car->x + world.x);
+        toCar.y = view->position.y - (car->y + world.y);
+        toCar.z = view->position.z - (car->z + world.z);
+        view->position.x -= toCar.x * g_TrackCameras[node].data.world.blend / 10000;
+        view->position.y -= toCar.y * g_TrackCameras[node].data.world.blend / 10000;
+        view->position.z -= toCar.z * g_TrackCameras[node].data.world.blend / 10000;
+        toCar.x = view->position.x - (car->x + world.x);
+        toCar.y = view->position.y - (car->y + world.y);
+        toCar.z = view->position.z - (car->z + world.z);
+        squaredX = toCar.x * toCar.x;
+        squaredZ = toCar.z * toCar.z;
+        view->angle.x = 0x400 - (Atan2(-toCar.y, SquareRoot0(squaredX + squaredZ)) & 0xFFF);
+        view->angle.y = 0x400 - (Atan2(-toCar.x, -toCar.z) & 0xFFF);
+        view->angle.z = 0;
+        g_CameraModePrev = CAMERA_MODE_FOLLOW;
+        break;
+
+    case CAMERA_MODE_PATH:
+        view->position = *(Vec4 *)&car->x;
+        if (nodeChanged || g_CameraModePrev != CAMERA_MODE_PATH) {
+            StartCameraPath(node);
+            g_CamPathOffsetDelta[0] = g_TrackCameras[g_CamPathNode].offset[0] - g_CamPathOffsetStart[0];
+            g_CamPathOffsetDelta[1] = g_TrackCameras[g_CamPathNode].offset[1] - g_CamPathOffsetStart[1];
+            g_CamPathOffsetDelta[2] = g_TrackCameras[g_CamPathNode].offset[2] - g_CamPathOffsetStart[2];
+            g_CamPathAngleDelta[CAMPATH_PITCH] =
+                g_TrackCameras[g_CamPathNode].data.orientation.pitch - g_CamPathAngleStart[CAMPATH_PITCH];
+            g_CamPathAngleDelta[CAMPATH_YAW] =
+                g_TrackCameras[g_CamPathNode].data.orientation.yaw - g_CamPathAngleStart[CAMPATH_YAW];
+            g_CamPathAngleDelta[CAMPATH_ROLL] =
+                g_TrackCameras[g_CamPathNode].data.orientation.roll - g_CamPathAngleStart[CAMPATH_ROLL];
+            g_CamPathAngleDelta[CAMPATH_DIST] =
+                g_TrackCameras[g_CamPathNode].data.orientation.distance - g_CamPathAngleStart[CAMPATH_DIST];
+            pitch = &g_CamPathAngleDelta[CAMPATH_PITCH];
+            if (*pitch > 0) {
+                if (*pitch >= 0x800) {
+                    *pitch -= 0x1000;
+                }
+            } else if (*pitch < -0x7FF) {
+                *pitch += 0x1000;
+            }
+            angle = &g_CamPathAngleDelta[CAMPATH_YAW];
+            if (*angle > 0) {
+                if (*angle >= 0x800) {
+                    *angle -= 0x1000;
+                }
+            } else if (*angle < -0x7FF) {
+                *angle += 0x1000;
+            }
+            angle = &g_CamPathAngleDelta[CAMPATH_ROLL];
+            if (*angle > 0) {
+                if (*angle >= 0x800) {
+                    *angle -= 0x1000;
+                }
+            } else if (*angle < -0x7FF) {
+                *angle += 0x1000;
+            }
+        } else if (g_CamPathFrame < g_TrackCameras[g_CamPathNode].duration) {
+            g_CamPathFrame++;
+        }
+        blend = 0x1000 - rcos((g_CamPathFrame << 11) / g_TrackCameras[g_CamPathNode].duration);
+        local.x = blend * g_CamPathOffsetDelta[0] / 0x2000 + g_CamPathOffsetStart[0];
+        local.y = blend * g_CamPathOffsetDelta[1] / 0x2000 + g_CamPathOffsetStart[1];
+        local.z = blend * g_CamPathOffsetDelta[2] / 0x2000 + g_CamPathOffsetStart[2];
+        toCar.x = blend * g_CamPathAngleDelta[CAMPATH_PITCH] / 0x2000 + g_CamPathAngleStart[CAMPATH_PITCH];
+        toCar.y = blend * g_CamPathAngleDelta[CAMPATH_YAW] / 0x2000 + g_CamPathAngleStart[CAMPATH_YAW];
+        toCar.z = blend * g_CamPathAngleDelta[CAMPATH_ROLL] / 0x2000 + g_CamPathAngleStart[CAMPATH_ROLL];
+        toCar.w = blend * g_CamPathAngleDelta[CAMPATH_DIST] / 0x2000 + g_CamPathAngleStart[CAMPATH_DIST];
+        g_CamPathOffset[0] = local.x;
+        g_CamPathOffset[1] = local.y;
+        g_CamPathOffset[2] = local.z;
+        g_CamPathAngle[CAMPATH_PITCH] = toCar.x & 0xFFF;
+        g_CamPathAngle[CAMPATH_YAW] = toCar.y & 0xFFF;
+        g_CamPathAngle[CAMPATH_ROLL] = toCar.z & 0xFFF;
+        g_CamPathAngle[CAMPATH_DIST] = toCar.w;
+        toCar.y -= car->angleY;
+        BuildRotMatrixY(&cameraRotation, toCar.y);
+        BuildRotMatrixX(&work, toCar.x);
+        MulMatrix2(&work, &cameraRotation);
+        BuildRotMatrixZ(&work, toCar.z);
+        MulMatrix2(&work, &cameraRotation);
+        BuildRotMatrixY(&carRotation, car->angleY);
+        BuildRotMatrixX(&work, car->bodyPitch);
+        MulMatrix2(&work, &carRotation);
+        BuildRotMatrixZ(&work, car->bodyRoll);
+        MulMatrix2(&work, &carRotation);
+        TransposeMatrix(&carRotation, &carToWorld);
+        MulMatrix2(&cameraRotation, &carRotation);
+        TransposeMatrix(&carRotation, &work);
+        local.z += 0x32;
+        ApplyMatrixLV(&carToWorld, &local, &toCar);
+        view->position.x += toCar.x;
+        view->position.y += toCar.y;
+        view->position.z += toCar.z;
+        world.x = 0;
+        world.y = 0;
+        world.z = g_CamPathAngle[CAMPATH_DIST];
+        ApplyMatrixLV(&work, &world, &toCar);
+        view->position.x -= toCar.x;
+        view->position.y -= toCar.y;
+        view->position.z -= toCar.z;
+        toCar.w = SquareRoot0(toCar.x * toCar.x + toCar.z * toCar.z);
+        view->angle.x = 0x400 - (Atan2(toCar.y, toCar.w) & 0xFFF);
+        view->angle.y = 0x400 - (Atan2(toCar.x, toCar.z) & 0xFFF);
+        view->angle.z = 0;
+        local.x = 0x1000;
+        local.y = 0;
+        local.z = 0;
+        BuildRotMatrixY(&cameraRotation, -view->angle.y);
+        ApplyMatrixLV(&cameraRotation, &local, &world);
+        TransposeMatrix(&work, &cameraRotation);
+        ApplyMatrixLV(&cameraRotation, &world, &local);
+        view->angle.z = 0x400 - (Atan2(local.y, local.x) & 0xFFF);
+        g_CameraModePrev = CAMERA_MODE_PATH;
+        break;
+
+    case CAMERA_MODE_SLIDE:
+        view->position = *(Vec4 *)&g_TrackCameras[node].data;
+        if (nodeChanged || g_CameraModePrev != CAMERA_MODE_SLIDE) {
+            g_CamPathFrame = 0;
+        } else if (g_CamPathFrame < g_TrackCameras[node].duration) {
+            g_CamPathFrame++;
+        }
+        BuildRotMatrixY(&carRotation, car->angleY);
+        BuildRotMatrixX(&work, car->bodyPitch);
+        MulMatrix2(&work, &carRotation);
+        BuildRotMatrixZ(&work, car->bodyRoll);
+        MulMatrix2(&work, &carRotation);
+        TransposeMatrix(&carRotation, &carToWorld);
+        local.x = 0;
+        local.y = g_TrackCameras[node].data.orientation.distance;
+        local.z = 0x32;
+        ApplyMatrixLV(&carToWorld, &local, &world);
+        toCar.x = g_TrackCameras[node].offset[0] - view->position.x;
+        toCar.y = g_TrackCameras[node].offset[1] - view->position.y;
+        toCar.z = g_TrackCameras[node].offset[2] - view->position.z;
+        view->position.x += toCar.x * g_CamPathFrame / g_TrackCameras[node].duration;
+        view->position.y += toCar.y * g_CamPathFrame / g_TrackCameras[node].duration;
+        view->position.z += toCar.z * g_CamPathFrame / g_TrackCameras[node].duration;
+        toCar.x = view->position.x - (car->x + world.x);
+        toCar.y = view->position.y - (car->y + world.y);
+        toCar.z = view->position.z - (car->z + world.z);
+        squaredX = toCar.x * toCar.x;
+        squaredZ = toCar.z * toCar.z;
+        view->angle.x = 0x400 - (Atan2(-toCar.y, SquareRoot0(squaredX + squaredZ)) & 0xFFF);
+        view->angle.y = 0x400 - (Atan2(-toCar.x, -toCar.z) & 0xFFF);
+        view->angle.z = 0;
+        g_CameraModePrev = CAMERA_MODE_SLIDE;
+        break;
+
+    case CAMERA_MODE_ORBIT:
+        view->position = *(Vec4 *)&car->x;
+        BuildRotMatrixY(&cameraRotation, -g_OrbitCameraYaw);
+        BuildRotMatrixY(&carRotation, car->angleY);
+        BuildRotMatrixX(&work, car->bodyPitch);
+        MulMatrix2(&work, &carRotation);
+        BuildRotMatrixZ(&work, car->bodyRoll);
+        MulMatrix2(&work, &carRotation);
+        TransposeMatrix(&carRotation, &carToWorld);
+        MulMatrix2(&cameraRotation, &carRotation);
+        TransposeMatrix(&carRotation, &work);
+        local.x = 0;
+        local.y = 0;
+        local.z = 0x32;
+        ApplyMatrixLV(&carToWorld, &local, &world);
+        view->position.x += world.x;
+        view->position.y += world.y;
+        view->position.z += world.z;
+        local.x = 0;
+        local.y = 0;
+        local.z = g_OrbitCameraDistance;
+        ApplyMatrixLV(&work, &local, &toCar);
+        view->angle.x = 0x400 - (Atan2(toCar.y, g_OrbitCameraDistance) & 0xFFF);
+        view->angle.y = 0x400 - (Atan2(toCar.x, toCar.z) & 0xFFF);
+        view->angle.z = car->bodyRoll;
+        view->position.x -= toCar.x;
+        view->position.y -= toCar.y + 0x28;
+        view->position.z -= toCar.z;
+        g_CameraModePrev = CAMERA_MODE_ORBIT;
+        break;
+    }
+
+    SetCameraRotMatrix();
+    if (viewMode > CAMERA_VIEW_CAR && car == (GameRenderObject *)&g_PlayerCar) {
+        SelectModelBank(0);
+        DrawPlayerCarModel(car);
+    }
+}
+
+/* The first word of the script is the first row of the sky tile map to draw;
+ * 0 selects the sky of colour bands. */
 void SetEnvironmentScript(u32 *script) {
-    GameEnvironmentScriptAddress address;
-    u32 value0;
-    u32 value1;
-
-    value0 = *script;
-    script++;
-    g_SkyRowBase = value0;
-    value1 = *script;
-    script++;
-    address.words = script;
-    g_EnvScriptCues = address.cues;
-    g_EnvScriptLength = value1;
+    g_SkyRowBase = *script++;
+    g_EnvScriptLength = *script++;
+    g_EnvScriptCues = (GameEnvironmentCue *)script;
 }

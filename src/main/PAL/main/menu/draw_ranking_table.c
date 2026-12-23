@@ -9,6 +9,7 @@
 #include "game/state.h"
 #include "psyq/gpu.h"
 
+
 typedef union PackedCoordinate {
     s32 value;
     struct {
@@ -93,21 +94,24 @@ s32 DrawRankingTable(s32 *progress, s32 step, s32 ranking) {
             case 0:
                 DrawSprite(ot, 0xA4, (s16)(slide + 0x25C), 0x54, 0x10,
                                  0, 0x9C, 0, 0, 0, headerClut, 1, 1, headerFlags);
-                DrawSprite(ot, 0xEC, contentY, 0x20, 0x10, 0x44, 0xB4,
+                DrawSprite(ot, 0xEC, contentY, 0x20, 0x10,
+                                 0x44, 0xB4,
                                  0, 0, 0, headerClut, 1, 1, 0x3A);
                 break;
             case 1:
                 DrawSprite(ot, 0xA4, (s16)(slide + 0x25C), 0x4C, 0x10,
                                  0x54, 0x9C, 0, 0, 0, headerClut, 1, 1,
                                  headerFlags);
-                DrawSprite(ot, 0xEC, contentY, 0x20, 0x10, 0x64, 0xB4,
+                DrawSprite(ot, 0xEC, contentY, 0x20, 0x10,
+                                 0x64, 0xB4,
                                  0, 0, 0, headerClut, 1, 1, 0x3A);
                 break;
             case 2:
                 DrawSprite(ot, 0xA4, (s16)(slide + 0x25C), 0x48, 0x10,
                                  0, 0xAC, 0, 0, 0, headerClut, 1, 1,
                                  headerFlags);
-                DrawSprite(ot, 0xEC, contentY, 0x20, 0x10, 0x84, 0xB4,
+                DrawSprite(ot, 0xEC, contentY, 0x20, 0x10,
+                                 0x84, 0xB4,
                                  0, 0, 0, headerClut, 1, 1, 0x3A);
                 break;
             case 3: {
@@ -116,7 +120,11 @@ s32 DrawRankingTable(s32 *progress, s32 step, s32 ranking) {
                                  headerClut, 1, 1,
                                  headerFlags);
                 DrawSprite(ot, 0xEC, contentY, 0x20, 0x10,
+#if !defined(VERSION_JAPAN)
                                  headerTextureU, 0xB4, 0, 0, 0,
+#else
+                                 0x84, 0xB4, 0, 0, 0,
+#endif
                                  headerClut, 1, 1, 0x3A);
                 break;
             }
@@ -238,16 +246,28 @@ s32 DrawRankingTable(s32 *progress, s32 step, s32 ranking) {
 
             switch (car) {
                 case 0:
+#if !defined(VERSION_JAPAN)
                     badgeXWord = badgeX.value;
                     DrawSprite(ot, badgeXWord >> 16,
+#else
+                    DrawSprite(ot, 0xE7,
+#endif
                                      (s16)(panelY + rowYStep),
+#if !defined(VERSION_JAPAN)
                                      0x2A, spriteHeight, 0x16,
+#else
+                                     0x2A, spriteHeight, 0x0A,
+#endif
                                      0x30, 0, 0, 0, loopClut,
                                      spriteOne, spriteOne, 0x3E);
                     break;
                 case 1:
+#if !defined(VERSION_JAPAN)
                     badgeXWord = badgeX.value;
                     DrawSprite(ot, badgeXWord >> 16,
+#else
+                    DrawSprite(ot, 0xE7,
+#endif
                                      (s16)(panelY + rowYStep),
                                      0x20, spriteHeight, 0x48,
                                      0x30, 0, 0, 0, loopClut,
@@ -260,8 +280,14 @@ s32 DrawRankingTable(s32 *progress, s32 step, s32 ranking) {
                                      spriteOne, spriteOne, 0x3E);
                     break;
                 case 10:
+#if !defined(VERSION_JAPAN)
                     DrawSprite(ot, 0xE9, (s16)(panelY + rowYStep),
                                      0x2C, spriteHeight, 0xA4,
+#else
+                    DrawSprite(ot, badgeX.value >> 16,
+                                     (s16)(panelY + rowYStep),
+                                     0x26, spriteHeight, 0xAA,
+#endif
                                      0x30, 0, 0, 0, loopClut,
                                      spriteOne, spriteOne, 0x3E);
                     break;
@@ -273,7 +299,11 @@ s32 DrawRankingTable(s32 *progress, s32 step, s32 ranking) {
                     break;
                 case 4:
                     DrawSprite(ot, 0xE9, (s16)(panelY + rowYStep),
+#if !defined(VERSION_JAPAN)
                                      0x28, spriteHeight, 0x74,
+#else
+                                     0x26, spriteHeight, 0x76,
+#endif
                                      0x50, 0, 0, 0, loopClut,
                                      spriteOne, spriteOne, 0x3E);
                     break;
@@ -296,7 +326,11 @@ s32 DrawRankingTable(s32 *progress, s32 step, s32 ranking) {
                     badgeXWord = badgeX.value;
                     DrawSprite(ot, badgeXWord >> 16,
                                      (s16)(panelY + rowYStep),
+#if !defined(VERSION_JAPAN)
                                      0x2A, spriteHeight, 0x0A,
+#else
+                                     0x26, spriteHeight, 0x0E,
+#endif
                                      0x60, 0, 0, 0, loopClut,
                                      spriteOne, spriteOne, 0x3E);
                     break;
@@ -324,7 +358,11 @@ s32 DrawRankingTable(s32 *progress, s32 step, s32 ranking) {
                     badgeXWord = badgeX.value;
                     DrawSprite(ot, badgeXWord >> 16,
                                      (s16)(panelY + rowYStep),
+#if !defined(VERSION_JAPAN)
                                      0x30, spriteHeight, 0x04,
+#else
+                                     0x2C, spriteHeight, 0x08,
+#endif
                                      0x50, 0, 0, 0, loopClut,
                                      spriteOne, spriteOne, 0x3E);
                     break;

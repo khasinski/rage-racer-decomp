@@ -11,7 +11,6 @@ void SsSeqApplyProgramChange(long seq, long sep) {
     state->delta_value = SsSeqReadDeltaTime((short)seq, (short)sep);
 }
 
-
 void SsSeqSetChannelProgram(short seq, short channel, u_char program) {
     SeqStruct *pSeq = &g_SndSeqTable[seq][channel];
 
@@ -80,7 +79,6 @@ void SsSeqSetChannelProgram(short seq, short channel, u_char program) {
     }
 }
 
-
 long SsSeqReadDeltaTime(long seq, long channel) {
     SeqStruct *state;
     u_char *stream;
@@ -126,47 +124,27 @@ void SsUnpackAdsr(u_long adsr1, u_long adsr2, u_short *out) {
 }
 
 void SsPackAdsr(u_short *in, u_short *out0, u_short *out1) {
-    u_long mask = 0xFFFF8000;
-    long has8000 = ((short *)in)[6];
-    register long has4000 asm("$3") = ((short *)in)[8];
-    u_long pred;
-    u_long word1High;
-    long hasWord0High;
-    register u_long word1 asm("$8");
-    u_long word0High;
-    u_long word0;
-    register u_long tmp asm("$2");
+    SndAdsr *adsr = (SndAdsr *)in;
+    u_short word0 = 0;
+    u_short word1 = 0;
 
-    pred = has8000 != 0;
-    pred = -pred;
-    word1High = pred & mask;
-    hasWord0High = ((short *)in)[5];
-    word1 = word1High;
-    pred = hasWord0High != 0;
-    pred = -pred;
-    word0High = pred & mask;
-
-    if (has4000 != 0) {
-        word1 = word1High | 0x4000;
+    if (adsr->sustain_rate) {
+        word1 |= 0x8000;
     }
-
-    word0 = word0High | ((in[0] << 8) & 0x7F00);
-    tmp = (in[1] << 4) & 0xF0;
-    word0 = word0 | tmp;
-    has4000 = in[2] & 0xF;
-    word0 = word0 | has4000;
-
-    tmp = in[3];
-    has4000 = in[4];
+    if (adsr->sustain_direction) {
+        word0 |= 0x8000;
+    }
+    if (adsr->release_rate) {
+        word1 |= 0x4000;
+    }
+    word0 |= (adsr->attack_mode << 8) & 0x7F00;
+    word0 |= (adsr->attack_rate << 4) & 0xF0;
+    word0 |= adsr->decay_rate & 0xF;
+    word1 |= (adsr->sustain_level << 6) & 0x1FC0;
+    word1 |= adsr->sustain_mode & 0x1F;
     *out0 = word0;
-
-    tmp = (tmp << 6) & 0x1FC0;
-    tmp = word1 | tmp;
-    has4000 = has4000 & 0x1F;
-    word1 = tmp | has4000;
     *out1 = word1;
 }
-
 
 void SsSeqRestartPlayback(short seq, short sep) {
     SeqStruct *state;

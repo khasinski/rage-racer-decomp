@@ -8,101 +8,51 @@
 #include "game/track_internal.h"
 
 void UpdateRouteScenery(void) {
-    Matrix mtx0;
-    Matrix mtx1;
-    SVec vin;
-    LVec vout;
-    volatile s32 pad[6];
-    volatile s32 *cnt;
-    SceneryMotionData *base;
-    SceneryMotionKeyframe *kp;
-    s32 i;
-    s32 counter;
-    s32 c;
-    s32 r4354;
+    Matrix yaw;
+    Matrix rotation;
+    SVec forward;
+    LVec step;
+    s32 unused[4];
+    SceneryMotionData *data;
+    SceneryMotionKeyframe *key;
+    s32 remaining;
 
-    cnt = &g_RouteSceneryClock;
-    c = *cnt;
-    base = g_RouteSceneryData;
-    if (c <= 0) {
+    data = g_RouteSceneryData;
+    if (g_RouteScenery.timer <= 0) {
         return;
     }
-    *cnt = c + 1;
-
-    counter = g_RouteSceneryFrame;
-    i = g_RouteSceneryKeyIndex;
-    kp = g_RouteSceneryKeyframe;
-    counter = counter + 1;
-    {
-        g_RouteSceneryFrame = counter;
-        /* A plain duration pointer reverses the operands of the address addu
-         * under GCC 2.6.3. Keep this last RAW access for byte matching. */
-        if (RAW(kp[i].duration) == counter) {
-            c = i + 1;
-            g_RouteSceneryKeyIndex = c;
-            g_RouteSceneryFrame = 0;
-        }
+    g_RouteScenery.timer++;
+    g_RouteScenery.keyframeTime++;
+    if (g_RouteSceneryKeyframe[g_RouteScenery.keyframeIndex].duration == g_RouteScenery.keyframeTime) {
+        g_RouteScenery.keyframeIndex++;
+        g_RouteScenery.keyframeTime = 0;
+    }
+    if (g_RouteSceneryKeyframe[g_RouteScenery.keyframeIndex].duration == -1) {
+        g_RouteScenery.keyframeIndex = 0;
+        g_RouteSceneryKeyframe = &data->keyframes[*data->firstKeyframe[g_RaceSeries]];
+        g_RouteScenery.rotationX = g_RouteSceneryKeyframe->rotationX;
+        g_RouteScenery.rotationY = g_RouteSceneryKeyframe->rotationY;
+        g_RouteScenery.rotationZ = g_RouteSceneryKeyframe->rotationZ;
+        g_RouteScenery.position = (data->start + g_RaceSeries)->position;
+        g_RouteScenery.timer = 1;
+        g_RouteScenery.keyframeTime = 0;
     }
 
-    {
-        s32 keyIndex = g_RouteSceneryKeyIndex;
-        if (kp[keyIndex].duration == -1) {
-            s32 idx;
-            SceneryMotionKeyframe *r3;
-            s32 n;
-            s32 value;
-
-            idx = g_RaceSeries;
-            n = base->firstKeyframe[idx][g_RouteSceneryKeyIndex = 0];
-            r3 = &base->keyframes[n];
-            value = r3->rotationX;
-            g_RouteSceneryRotX = value;
-            value = r3->rotationY;
-            g_RouteSceneryRotY = value;
-            value = r3->rotationZ;
-            g_RouteSceneryKeyframe = r3;
-            g_RouteSceneryRotZ = value;
-            SetRouteSceneryPosition(&(idx + base->start)->position);
-            *cnt = 1;
-            g_RouteSceneryFrame = 0;
-        }
-    }
-
-    {
-        SceneryMotionKeyframe *rec;
-        s32 t;
-        s32 t0v;
-        s16 *nextRotationY;
-        s16 *nextRotationZ;
-        s16 *speed;
-
-        rec = g_RouteSceneryKeyframe + g_RouteSceneryKeyIndex;
-        t = g_RouteSceneryFrame;
-        t0v = rec->duration - t;
-        g_RouteSceneryRotX =
-            (rec[1].rotationX * t + rec->rotationX * t0v) / rec->duration;
-        nextRotationY = &rec[1].rotationY;
-        r4354 = (*nextRotationY * t + rec->rotationY * t0v) /
-                rec->duration;
-        g_RouteSceneryRotY = r4354;
-        nextRotationZ = &rec[1].rotationZ;
-        g_RouteSceneryRotZ =
-            (*nextRotationZ * t + rec->rotationZ * t0v) /
-            rec->duration;
-        vin.vx = 0;
-        vin.vy = 0;
-        speed = &rec->speed;
-        vin.vz = -*speed * 4;
-        BuildRotMatrixY(&mtx0, 0x800 - r4354);
-    }
-
-    BuildRotMatrixX(&mtx1, g_RouteSceneryRotX);
-    MulMatrix2(&mtx0, &mtx1);
-    BuildRotMatrixZ(&mtx0, g_RouteSceneryRotZ);
-    MulMatrix(&mtx1, &mtx0);
-    ApplyMatrix(&mtx1, &vin, &vout);
-
-    g_RouteSceneryX += vout.x / 4;
-    g_RouteSceneryY += vout.y / 4;
-    g_RouteSceneryZ += vout.z / 4;
+    key = &g_RouteSceneryKeyframe[g_RouteScenery.keyframeIndex];
+    remaining = key->duration - g_RouteScenery.keyframeTime;
+    g_RouteScenery.rotationX = (key[1].rotationX * g_RouteScenery.keyframeTime + key->rotationX * remaining) / key->duration;
+    g_RouteScenery.rotationY = (key[1].rotationY * g_RouteScenery.keyframeTime + key->rotationY * remaining) / key->duration;
+    g_RouteScenery.rotationZ = (key[1].rotationZ * g_RouteScenery.keyframeTime + key->rotationZ * remaining) / key->duration;
+    forward.vx = 0;
+    forward.vy = 0;
+    forward.vz = -key->speed * 4;
+    BuildRotMatrixY(&yaw, 0x800 - g_RouteScenery.rotationY);
+    BuildRotMatrixX(&rotation, g_RouteScenery.rotationX);
+    MulMatrix2(&yaw, &rotation);
+    BuildRotMatrixZ(&yaw, g_RouteScenery.rotationZ);
+    MulMatrix(&rotation, &yaw);
+    ApplyMatrix(&rotation, &forward, &step);
+    g_RouteScenery.position.x += step.x / 4;
+    g_RouteScenery.position.y += step.y / 4;
+    g_RouteScenery.position.z += step.z / 4;
 }

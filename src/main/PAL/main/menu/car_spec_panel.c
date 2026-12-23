@@ -193,8 +193,7 @@ const CarSpecGraphColors g_CarSpecGraphColors = {{
 /* The four animated performance bars on the CUSTOMIZE car panel. */
 void DrawCarSpecGraph(s32 step, u32 tireGrade) {
     s32 revealed[4];
-    CarSpecGraphColors colors;
-    const CarSpecGraphColors *sourceColors;
+    CarSpecGraphColors colors = g_CarSpecGraphColors;
     void *ot;
     u16 markerClut;
     u8 baseR;
@@ -206,8 +205,6 @@ void DrawCarSpecGraph(s32 step, u32 tireGrade) {
     u8 darkR;
     u8 darkG;
     u8 darkB;
-    s32 *scanBar;
-    s32 *scanRevealed;
     s32 *revealedBar;
     s32 *bar;
     s32 revealedValue;
@@ -215,7 +212,7 @@ void DrawCarSpecGraph(s32 step, u32 tireGrade) {
     s32 revealBase;
     s32 floorProgress;
     s16 lineX;
-    register s32 lineNearX;
+    s32 lineNearX;
     s32 lineStep;
     s16 lineFarX;
     u8 lineColor;
@@ -246,37 +243,23 @@ void DrawCarSpecGraph(s32 step, u32 tireGrade) {
     s32 shadowY;
 
     ot = SCRATCH_OT_BASE_AS(u32) + 3;
-    sourceColors = &g_CarSpecGraphColors;
-    colors = *sourceColors;
     markerClut = 0x26C;
 
-    {
-        s32 *value = &g_CarSpecBars[0];
-        if ((*value < g_CarModelAsset->performanceRatings[0]) && (*value < 0x60)) {
-            (*value)++;
-        } else if ((g_CarModelAsset->performanceRatings[0] < *value) && (*value > 0)) {
-            (*value)--;
-        }
+    if (g_CarSpecBars[0] < g_CarModelAsset->performanceRatings[0] && g_CarSpecBars[0] < 0x60) {
+        g_CarSpecBars[0]++;
+    } else if (g_CarSpecBars[0] > g_CarModelAsset->performanceRatings[0] && g_CarSpecBars[0] > 0) {
+        g_CarSpecBars[0]--;
     }
-
-    {
-        s32 *value = &g_CarSpecBars[1];
-        if ((*value < g_CarModelAsset->performanceRatings[1]) && (*value < 0x60)) {
-            (*value)++;
-        } else if ((g_CarModelAsset->performanceRatings[1] < *value) && (*value > 0)) {
-            (*value)--;
-        }
+    if (g_CarSpecBars[1] < g_CarModelAsset->performanceRatings[1] && g_CarSpecBars[1] < 0x60) {
+        g_CarSpecBars[1]++;
+    } else if (g_CarSpecBars[1] > g_CarModelAsset->performanceRatings[1] && g_CarSpecBars[1] > 0) {
+        g_CarSpecBars[1]--;
     }
-
-    {
-        s32 *value = &g_CarSpecBars[2];
-        if ((*value < g_CarModelAsset->performanceRatings[2]) && (*value < 0x60)) {
-            (*value)++;
-        } else if ((g_CarModelAsset->performanceRatings[2] < *value) && (*value > 0)) {
-            (*value)--;
-        }
+    if (g_CarSpecBars[2] < g_CarModelAsset->performanceRatings[2] && g_CarSpecBars[2] < 0x60) {
+        g_CarSpecBars[2]++;
+    } else if (g_CarSpecBars[2] > g_CarModelAsset->performanceRatings[2] && g_CarSpecBars[2] > 0) {
+        g_CarSpecBars[2]--;
     }
-
     switch (tireGrade) {
     case 0:
         if (g_CarSpecBars[3] < 10) {
@@ -331,19 +314,13 @@ void DrawCarSpecGraph(s32 step, u32 tireGrade) {
         }
     }
 
-    i = 0;
-    scanRevealed = revealed;
-    scanBar = g_CarSpecBars;
     revealBase = g_CarSpecGraphProgress - 0x60;
-    do {
-        *scanRevealed = revealBase + *scanBar;
-        if (*scanRevealed < 0) {
-            *scanRevealed = 0;
+    for (i = 0; i < 4; i++) {
+        revealed[i] = revealBase + g_CarSpecBars[i];
+        if (revealed[i] < 0) {
+            revealed[i] = 0;
         }
-        scanRevealed++;
-        i++;
-        scanBar++;
-    } while (i < 4);
+    }
 
     floorProgress = g_CarSpecGraphProgress - 0x10;
     if (floorProgress < 0) {

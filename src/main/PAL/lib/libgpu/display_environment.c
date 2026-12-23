@@ -17,7 +17,7 @@ DispEnv *PutDispEnv(DispEnv *env) {
         g_GpuFuncs.printf(g_FmtGpuPutDispEnv, s0);
     }
 
-    if (g_GpuFuncs.graphType == 1 || g_GpuFuncs.graphType == 2) {
+    if ((u_long)(g_GpuFuncs.graphType - 1) < 2) {
         long r = get_dx(s0);
         cmd = (((u_short)s0->disp.y & 0xfff) << 12 | (r & 0xfff)) | 0x5000000;
     } else {

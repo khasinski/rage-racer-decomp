@@ -60,7 +60,7 @@ $(foreach src,$(HANDWRITTEN_ASM_C_SRCS),$(eval $(BUILD)/$(src).o: $(src:.c=.s)))
 C_DEPS := $(C_OBJS:.o=.o.d)
 -include $(C_DEPS)
 
-.PHONY: all setup stage port split build check audit-code test progress expected report clean distclean help
+.PHONY: all setup stage port split build check verify-all audit-code test progress expected report clean distclean help
 
 all: build check
 
@@ -93,7 +93,7 @@ $(BUILD)/asm/%.s.o: asm/%.s
 
 define compile_c_object
 	@mkdir -p $(dir $@)
-	$(CC_WRAPPER) $< $@
+	VERSION=$(VERSION) $(CC_WRAPPER) $< $@
 endef
 
 $(BUILD)/src/%.c.o: src/%.c | $(BUILD)
@@ -146,6 +146,20 @@ $(OUT_BIN): $(ELF)
 check: $(OUT_BIN)
 	@echo "$(TARGET_SHA)  $(OUT_BIN)" | shasum -c -
 
+# Shared sources feed several executables, so a change that keeps PAL intact can
+# still break another build. Re-splits and checks every version whose EXE is
+# present under assets/.
+VERIFY_VERSIONS := $(foreach v,PAL USA JAP10 JAP11 DEMO,$(if $(wildcard assets/$(v)/main.exe),$(v)))
+verify-all: $(VERIFY_VERSIONS:%=verify-%)
+
+# Versions are independent of each other, so `make -j5 verify-all` is safe.
+verify-%:
+	@mkdir -p build
+	@{ $(MAKE) --no-print-directory split VERSION=$* && \
+	   $(MAKE) --no-print-directory build VERSION=$*; } >build/verify-$*.log 2>&1 \
+	   || { echo "$*: build failed, see build/verify-$*.log" >&2; exit 1; }
+	@$(MAKE) --no-print-directory check VERSION=$*
+
 audit-code:
 	$(PY) tools/scripts/code_debt.py --check
 	$(PY) -m unittest tools.tests.test_code_debt
@@ -186,11 +200,12 @@ distclean: clean
 help:
 	@echo "Targets:"
 	@echo "  setup             Create .venv and install Python tooling"
-	@echo "  stage             Symlink local disc dumps and extract boot EXEs"
+	@echo "  stage             Extract boot EXEs from disc dumps (disc/ or RAGE_DISC_PATH)"
 	@echo "  port VERSION=USA  Refresh a regional split from the verified PAL build"
 	@echo "  split VERSION=PAL Run splat for PAL, USA, JAP10, or JAP11"
 	@echo "  build VERSION=PAL Build split output"
 	@echo "  check VERSION=PAL Verify rebuilt EXE SHA-1"
+	@echo "  verify-all        Split, build and check every version present in assets/"
 	@echo "  audit-code        Check that game-code scaffolding debt did not increase"
 	@echo "  test              Run the tooling unit tests"
 	@echo "  progress          Refresh badge JSON and print the progress table"

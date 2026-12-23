@@ -17,6 +17,7 @@
 #include "game/state.h"
 #include "game/track.h"
 #include "psyq/gte.h"
+#include "game/test_mode.h"
 
 /* The first union field and the two trailing split symbols keep separate
  * %hi/%lo accesses. Indexing the union here makes GCC 2.6.3 CSE its base and
@@ -41,13 +42,6 @@ static __inline__ void GameDebugLapResult(
             format, result, progress, mode, lapCount, racePhase, fadeTimer);
     }
 }
-
-
-
-
-
-
-
 
 
 
@@ -83,7 +77,11 @@ s32 UpdateLapAndFinish(PlayerCarRuntime *car, s32 grandPrixMode) {
                 .milliseconds[route->timing.fields.lap - 1] = FramesToMilliseconds(
                 route->timing.fields.lapTimes.table
                     .frameCounts[route->timing.fields.lap - 1],
+#if !defined(VERSION_NTSC)
                 Random15() % 40);
+#else
+                Random15() & 31);
+#endif
             if (route->timing.fields.lapTimes.table
                     .milliseconds[route->timing.fields.lap - 1] > 0x927BE) {
                 route->timing.fields.lapTimes.table
@@ -223,21 +221,26 @@ timing_done:
         if ((s16)timer == 0x3F) {
             if (g_GrandPrixMode != 0) {
                 CommitClassProgress();
+#if !defined(VERSION_DEMO)
                 if (g_SeriesCleared == 1) {
                     RequestCdTrack(0x10);
                 } else {
                     RequestCdTrack(0xC);
                 }
+#endif
             } else {
                 g_SeriesCleared = 0;
                 RequestCdTrack(0xD);
             }
         }
         if (g_RaceFadeTimer >= 0x83) {
+#if !defined(VERSION_DEMO)
             BeginReplay();
             ExitRaceScene(0x11);
             StartCdAudio();
-
+#else
+            g_TestFrameCount = -1;
+#endif
         }
     } else if ((g_GrandPrixMode == 0) &&
                (((car->progressB + car->progressA) <= -g_TrackLength) ||
@@ -255,10 +258,14 @@ timing_done:
         value = g_LapCount - route->timing.fields.lap;
         switch (value) {
         case 2:
+#if !defined(VERSION_DEMO)
             PlaySoundCue(0x27);
+#endif
             break;
         case 1:
+#if !defined(VERSION_DEMO)
             PlaySoundCue(0x28);
+#endif
             break;
         case 0:
             PlaySoundCue(0x29);

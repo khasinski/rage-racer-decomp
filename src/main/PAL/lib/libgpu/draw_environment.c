@@ -4,7 +4,6 @@
 
 DispEnv *GetDispEnv(DispEnv *env) { MemCopy((u_char *)env, (u_char *)&g_DispEnvCache, 0x14); return env; }
 
-
 u_long GetODE(void) {
     u_long ret;
 
@@ -48,147 +47,39 @@ void SetDrawMode(DrawPacket *pkt, long dfe, long dtd, long tpage, void *window) 
     pkt->x1y1 = Gpu_BuildTexWindowCmd(window);
 }
 
-
-
-
-void Gpu_BuildDrawEnvCmds(u_long *packet, DrawEnvPacketSource *env) {
-    DrawEnvPacketSource *src = env;
-    u_long *out = packet;
+void Gpu_BuildDrawEnvCmds(void *packetArg, DrawEnvPacketSource *env) {
+    u_long *packet = packetArg;
     long count;
-    long value;
-    long coord;
-    long limit;
-    Rect clipped;
+    Rect clear;
 
-    out[1] = Gpu_BuildDrawAreaTopLeftCmd(src->clip.x, src->clip.y);
-    out[2] = Gpu_BuildDrawAreaBottomRightCmd(
-        (short)(src->clip.w + src->clip.x - 1),
-        (short)(src->clip.y + src->clip.h - 1));
-    out[3] = Gpu_BuildDrawOffsetCmd(src->ofs[0], src->ofs[1]);
-    out[4] = _get_mode(src->dfe, src->dtd, src->tpage);
-    out[5] = Gpu_BuildTexWindowCmd(&src->tw);
-    out[6] = 0xE6000000;
-
+    packet[1] = Gpu_BuildDrawAreaTopLeftCmd(env->clip.x, env->clip.y);
+    packet[2] = Gpu_BuildDrawAreaBottomRightCmd(env->clip.w + env->clip.x - 1, env->clip.y + env->clip.h - 1);
+    packet[3] = Gpu_BuildDrawOffsetCmd(env->ofs[0], env->ofs[1]);
+    packet[4] = _get_mode(env->dfe, env->dtd, env->tpage);
+    packet[5] = Gpu_BuildTexWindowCmd(&env->tw);
+    packet[6] = 0xE6000000;
     count = 7;
-    if (src->isbg != 0) {
-        value = *(u_short *)&src->clip.x;
-        *(u_short *)&clipped.x = value;
-        value = *(u_short *)&src->clip.y;
-        *(u_short *)&clipped.y = value;
-        value = *(u_short *)&src->clip.w;
-        *(u_short *)&clipped.w = value;
-        coord = *(u_short *)&src->clip.h;
-        value <<= 16;
-        *(u_short *)&clipped.h = coord;
-        coord = value >> 16;
+    if (env->isbg != 0) {
+        clear.x = env->clip.x;
+        clear.y = env->clip.y;
+        clear.w = env->clip.w;
+        clear.h = env->clip.h;
 
-        if (coord >= 0) {
-            volatile u_short *width = &g_VramWidth;
-
-            value = *width;
-            value = (short)value;
-            limit = value - 1;
-            value = limit < coord;
-            if (value != 0) {
-                coord = limit;
-            }
-            value = coord;
+        clear.w = clear.w < 0 ? 0 : Min(clear.w, g_GpuEnv.vramWidth - 1);
+        clear.h = clear.h < 0 ? 0 : Min(clear.h, g_GpuEnv.vramHeight - 1);
+        if ((clear.x & 0x3F) != 0 || (clear.w & 0x3F) != 0) {
+            clear.x -= env->ofs[0];
+            clear.y -= env->ofs[1];
+            packet[count++] = 0x60000000 | (env->b0 << 16) | (env->g0 << 8) | env->r0;
+            packet[count++] = *(u_long *)&clear.x;
+            packet[count++] = *(u_long *)&clear.w;
+            clear.x += env->ofs[0];
+            clear.y += env->ofs[1];
         } else {
-            value = 0;
-        }
-        clipped.w = value;
-
-        coord = clipped.h;
-        if (coord >= 0) {
-            volatile u_short *height = &g_VramHeight;
-
-            value = *height;
-            value = (short)value;
-            limit = value - 1;
-            value = limit < coord;
-            if (value != 0) {
-                coord = limit;
-            }
-            value = coord;
-        } else {
-            value = 0;
-        }
-        coord = (u_short)clipped.x;
-        clipped.h = value;
-
-        value = coord & 0x3F;
-        if ((value != 0) || (((u_short)clipped.w & 0x3F) != 0)) {
-            register long commandOffset asm("$6");
-            register long positionOffset asm("$5");
-            u_long blue;
-            u_long green;
-            u_long red;
-
-            commandOffset = count * 4;
-            count++;
-            positionOffset = count * 4;
-            count++;
-            value = (u_short)src->ofs[0];
-            asm("" : "=r"(value) : "0"(value));
-            commandOffset += (long)out;
-            asm("" : "=r"(commandOffset) : "0"(commandOffset));
-            value = coord - value;
-            clipped.x = value;
-            value = (u_short)clipped.y;
-            coord = (u_short)src->ofs[1];
-            red = 0x60000000;
-            value -= coord;
-            clipped.y = value;
-            blue = src->b0;
-            green = src->g0;
-            blue <<= 16;
-            green <<= 8;
-            green |= red;
-            red = src->r0;
-            blue |= green;
-            blue |= red;
-            *(u_long *)commandOffset = blue;
-            value = *(u_long *)&clipped.x;
-            positionOffset += (long)out;
-            *(u_long *)positionOffset = value;
-            out[count] = *(u_long *)&clipped.w;
-            clipped.x += src->ofs[0];
-            clipped.y += src->ofs[1];
-            count++;
-        } else {
-            long commandOffset;
-            long positionOffset;
-            long sizeOffset;
-            u_long blue;
-            u_long green;
-            register u_long red asm("$4");
-
-            commandOffset = count << 2;
-            count++;
-            positionOffset = count << 2;
-            count++;
-            sizeOffset = count << 2;
-            count++;
-            commandOffset += (long)out;
-            red = 0x02000000;
-            blue = src->b0;
-            green = src->g0;
-            blue <<= 16;
-            green <<= 8;
-            green |= red;
-            red = src->r0;
-            blue |= green;
-            blue |= red;
-            *(u_long *)commandOffset = blue;
-            value = *(u_long *)&clipped.x;
-            positionOffset += (long)out;
-            *(u_long *)positionOffset = value;
-            value = *(u_long *)&clipped.w;
-            sizeOffset += (long)out;
-            *(u_long *)sizeOffset = value;
+            packet[count++] = 0x02000000 | (env->b0 << 16) | (env->g0 << 8) | env->r0;
+            packet[count++] = *(u_long *)&clear.x;
+            packet[count++] = *(u_long *)&clear.w;
         }
     }
-
-    value = count - 1;
-    ((u_char *)out)[3] = value;
+    ((u_char *)packet)[3] = count - 1;
 }

@@ -5,36 +5,27 @@
 #include "game/render_internal.h"
 
 
-void DrawSmallText(x0, y, str0, color, g, b, clut, flags)
-    s32 x0;
+void DrawSmallText(x, y, str, r, g, b, clut, flags)
+    s16 x;
     s16 y;
-    const char *str0;
-    u8 color;
+    const char *str;
+    u8 r;
     u8 g;
     u8 b;
     u16 clut;
-    s32 flags;
+    u8 flags;
 {
-    const char *str;
-    s32 x;
-    u8 fl = flags;
-    u32 *ot;
-    s32 fixed;
+    u32 *ot = SCRATCH_OT_BASE_AS(u32);
+    u8 fixed;
     s32 idx;
-    s32 u0;
-    s32 v0;
-    s32 w;
+    s16 u;
+    s16 v;
+    s16 w;
     u8 c;
-    s32 c2;
-
-    str = str0;
-    x = x0;
-    ot = SCRATCH_OT_BASE_AS(u32);
 
     while (*str) {
         fixed = flags & 0x80;
-        c = *str;
-        str++;
+        c = *str++;
         switch (c) {
         case ' ':
             x += 6;
@@ -58,9 +49,7 @@ void DrawSmallText(x0, y, str0, color, g, b, clut, flags)
             idx = 0x29;
             break;
         case 0x81:
-            c2 = *str;
-            str++;
-            switch (c2) {
+            switch (*str++) {
             case 0x9b:
                 idx = 0x2a;
                 break;
@@ -93,69 +82,39 @@ void DrawSmallText(x0, y, str0, color, g, b, clut, flags)
         }
 
         w = fixed ? 6 : g_SmallFontGlyphs[idx].width;
-        u0 = fixed ? (idx % 42) * 6 : g_SmallFontGlyphs[idx].u;
-        v0 = fixed ? (idx / 42) * 12 : g_SmallFontGlyphs[idx].v;
+        u = fixed ? (idx % 42) * 6 : g_SmallFontGlyphs[idx].u;
+        v = fixed ? (idx / 42) * 12 : g_SmallFontGlyphs[idx].v;
 
-        DrawSprite(
-            ot + 1,
-            (s16)x,
-            (s16)y,
-            (s16)w,
-            0xc,
-            (s16)u0,
-            (s16)v0,
-            (u8)color,
-            g,
-            b,
-            clut,
-            0,
-            1,
-            0x80);
-        {
-            s32 nx;
-            nx = x + w;
-            asm("" : "=r"(nx) : "0"(nx));
-            x = nx;
-        }
+        DrawSprite(ot + 1, x, y, w, 12, u, v, r, g, b, clut, 0, 1, 0x80);
+        x += w;
     }
 
-    {
-        void *next = QueueDrawModePrim(
-            ot + 1, SCRATCH_PRIM_CURSOR_AS(u8), (fl & 0x7f) + 27);
-        SCRATCH_PRIM_CURSOR_AS(void) = next;
-    }
+    SCRATCH_PRIM_CURSOR_AS(void) =
+        QueueDrawModePrim(ot + 1, SCRATCH_PRIM_CURSOR_AS(void), (flags & 0x7F) + 27);
 }
 
 
-void DrawLargeText(x0, y, str0, color, g, b, clut, flags)
-    s32 x0;
+void DrawLargeText(x, y, str, r, g, b, clut, flags)
+    s16 x;
     s16 y;
-    u8 *str0;
-    u8 color;
+    u8 *str;
+    u8 r;
     u8 g;
     u8 b;
     u16 clut;
-    s32 flags;
+    u8 flags;
 {
-    u8 *str;
-    s32 x;
-    u8 fl = flags;
-    s32 fixed;
-    u32 *ot;
+    u8 fixed;
+    u32 *ot = SCRATCH_OT_BASE_AS(u32);
     s32 idx;
-    s32 u0;
-    s32 v0;
-    s32 w;
+    s16 u;
+    s16 v;
+    s16 w;
     u8 c;
-
-    str = str0;
-    x = x0;
-    ot = SCRATCH_OT_BASE_AS(u32);
 
     while (*str) {
         fixed = flags & 0x80;
-        c = *str;
-        str++;
+        c = *str++;
         switch (c) {
         case ' ':
             x += 8;
@@ -206,39 +165,20 @@ void DrawLargeText(x0, y, str0, color, g, b, clut, flags)
         }
 
         w = fixed ? 8 : g_LargeFontGlyphs[idx].width;
-        u0 = fixed ? (idx % 32) * 8 : g_LargeFontGlyphs[idx].u;
-        v0 = fixed ? (idx / 32) * 16 + 24 : g_LargeFontGlyphs[idx].v;
+        u = fixed ? (idx % 32) * 8 : g_LargeFontGlyphs[idx].u;
+        v = fixed ? (idx / 32) * 16 + 24 : g_LargeFontGlyphs[idx].v;
 
-        DrawSprite(
-            ot + 1,
-            (s16)x,
-            (s16)y,
-            (s16)w,
-            0x10,
-            (s16)u0,
-            (s16)v0,
-            (u8)color,
-            g,
-            b,
-            clut,
-            0,
-            1,
-            0x80);
-        {
-            s32 nx;
-            nx = x + w;
-            asm("" : "=r"(nx) : "0"(nx));
-            x = nx;
-        }
+        DrawSprite(ot + 1, x, y, w, 16, u, v, r, g, b, clut, 0, 1, 0x80);
+        x += w;
     }
 
     SCRATCH_PRIM_CURSOR_AS(void) =
-        QueueDrawModePrim(ot + 1, SCRATCH_PRIM_CURSOR_AS(void), (fl & 0x7f) + 27);
+        QueueDrawModePrim(ot + 1, SCRATCH_PRIM_CURSOR_AS(void), (flags & 0x7f) + 27);
 }
 
 
-s32 GameDrawNumber(x, y, flags, value, r, g, b, clut, primitiveCount)
-    s32 x;
+s32 GameDrawNumber(x, y, flags, value, r, g, b, clut, tpage)
+    s16 x;
     s16 y;
     s32 flags;
     u32 value;
@@ -246,23 +186,16 @@ s32 GameDrawNumber(x, y, flags, value, r, g, b, clut, primitiveCount)
     u8 g;
     u8 b;
     u16 clut;
-    u8 primitiveCount;
+    u8 tpage;
 {
     u8 digits[11];
-    u16 drawVValue;
     u32 *ot;
-    s32 width;
-    s32 height;
-    s32 v;
+    s16 width;
+    s16 height;
+    s16 v;
     s32 i;
     s32 digit;
     s32 drawn;
-    s32 drawWidth;
-    s32 drawHeight;
-    s32 newHeight;
-    s32 drawV;
-    s32 small;
-    s32 nextX;
 
     i = 9;
     if (flags & 8) {
@@ -276,10 +209,9 @@ s32 GameDrawNumber(x, y, flags, value, r, g, b, clut, primitiveCount)
         width = 8;
         v = 0xDC;
     } else {
-        small = flags & 1;
-        width = small ? 8 : 6;
-        height = small ? 16 : 12;
-        v = (-small) & 0x18;
+        width = flags & 1 ? 8 : 6;
+        height = flags & 1 ? 16 : 12;
+        v = flags & 1 ? 24 : 0;
     }
 
     for (digit = 0; digit <= i; digit++) {
@@ -289,7 +221,7 @@ s32 GameDrawNumber(x, y, flags, value, r, g, b, clut, primitiveCount)
 
     digits[10] = 0xFF;
     i = 0;
-    while ((digits[i] == 0) && (digits[i + 1] != 0xFF)) {
+    while (digits[i] == 0 && digits[i + 1] != 0xFF) {
         digits[i] = ' ';
         i++;
     }
@@ -299,143 +231,64 @@ s32 GameDrawNumber(x, y, flags, value, r, g, b, clut, primitiveCount)
         i = 0;
     }
 
-    if (digits[i] != 0xFF) {
-        drawWidth = width;
-        drawHeight = newHeight = height;
-        drawV = v;
-        while (digits[i] != 0xFF) {
-            drawVValue = drawV;
-            if (digits[i] == ' ') {
-                nextX = x + width;
-                if (nextX != drawWidth) {
-                    x = nextX;
-                } else {
-                    x = nextX;
-                }
-                i++;
-                continue;
-            }
-
-            DrawSprite(
-                ot,
-                (s16)x,
-                y,
-                drawWidth,
-                drawHeight,
-                digits[i] * drawWidth,
-                drawVValue,
-                r,
-                g,
-                b,
-                clut,
-                0,
-                1,
-                0x80);
+    while (digits[i] != 0xFF) {
+        if (digits[i] == ' ') {
+            x += width;
             i++;
-            digit = width;
+        } else {
+            DrawSprite(ot, x, y, width, height, digits[i] * width, v, r, g, b, clut, 0, 1, 0x80);
+            i++;
+            x += width;
             drawn++;
-            /* The identical arms are what keeps nextX alive past the add:
-             * with a plain `x = nextX;` combine folds the pair into
-             * `addu s1,s1,s3` and retail has `addu v0,s1,s3` / `move s1,v0`.
-             * The loop note that used to wrap this bought nothing on top. */
-            nextX = x + digit;
-            if (nextX) {
-                x = nextX;
-            } else {
-                x = nextX;
-            }
         }
     }
 
     SCRATCH_PRIM_CURSOR_AS(void) =
-        QueueDrawModePrim(ot, SCRATCH_PRIM_CURSOR_AS(void), primitiveCount + 27);
+        QueueDrawModePrim(ot, SCRATCH_PRIM_CURSOR_AS(void), tpage + 27);
     return drawn;
 }
 
 
 void DrawBitPatternOverlay(s32 pattern) {
     u32 *ot = SCRATCH_OT_BASE_AS(u32);
-    u8 *patternTable = g_MenuOverlayPatternTable;
-    u8 *row = patternTable;
-    u8 *candidate;
-    s32 y;
-    s32 outer;
-    s32 one;
-    s32 x;
+    u8 *row = g_MenuOverlayPatternTable;
+    s32 i;
     s32 bit;
+    s16 x;
+    s16 y;
 
     if (pattern == 0) {
         return;
     }
 
     if (pattern < 0) {
-        if ((g_AnimTimer % 6U) == 0) {
+        if (g_AnimTimer % 6U == 0) {
             g_MenuOverlayPatternAnimOffset += 8;
         }
-
-        candidate = &patternTable[g_MenuOverlayPatternAnimOffset];
-        if (candidate[7] != 0) {
+        if (row[g_MenuOverlayPatternAnimOffset + 7] != 0) {
             g_MenuOverlayPatternAnimOffset = 0x10;
         }
-        row = &patternTable[g_MenuOverlayPatternAnimOffset];
+        row += g_MenuOverlayPatternAnimOffset;
     } else {
-        row = &patternTable[(pattern - 1) * 8];
+        row += (pattern - 1) * 8;
     }
 
     y = 0x150;
-    outer = 0;
-    one = 1;
-    do {
+    for (i = 0; i < 6; i++) {
         x = 0x22;
-        bit = 0;
-        do {
-            if (((*row << bit) & 0x80) != 0) {
-                DrawSprite(
-                    ot + 1,
-                    (s16)x,
-                    (s16)y,
-                    4,
-                    8,
-                    0xFC,
-                    0,
-                    0,
-                    0,
-                    0,
-                    0x244,
-                    one,
-                    one,
-                    0x80);
+        for (bit = 0; bit < 8; bit++) {
+            if ((*row << bit) & 0x80) {
+                DrawSprite(ot + 1, x, y, 4, 8, 0xFC, 0, 0, 0, 0, 0x244, 1, 1, 0x80);
             }
-            bit++;
             x += 4;
-        } while (bit < 8);
+        }
         y += 8;
-        outer++;
         row++;
-    } while (outer < 6);
+    }
 
-    outer = 0;
-    x = 1;
-    bit = 0x4C0000;
-    do {
-        DrawSprite(
-            ot + 1,
-            (s16)(bit >> 16),
-            0x33,
-            4,
-            8,
-            0xFC,
-            0,
-            0,
-            0,
-            0,
-            0x244,
-            x,
-            x,
-            0x80);
-        bit += 0x50000;
-        outer++;
-    } while (outer < 0x10);
+    for (i = 0; i < 16; i++) {
+        DrawSprite(ot + 1, (s16)(0x4C + i * 5), 0x33, 4, 8, 0xFC, 0, 0, 0, 0, 0x244, 1, 1, 0x80);
+    }
 
     SCRATCH_PRIM_CURSOR_AS(void) = QueueDrawModePrim(ot + 1, SCRATCH_PRIM_CURSOR_AS(void), 0x39);
 }

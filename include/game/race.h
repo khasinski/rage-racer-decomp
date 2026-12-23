@@ -72,7 +72,7 @@ typedef union RaceSeriesAddress {
     RaceSeriesValue *value;
 } RaceSeriesAddress;
 
-extern volatile s32 g_RaceSeries;
+extern s32 g_RaceSeries;
 
 static inline u16 ReadRaceTrackDirection(void) {
     RaceSeriesAddress address;
@@ -294,7 +294,7 @@ void DrawLostRaceCaption(s32 level);
 void DrawPathScenery(void);
 void DrawRoundScreen(void);
 void DrawRouteScenery(void);
-void DrawSplitDelta(s32 delta, s32 y);
+void DrawSplitDelta(s32 sector, s32 sign);
 void DrawTerrainCells(void);
 void InitTrackScene(void);
 s32 RequestSelectBgmAssets(void);
@@ -340,11 +340,16 @@ extern u8 g_ClockTextSecUnits;
 extern s32 g_CountdownBoardOffset;
 extern u32 g_CountdownDigitPatterns[16];
 extern char *g_CourseNames[];
-extern s32 g_DefaultLapTimes;
-extern u16 g_DefaultRecordCars;
-extern s32 g_DefaultRecordRows;
-extern s32 g_DefaultRecordTimes;
-extern s32 g_DefaultTotalTimes;
+typedef struct DefaultRecord {
+    s8 driverName[8];
+    u16 carIndex;
+    u16 unused;
+} DefaultRecord;
+
+/* Seeds for the record tables, [series][course] and one row per rank. */
+extern s32 g_DefaultLapTimes[2][4];
+extern s32 g_DefaultTotalTimes[2][4];
+extern DefaultRecord g_DefaultRecordRows[5];
 extern s32 g_EndingWashLevel;
 extern char g_FmtCarName[];
 extern char g_FmtClassGrandPrix[];
@@ -377,7 +382,12 @@ typedef struct PrologueLine {
 
 extern PrologueLine g_PrologueLines[14];
 extern s32 g_PromotionBonusTable[];
-extern char g_RaceOptionMarquee[4][40];
+/* Four frames of the two halves of the pause menu's marquee line. */
+#if defined(VERSION_JAPAN)
+extern char g_RaceOptionMarquee[4][2][16];
+#else
+extern char g_RaceOptionMarquee[4][2][20];
+#endif
 extern s32 g_RaceOptionPulseAngle;
 extern s16 g_RaceOptionScroll0;
 extern s16 g_RaceOptionScroll1;

@@ -154,40 +154,25 @@ void LoadRoundAssets(void) {
 }
 
 void RelocateCarModel(void) {
-    AssetAddress address;
-    u32 *dst;
+    u32 *model;
+    u32 *base;
     u32 *src;
+    u32 *dst;
     u32 count;
 
-    address.pointer = g_CarModelAsset;
-    if (address.offset != 0) {
-        src = address.pointer;
-    } else {
-        src = address.pointer;
-    }
-    count = src[6];
-    address.pointer = g_AssetBase;
-    if (count != 0) {
-        dst = address.pointer;
-    } else {
-        dst = address.pointer;
-    }
-    count = count + 0x28;
-    address.pointer = dst;
-    address.offset = count + address.offset;
-    count >>= 2;
-    g_AssetLoadCursor = address.pointer;
+    model = (u32 *)g_CarModelAsset;
+    count = model[6] + 0x28;
+    base = (u32 *)g_AssetBase;
+    g_AssetLoadCursor = g_AssetBase + count;
 
-    while (count != 0) {
-        *dst = *src;
-        src++;
-        count--;
-        dst++;
+    src = model;
+    dst = base;
+    for (count >>= 2; count != 0; count--) {
+        *dst++ = *src++;
     }
 
     SetCarModelSlot(GetCarModelAsset(g_AssetBase), 0);
-    address.pointer = g_CarModelAsset->modelData.pointer;
-    UnrelocateModelBank(GetModelBankHeader(g_AssetBase + 0x28), address.offset);
+    UnrelocateModelBank(GetModelBankHeader(g_AssetBase + 0x28), g_CarModelAsset->modelData.offset);
     SelectCarModelSlot(0);
     g_CarModelAsset->modelData.pointer = g_AssetBase + 0x28;
     RegisterModelBank(GetModelBankHeader(g_AssetBase + 0x28), 0);

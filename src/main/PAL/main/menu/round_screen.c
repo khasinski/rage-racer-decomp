@@ -70,8 +70,7 @@ void RestoreColorMatrix(void) { SetColorMatrix(&g_SceneColorMatrix); }
 /* Scene 9: finishes the asset load, relocates the car model and derives g_GrandPrixRound. */
 void EnterRoundScreen(void) {
     s32 count;
-    CourseProgressByteAddress ptr;
-    CourseProgressByteAddress end;
+    s32 course;
 
     SetDispMask(0);
     g_FrameSyncThreshold = 0x80;
@@ -88,15 +87,10 @@ void EnterRoundScreen(void) {
         count = (g_GrandPrixClass < 2) ? 3 : 4;
         g_GrandPrixRound = 0;
 
-        if (count != 0) {
-            ptr.pointer = g_CourseProgress->bestPlace;
-            end.value = count + ptr.value;
-            do {
-                if (*ptr.pointer != 0) {
-                    g_GrandPrixRound++;
-                }
-                ptr.pointer++;
-            } while (ptr.value < end.value);
+        for (course = 0; course < count; course++) {
+            if (g_CourseProgress->bestPlace[course] != 0) {
+                g_GrandPrixRound++;
+            }
         }
 
         if (g_CourseProgress->bestPlace[g_CourseIndex] == 0) {
@@ -201,7 +195,11 @@ void DrawBgmSelector(void) {
 }
 
 
-/* Scene 10: draws the ROUND screen, takes the BGM choice and starts the race at frame 121. */
+/* Scene 10: draws the ROUND screen, picks the race BGM track at frame 121 and starts the race.
+ * This pre-release build has no BGM-selector pad input yet: g_BgmSelection is never changed by
+ * the player, so the track is simply derived once from whatever it already holds, then the
+ * special-case id 9 is remapped to 0xe, and the result is unconditionally cleared back to 0 --
+ * a leftover debug statement from before the final BGM list was wired up. */
 void UpdateRoundScreen(void) {
     {
         u32 sceneTime = g_SceneTimer;
@@ -247,9 +245,13 @@ void UpdateRoundScreen(void) {
             if (g_BgmTrack == 9) {
                 g_BgmTrack = 0xe;
             }
+#if defined(VERSION_DEMO)
+            g_BgmTrack = 0;
+#endif
         }
     }
     if (g_SceneId == 0xa) {
+#if !defined(VERSION_DEMO)
         u16 flags = g_PadPressed;
         if (flags & 0x8000) {
             g_BgmSelection = g_BgmSelection - 1;
@@ -257,6 +259,7 @@ void UpdateRoundScreen(void) {
             g_BgmSelection = g_BgmSelection + 1;
         }
         g_BgmSelection = (g_BgmSelection + g_BgmTrackCount + 1) % (g_BgmTrackCount + 1);
+#endif
         DrawBgmSelector();
     }
 }

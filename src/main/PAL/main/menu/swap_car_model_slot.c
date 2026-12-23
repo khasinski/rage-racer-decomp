@@ -12,13 +12,11 @@
 #include "game/vector.h"
 #include "psyq/gte.h"
 
-
 /* Flips the double-buffered showroom slot and re-registers it. */
 void SwapCarModelSlot(void) {
     g_CarModelSlot = g_CarModelSlot < 1;
     InstallCarModelSlot();
 }
-
 
 void DrawCarSlotHighlight(s32 slot) {
     u8 **scratch = &SCRATCH_PRIM_CURSOR_AS(u8);
@@ -29,24 +27,21 @@ void DrawCarSlotHighlight(s32 slot) {
 }
 
 void DrawMenuCarView(void) {
-    Matrix mtxA;
-    Matrix mtxB;
-    Vec4 out;
-    Vec4 vec;
-    s32 s1, s2, s3;
-    s32 x;
+    Matrix rotationMatrix;
+    Matrix yawMatrix;
+    Vec4 center;
+    Vec4 pivot;
+    s32 carIndex;
+    s32 viewY;
+    s32 viewX;
+    s32 angle;
     s32 targetAngle;
     s32 offset;
-    s32 outX;
-    s32 altLayout;
-    s32 result;
-    s32 outZ;
-    s32 qValue;
+    s32 centerZ;
     s32 modelSlot;
-    s32 *p;
-    s32 *q;
+    s32 *position;
 
-    vec = g_MenuCarPivotOffset;
+    pivot = g_MenuCarPivotOffset;
     SCRATCH_VIEW_Y = -64;
     SCRATCH_VIEW_Z = -256;
     SCRATCH_VIEW_X = 0;
@@ -57,18 +52,18 @@ void DrawMenuCarView(void) {
     SetCameraRotMatrix();
     ScaleMatrix(SCRATCH_VIEW_MATRIX_GTE, &g_MenuViewScale);
 
-    if (249999 < g_MenuViewOffsetTarget) {
+    if (g_MenuViewOffsetTarget >= 250000) {
         if (g_MenuViewOffset < 2500) {
             g_MenuViewOffset = 2500;
         }
     }
 
     targetAngle = g_MenuViewAngleTarget;
-    x = g_MenuViewAngle;
-    s3 = targetAngle - x;
-    if (s3 != 0) {
-        if (s3 < 0) {
-            if (x <= 299999) {
+    angle = g_MenuViewAngle;
+    viewX = targetAngle - angle;
+    if (viewX != 0) {
+        if (viewX < 0) {
+            if (angle <= 299999) {
                 if (g_CarSwapToIndex >= 0) {
                     if (g_AssetLoadState != 0) {
                         return;
@@ -77,13 +72,13 @@ void DrawMenuCarView(void) {
                     g_CarSwapFromIndex = g_CarSwapToIndex;
                     g_CarSwapToIndex = -1;
                 } else {
-                    g_MenuViewAngle = (s3 - 24) / 24 + x;
+                    g_MenuViewAngle = (viewX - 24) / 24 + angle;
                 }
             } else {
-                g_MenuViewAngle = (s3 - 24) / 24 + x;
+                g_MenuViewAngle = (viewX - 24) / 24 + angle;
             }
         } else {
-            if (x > 900000 && g_CarSwapToIndex >= 0) {
+            if (angle > 900000 && g_CarSwapToIndex >= 0) {
                 if (g_AssetLoadState != 0) {
                     return;
                 }
@@ -91,113 +86,92 @@ void DrawMenuCarView(void) {
                 g_CarSwapFromIndex = g_CarSwapToIndex;
                 g_CarSwapToIndex = -1;
             } else {
-                g_MenuViewAngle = (s3 + 24) / 24 + x;
+                g_MenuViewAngle = (viewX + 24) / 24 + angle;
             }
         }
     }
 
-    s3 = ((g_MenuViewAngle + 300000) % 600000 - 300000) / 1000;
-    s1 = g_CarSwapFromIndex;
-    s2 = g_MenuViewOffsetTarget - g_MenuViewOffset;
-    if (s2 != 0) {
-        if (s2 > 0) {
-            s2 = (250008 - s2) / 8;
+    viewX = ((g_MenuViewAngle + 300000) % 600000 - 300000) / 1000;
+    carIndex = g_CarSwapFromIndex;
+    viewY = g_MenuViewOffsetTarget - g_MenuViewOffset;
+    if (viewY != 0) {
+        if (viewY > 0) {
+            viewY = (250008 - viewY) / 8;
         } else {
-            s2 = (s2 - 12) / 12;
+            viewY = (viewY - 12) / 12;
         }
     }
 
-    g_MenuViewOffset = s2 + g_MenuViewOffset;
-    s2 = g_MenuViewOffset / 1000;
-    g_PlayerCar.runtime.modelIndex = GetCarAssetIndex(s1, g_CarTable[s1].modelVariant);
-    g_PlayerTireCompound = g_CarTable[s1].tireCompound;
+    g_MenuViewOffset = viewY + g_MenuViewOffset;
+    viewY = g_MenuViewOffset / 1000;
+    g_PlayerCar.runtime.modelIndex = GetCarAssetIndex(carIndex, g_CarTable[carIndex].modelVariant);
+    g_PlayerTireCompound = g_CarTable[carIndex].tireCompound;
 
-    if (g_PadHeld & 2) {
+    if (g_PadHeld & PAD_R2) {
         if (g_PlayerSteerAngle < 6144) {
-            g_PlayerSteerAngle = g_PlayerSteerAngle + 192;
+            g_PlayerSteerAngle += 192;
         }
     }
-    if (g_PadHeld % 2) {
-        s32 *w = &g_PlayerSteerAngle;
-        if (*w >= -6143) {
-            *w = *w - 192;
+    if (g_PadHeld & PAD_L2) {
+        s32 *steerAngle = &g_PlayerSteerAngle;
+        if (*steerAngle >= -6143) {
+            *steerAngle -= 192;
         }
     }
 
-    g_PlayerTransmission = g_CarTable[s1].transmission;
+    g_PlayerTransmission = g_CarTable[carIndex].transmission;
     g_PlayerCarWheelAngle = (g_PlayerCarWheelAngle + 68) & 0xFFF;
 
-    if (g_PadHeld & 4) {
+    if (g_PadHeld & PAD_L1) {
         if (g_MenuViewSpin < 64) {
-            g_MenuViewSpin = g_MenuViewSpin + 1;
+            g_MenuViewSpin++;
         }
     }
-    if (g_PadHeld & 8) {
+    if (g_PadHeld & PAD_R1) {
         if (g_MenuViewSpin >= -63) {
-            g_MenuViewSpin = g_MenuViewSpin - 1;
+            g_MenuViewSpin--;
         }
     }
 
-    p = &g_PlayerCar.pose.rotation.y;
-    *p = *p + g_MenuViewSpin;
-    BuildRotMatrixY(&mtxA, *p);
-    vec.z = (s16)(-((s16)g_CarModelAsset->modelOffsetZ / 2));
-    ApplyMatrixLV(&mtxA, &vec, &out);
-    BuildRotMatrixY(&mtxB, 0x800 - *p);
-    BuildRotMatrixX(&mtxA, g_PlayerCar.pose.rotation.x);
-    MulMatrix2(&mtxB, &mtxA);
-    MulMatrix2(SCRATCH_VIEW_MATRIX_GTE, &mtxA);
+    g_PlayerCar.pose.rotation.y += g_MenuViewSpin;
+    BuildRotMatrixY(&rotationMatrix, g_PlayerCar.pose.rotation.y);
+    pivot.z = (s16)(-((s16)g_CarModelAsset->modelOffsetZ / 2));
+    ApplyMatrixLV(&rotationMatrix, &pivot, &center);
+    BuildRotMatrixY(&yawMatrix, 0x800 - g_PlayerCar.pose.rotation.y);
+    BuildRotMatrixX(&rotationMatrix, g_PlayerCar.pose.rotation.x);
+    MulMatrix2(&yawMatrix, &rotationMatrix);
+    MulMatrix2(SCRATCH_VIEW_MATRIX_GTE, &rotationMatrix);
 
-    altLayout = g_MenuAltLayout;
-    outX = out.x;
-    asm volatile("" : "=r"(altLayout), "=r"(outX) : "0"(altLayout), "1"(outX));
-    p = &g_PlayerCar.pose.position[0];
-    if (altLayout != 0) {
-        offset = s3 - 23;
-    } else {
-        offset = s3 - 52;
-    }
-    result = outX - offset;
+    g_PlayerCar.pose.position[0] = center.x - (g_MenuAltLayout != 0 ? (offset = viewX - 23) : (offset = viewX - 52));
     modelSlot = g_CarModelSlot;
-    asm volatile("" : "=r"(result), "=r"(modelSlot) : "0"(result), "1"(modelSlot));
-    q = &g_PlayerCar.pose.position[1];
-    *p = result;
-    outZ = out.z;
-    qValue = s2 + 30;
-    *q = qValue;
-    g_PlayerCar.pose.position[2] = -outZ;
+    position = &g_PlayerCar.pose.position[1];
+    centerZ = center.z;
+    *position = viewY + 30;
+    g_PlayerCar.pose.position[2] = -centerZ;
     g_PlayerRenderRotation = g_PlayerCar.pose.rotation;
-    g_PlayerRenderY = *q;
+    g_PlayerRenderY = *position;
     SelectModelBank(modelSlot);
-    q--;
-    DrawPlayerCarModel(q);
+    position = &g_PlayerCar.pose.position[0];
+    DrawPlayerCarModel(position);
 
-    *q = (g_MenuAltLayout != 0 ? 23 : 52) - s3;
-    q = &g_PlayerCar.pose.position[1];
-    *q = s2 + 30;
+    *position = (g_MenuAltLayout != 0 ? 23 : 52) - viewX;
+    g_PlayerCar.pose.position[1] = viewY + 30;
     g_PlayerCar.pose.position[2] = 0;
     SelectModelBank(14);
     g_ScratchOrderingTableBaseWord += 120;
-    SetGteObjectMatrix(SCRATCH_OBJECT_MATRIX_WORK, &g_PlayerCar.pose.position[0], &mtxA);
+    SetGteObjectMatrix(SCRATCH_OBJECT_MATRIX_WORK, &g_PlayerCar.pose.position[0], &rotationMatrix);
     SCRATCH_ENV_MODE4 = 0;
-    {
-        s32 a1 = 1;
-        if (g_ModelBankCount >= 6) {
-            a1 = 5;
-        }
-        SubmitModel(SCRATCHPAD, a1);
-    }
+    SubmitModel(SCRATCHPAD, (g_ModelBankCount > 5) ? 5 : 1);
     g_ScratchOrderingTableBaseWord -= 120;
 }
 
 /* The course diorama behind COURSE SELECT and RANKING, with the carousel easing. */
 void DrawMenuCourseView(void) {
-    Matrix mtxA;
-    Matrix mtxB;
-    s32 s1;
-    s32 s0;
-    s32 s2;
-    s32 *p;
+    Matrix rotationMatrix;
+    Matrix yawMatrix;
+    s32 viewX;
+    s32 viewY;
+    s32 course;
 
     SCRATCH_VIEW_Y = -64;
     SCRATCH_VIEW_Z = -256;
@@ -209,25 +183,25 @@ void DrawMenuCourseView(void) {
     SetCameraRotMatrix();
     ScaleMatrix(SCRATCH_VIEW_MATRIX_GTE, &g_MenuViewScale);
 
-    if (249999 < g_MenuViewOffsetTarget) {
+    if (g_MenuViewOffsetTarget >= 250000) {
         if (g_MenuViewOffset < 2500) {
             g_MenuViewOffset = 2500;
         }
     }
 
-    s1 = g_MenuViewAngleTarget - g_MenuViewAngle;
-    if (s1 != 0) {
-        if (s1 > 0) {
+    viewX = g_MenuViewAngleTarget - g_MenuViewAngle;
+    if (viewX != 0) {
+        if (viewX > 0) {
             if (g_MenuViewAngle > 750000 && g_MenuPendingCourseIndex >= 0) {
                 if (g_CourseSwapDelay >= 19) {
                     g_CourseSwapDelay = 0;
                     g_MenuCourseModelIndex = g_MenuPendingCourseIndex;
                     g_MenuPendingCourseIndex = -1;
                 } else {
-                    g_CourseSwapDelay = g_CourseSwapDelay + 1;
+                    g_CourseSwapDelay++;
                 }
             } else {
-                g_MenuViewAngle = (s1 + 18) / 18 + g_MenuViewAngle;
+                g_MenuViewAngle = (viewX + 18) / 18 + g_MenuViewAngle;
             }
         } else {
             if (g_MenuViewAngle <= 249999 && g_MenuPendingCourseIndex >= 0) {
@@ -236,59 +210,59 @@ void DrawMenuCourseView(void) {
                     g_MenuCourseModelIndex = g_MenuPendingCourseIndex;
                     g_MenuPendingCourseIndex = -1;
                 } else {
-                    g_CourseSwapDelay = g_CourseSwapDelay + 1;
+                    g_CourseSwapDelay++;
                 }
             } else {
-                g_MenuViewAngle = (s1 - 18) / 18 + g_MenuViewAngle;
+                g_MenuViewAngle = (viewX - 18) / 18 + g_MenuViewAngle;
             }
         }
     }
 
-    s1 = ((g_MenuViewAngle + 250000) % 500000 - 250000) / 1000;
+    viewX = ((g_MenuViewAngle + 250000) % 500000 - 250000) / 1000;
 
-    s2 = g_MenuCourseModelIndex;
+    course = g_MenuCourseModelIndex;
 
-    s0 = g_MenuViewOffsetTarget - g_MenuViewOffset;
-    if (s0 != 0) {
-        if (s0 > 0) {
-            s0 = (250008 - s0) / 8;
+    viewY = g_MenuViewOffsetTarget - g_MenuViewOffset;
+    if (viewY != 0) {
+        if (viewY > 0) {
+            viewY = (250008 - viewY) / 8;
         } else {
-            s0 = (s0 - 12) / 12;
+            viewY = (viewY - 12) / 12;
         }
     }
 
-    g_PlayerCar.courseViewX = 23 - s1;
-    g_MenuViewOffset = s0 + g_MenuViewOffset;
+    g_PlayerCar.courseViewX = 23 - viewX;
+    g_MenuViewOffset = viewY + g_MenuViewOffset;
     g_PlayerCar.runtime.z = -20;
-    s0 = g_MenuViewOffset / 1000;
-    g_PlayerCar.runtime.y = s0 + 15;
+    viewY = g_MenuViewOffset / 1000;
+    g_PlayerCar.runtime.y = viewY + 15;
 
-    if (g_PadHeld & 4) {
+    if (g_PadHeld & PAD_L1) {
         if (g_MenuViewSpin < 64) {
-            g_MenuViewSpin = g_MenuViewSpin + 1;
+            g_MenuViewSpin++;
         }
     }
-    if (g_PadHeld & 8) {
+    if (g_PadHeld & PAD_R1) {
         if (g_MenuViewSpin >= -63) {
-            g_MenuViewSpin = g_MenuViewSpin - 1;
+            g_MenuViewSpin--;
         }
     }
 
-    p = &g_PlayerCar.runtime.bodyYaw;
-    *p = *p + g_MenuViewSpin;
-    BuildRotMatrixY(&mtxB, 0x800 - *p);
-    BuildRotMatrixX(&mtxA, g_PlayerCar.runtime.bodyPitch);
-    MulMatrix2(&mtxB, &mtxA);
-    MulMatrix2(SCRATCH_VIEW_MATRIX_GTE, &mtxA);
+    g_PlayerCar.runtime.bodyYaw += g_MenuViewSpin;
+    BuildRotMatrixY(&yawMatrix, 0x800 - g_PlayerCar.runtime.bodyYaw);
+    BuildRotMatrixX(&rotationMatrix, g_PlayerCar.runtime.bodyPitch);
+    MulMatrix2(&yawMatrix, &rotationMatrix);
+    MulMatrix2(SCRATCH_VIEW_MATRIX_GTE, &rotationMatrix);
     SelectModelBank(14);
-    SetGteObjectMatrix(SCRATCH_OBJECT_MATRIX_WORK, p - 9, &mtxA);
+    SetGteObjectMatrix(SCRATCH_OBJECT_MATRIX_WORK, g_PlayerCar.pose.position, &rotationMatrix);
     SCRATCH_ENV_MODE4 = 0;
     {
-        s32 a1 = 1;
-        if ((s2 & 3) < g_ModelBankCount) {
-            a1 = s2 & 3;
+        s32 model = 1;
+
+        if ((course & 3) < g_ModelBankCount) {
+            model = course & 3;
         }
-        SubmitModel(SCRATCHPAD, a1);
+        SubmitModel(SCRATCHPAD, model);
     }
 }
 
@@ -305,15 +279,15 @@ typedef struct MenuModelTransform {
 
 /* The 3D character model under the TEAM NAME grid cursor; skips the BS and ED cells. */
 void DrawTeamNameCharModel(void) {
-    Matrix mtxA;
-    Matrix mtxB;
+    Matrix rotationMatrix;
+    Matrix yawMatrix;
     MenuModelTransform transform;
-    Vec4 vcopy;
-    s32 s1;
-    s32 s0;
-    s32 s2;
+    Vec4 scale;
+    s32 spin;
+    s32 viewY;
+    s32 baseY;
 
-    vcopy = g_TeamNameCharScale;
+    scale = g_TeamNameCharScale;
 
     SCRATCH_VIEW_Y = -64;
     SCRATCH_VIEW_Z = -256;
@@ -325,77 +299,69 @@ void DrawTeamNameCharModel(void) {
     SetCameraRotMatrix();
     ScaleMatrix(SCRATCH_VIEW_MATRIX_GTE, &g_MenuViewScale);
 
-    if (249999 < g_MenuViewOffsetTarget) {
+    if (g_MenuViewOffsetTarget >= 250000) {
         if (g_MenuViewOffset < 2500) {
             g_MenuViewOffset = 2500;
         }
     }
 
-    s1 = g_MenuViewAngleTarget - g_MenuViewAngle;
-    if (s1 != 0) {
-        if (s1 > 0) {
-            s1 = (s1 + 16) / 16;
+    spin = g_MenuViewAngleTarget - g_MenuViewAngle;
+    if (spin != 0) {
+        if (spin > 0) {
+            spin = (spin + 16) / 16;
         } else {
-            s1 = (s1 - 16) / 16;
+            spin = (spin - 16) / 16;
         }
     }
 
     {
-        s32 t = g_MenuViewAngle + s1;
-        g_MenuViewAngle = t;
-        if (t <= 3071999) {
-            s32 a = GameMenuCursorAnim;
-            if (a >= 0) {
-                g_MenuViewAngle = t - 2048000;
-                g_TeamNameCharModel = a;
+        s32 angle = g_MenuViewAngle + spin;
+        g_MenuViewAngle = angle;
+        if (angle <= 3071999) {
+            s32 nextModel = GameMenuCursorAnim;
+            if (nextModel >= 0) {
+                g_MenuViewAngle = angle - 2048000;
+                g_TeamNameCharModel = nextModel;
                 GameMenuCursorAnim = -1;
             }
         }
     }
 
-    s1 = g_MenuViewAngle / 1000;
+    spin = g_MenuViewAngle / 1000;
 
-    s0 = g_MenuViewOffsetTarget - g_MenuViewOffset;
-    if (s0 != 0) {
-        if (s0 > 0) {
-            s0 = (250008 - s0) / 8;
+    viewY = g_MenuViewOffsetTarget - g_MenuViewOffset;
+    if (viewY != 0) {
+        if (viewY > 0) {
+            viewY = (250008 - viewY) / 8;
         } else {
-            s0 = (s0 - 12) / 12;
+            viewY = (viewY - 12) / 12;
         }
     }
 
-    g_MenuViewOffset = s0 + g_MenuViewOffset;
-    s0 = g_MenuViewOffset / 1000;
+    g_MenuViewOffset = viewY + g_MenuViewOffset;
+    viewY = g_MenuViewOffset / 1000;
 
-    s2 = 40;
-    if (g_MenuAltLayout != 0) {
-        s2 = 64;
-    }
+    baseY = (g_MenuAltLayout != 0) ? 64 : 40;
 
     transform.positionX = 0;
     transform.positionY =
-        (s0 - s2) + rsin((g_AnimTimer * 32) & 0xFE0) * 12 / 4096;
+        (viewY - baseY) + rsin((g_AnimTimer * 32) & 0xFE0) * 12 / 4096;
     transform.positionZ = 0;
     transform.rotationX = 0;
-    transform.rotationY = s1;
+    transform.rotationY = spin;
     transform.rotationZ =
         rsin((g_AnimTimer * 20) & 0xFFC) * 72 / 4096;
 
-    BuildRotMatrixY(&mtxB, 0x800 - transform.rotationY);
-    BuildRotMatrixZ(&mtxA, transform.rotationZ);
-    MulMatrix2(&mtxB, &mtxA);
-    MulMatrix2(SCRATCH_VIEW_MATRIX_GTE, &mtxA);
-    ScaleMatrix(&mtxA, &vcopy);
+    BuildRotMatrixY(&yawMatrix, 0x800 - transform.rotationY);
+    BuildRotMatrixZ(&rotationMatrix, transform.rotationZ);
+    MulMatrix2(&yawMatrix, &rotationMatrix);
+    MulMatrix2(SCRATCH_VIEW_MATRIX_GTE, &rotationMatrix);
+    ScaleMatrix(&rotationMatrix, &scale);
 
     if (g_TeamNameCharModel != 10 && g_TeamNameCharModel - 42 >= 2U) {
-        s32 a1;
-        SetGteObjectMatrix(SCRATCH_OBJECT_MATRIX_WORK, &transform, &mtxA);
+        SetGteObjectMatrix(SCRATCH_OBJECT_MATRIX_WORK, &transform, &rotationMatrix);
         SCRATCH_ENV_MODE4 = 0;
-        a1 = 1;
-        if (g_TeamNameCharModel < g_CourseModelCount) {
-            a1 = g_TeamNameCharModel;
-        }
-        SubmitCourseModel(SCRATCHPAD, a1);
+        SubmitCourseModel(SCRATCHPAD, (g_TeamNameCharModel < g_CourseModelCount) ? g_TeamNameCharModel : 1);
     }
 }
 

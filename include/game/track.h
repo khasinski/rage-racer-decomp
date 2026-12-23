@@ -293,6 +293,14 @@ extern GameTrackPoint *g_TrackPoints;
 /* Valid entries in g_TrackPoints; every walker wraps with `% this`. */
 extern s32 g_TrackPointCount;
 
+/* Wrap a point index that may have stepped off either end of the closed track. */
+static inline s32 WrapTrackPointIndex(s32 index) {
+    if (index < 0) {
+        index += g_TrackPointCount;
+    }
+    return index % g_TrackPointCount;
+}
+
 /*
  * Animated course scenery (func_8003Dxxx / func_8003Fxxx). All four courses
  * share one coordinate space, so prop positions are one static table at
@@ -605,18 +613,19 @@ extern PathSceneryPositionKey *g_PathSceneryPosKeys;
 
 
 typedef struct PathSceneryCursors {
-    SignedHalf posPhase;
-    SignedHalf rotPhase;
+    s16 posPhase;
+    s16 rotPhase;
     s16 posSpan;
     s16 rotSpan;
-    SignedHalf posRate;
-    SignedHalf rotRate;
+    s16 posRate;
+    s16 rotRate;
     s16 posIndex;
     s16 rotIndex;
+    s32 volume; /* also g_PathSceneryVolume */
 } PathSceneryCursors;
 
 typedef char PathSceneryCursorsSizeCheck[
-    sizeof(PathSceneryCursors) == 0x10 ? 1 : -1];
+    sizeof(PathSceneryCursors) == 0x14 ? 1 : -1];
 
 extern PathSceneryCursors g_PathSceneryCursors;
 extern s16 g_PathSceneryRotHalfDelta[3];
@@ -660,7 +669,7 @@ void UpdateFreeLookCamera(void *car, s32 updateMotion);
 extern Vec4 g_AnimSceneryPos[];
 extern SVec g_ShuttlePathAngles[];
 extern Vec4 g_StartGridSceneryPos[];
-extern Vec4 g_StaticSceneryPos;
+extern Vec4 g_StaticSceneryPos[2];
 
 /* The two tables InstallTerrainCellData splits out of sub-block 7: the
  * 32x32 cell grid (clut index in the low 10 bits) and the per-cell

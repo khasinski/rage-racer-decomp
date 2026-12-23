@@ -17,6 +17,9 @@
 #include "game/state.h"
 #include "psyq/gpu.h"
 
+/* Japanese build: the attract-mode delay is eight seconds at 60 rather
+ * than 50 frames, 0x1E0 against PAL's 0x190. */
+
 
 /* Scene 2: the menu-side entry to the front end. Clears the title/menu
  * state words and hands over to scene 4, UpdateFrontend. */
@@ -46,7 +49,11 @@ void EnterTitleScreen(void) {
     SetupDisplay240(0, 0, 0);
     if (g_StreamReturnScene != 0) {
         g_TitleFadeLevel = 0xFF;
+#if defined(VERSION_PAL)
         g_TitleAttractTimer = 0x190;
+#else
+        g_TitleAttractTimer = 0x1E0;
+#endif
         g_TitleExitTimer = 0;
     } else {
         SetDispMask(0);
@@ -138,7 +145,12 @@ void DrawMainMenuRows(void) {
     i = 0;
     one = 1;
     width = 0x70;
+#if !defined(VERSION_JAP10) && !defined(VERSION_DEMO)
     y = 0x64;
+#else
+    /* The 1.1 revision nudges this menu row up a line; 1.0 draws it at 0x68. */
+    y = 0x68;
+#endif
 
     while (i < 5) {
         s32 code;
@@ -224,6 +236,7 @@ void ShuffleBgmOrder(void) {
 
     g_BgmShuffleIndex = 0;
 }
+
 
 
 void UpdateMainMenuInput(void) {

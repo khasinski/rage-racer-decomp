@@ -3,89 +3,63 @@
 #include "game/input_internal.h"
 #include "game/render.h"
 
-/* BIOS InitPAD over the two 0x28-byte pad buffers, then StartPAD. */
+/* BIOS InitPAD over the two pad buffers, then StartPAD. The 1.0 release
+ * hands the BIOS 0x10-byte buffers; 1.1 grew them to the 0x28-byte layout
+ * every later build keeps. */
 void GameInitPad(void) {
+#if !defined(VERSION_JAP10)
     InitPad(g_PadBuffers, 0x28, g_PadBuffers + 0x28, 0x28);
+#else
+    InitPad(g_PadBuffers, 0x10, g_PadBuffers + 0x10, 0x10);
+#endif
     StartPad();
 }
 
-/* The live mapping UpdatePadState reads: the pad's eight masks at +0,
- * the NeGcon's eight at +0x10. */
-
-/*
- * Installs the two selected presets into the live mapping table. Both rows are
- * copied in the same 8-iteration loop, hence the pair of source and
- * destination cursors.
- */
+/* Installs the two selected presets into the live mapping UpdatePadState reads:
+ * the pad's eight masks first, then the NeGcon's eight. */
 void LoadPadButtonMapping(s32 mapping0, s32 mapping1) {
     s32 i;
-    u16 *dst0;
-    u16 *dst1;
-    u16 *src0;
-    u16 *src1;
-    u16 *table;
 
-    i = 0;
-    dst0 = g_PadButtonMapping;
-    dst1 = dst0 + 8;
-    table = g_NegconButtonPresets;
-    src1 = table + mapping1 * 8;
-    table = g_PadButtonPresets;
-    src0 = table + mapping0 * 8;
-
-    do {
-        u16 mask;
-
-        *dst0 = *src0++;
-        i++;
-        mask = *src1++;
-        dst0++;
-        *dst1++ = mask;
-    } while (i < 8);
+    for (i = 0; i < 8; i++) {
+        g_PadButtonMapping[i] = g_PadButtonPresets[mapping0][i];
+        g_PadButtonMapping[i + 8] = g_NegconButtonPresets[mapping1][i];
+    }
 }
-
 
 /* Re-applies the button mapping from the two saved selections. */
 void ApplyPadButtonMapping(void) {
     LoadPadButtonMapping(g_PadMappingIndex, g_NegconMappingIndex);
 }
 
-
 void UpdatePadState(void) {
-    s32 mask;
-    s32 v;
-    s32 t;
-    s32 n;
-    s32 c;
-    s16 c1;
-    s16 c2;
-    s16 d;
+    u8 *raw = g_PadBuffers;
+    PadState *pad = &g_PadState;
+    s32 buttons;
+    s32 right;
+    s32 direction;
+    s32 range;
     s16 neutral;
-    s16 r;
-    u8 *raw;
-    PadState *pad;
-
-    raw = g_PadBuffers;
-    pad = &g_PadState;
+    s16 offset;
+    s16 steer;
+    s16 maxRight;
+    s16 maxLeft;
 
     pad->status = raw[0];
     g_PadType = g_PadBufferType;
     if (raw[0] != 0) {
-        v = PAD_ERROR_STATE_DISCONNECTED;
-        g_PadErrorState = v;
+        g_PadErrorState = PAD_ERROR_STATE_DISCONNECTED;
         g_PadValidateCountdown = 0x22;
         g_PadErrorHoldBits |= 0x10;
     } else {
         if (g_PadValidateCountdown != 0) {
             g_PadValidateCountdown = g_PadValidateCountdown - 1;
             if (g_PadBufferType == 0x23) {
-                mask = ~(g_PadBufferButtonsLow | (g_PadBufferButtonsHigh << 8));
-                if (!(((mask & 0x5000) != 0x5000) && ((mask & 0xA000) != 0xA000) &&
-                    ((mask & 0x1C4) == 0))) {
-                    v = PAD_ERROR_STATE_INVALID_INPUT;
-        g_PadErrorState = v;
-        g_PadValidateCountdown = 0x22;
-        g_PadErrorHoldBits |= 0x10;
+                buttons = ~(g_PadBufferButtonsLow | (g_PadBufferButtonsHigh << 8));
+                if ((buttons & 0x5000) == 0x5000 || (buttons & 0xA000) == 0xA000 ||
+                    (buttons & 0x1C4) != 0) {
+                    g_PadErrorState = PAD_ERROR_STATE_INVALID_INPUT;
+                    g_PadValidateCountdown = 0x22;
+                    g_PadErrorHoldBits |= 0x10;
                 }
             }
         }
@@ -101,10 +75,10 @@ void UpdatePadState(void) {
         pad->prevHeld = pad->held;
         pad->held = ~((raw[2] << 8) | raw[3]);
         pad->pressed = pad->held & ~pad->prevHeld;
-        t = (pad->held >> 13) & 1;
-        n = t;
-        c = g_NegconSteerRange[g_NegconMaxTwist];
-        pad->twist = ((pad->held & PAD_LEFT) ? ((n - 1) * c) : (n * c)) + 0x80;
+        right = (pad->held >> 13) & 1;
+        direction = right;
+        range = g_NegconSteerRange[g_NegconMaxTwist];
+        pad->twist = ((pad->held & PAD_LEFT) ? (direction - 1) * range : direction * range) + 0x80;
         pad->buttonI = (pad->held & PAD_CROSS) ? 0x6A : 0;
         pad->buttonII = (pad->held & PAD_SQUARE) ? 0x6A : 0;
         pad->buttonL = (pad->held & PAD_L1) ? 0x6A : 0;
@@ -112,10 +86,9 @@ void UpdatePadState(void) {
         pad->prevHeld = pad->held;
         pad->held = ~((raw[2] << 8) | raw[3]);
         pad->twist = raw[4];
-        asm("");
-        pad->buttonI = raw[5] - g_NegconNeutralI;
-        pad->buttonII = raw[6] - g_NegconNeutralII;
-        pad->buttonL = raw[7] - g_NegconNeutralL;
+        pad->buttonI = raw[5] - g_NegconNeutral[0];
+        pad->buttonII = raw[6] - g_NegconNeutral[1];
+        pad->buttonL = raw[7] - g_NegconNeutral[2];
         if (pad->buttonI < 0) {
             pad->buttonI = 0;
         }
@@ -166,27 +139,27 @@ void UpdatePadState(void) {
     }
     g_PadPrevHeld = pad->held;
     neutral = g_NegconSteerNeutral + 0x80;
-    d = pad->twist - neutral;
-    if (d > 0) {
-        r = d - g_NegconSteerDeadZone[g_NegconSteerPlay][0];
-        if (r < 0) {
-            r = 0;
+    offset = pad->twist - neutral;
+    if (offset > 0) {
+        steer = offset - g_NegconSteerDeadZone[g_NegconSteerPlay][0];
+        if (steer < 0) {
+            steer = 0;
         }
-        c1 = g_NegconSteerRange[g_NegconMaxTwist];
-        if (r > c1) {
-            r = c1;
+        maxRight = g_NegconSteerRange[g_NegconMaxTwist];
+        if (steer > maxRight) {
+            steer = maxRight;
         }
     } else {
-        r = d + g_NegconSteerDeadZone[g_NegconSteerPlay][0];
-        if (r > 0) {
-            r = 0;
+        steer = offset + g_NegconSteerDeadZone[g_NegconSteerPlay][0];
+        if (steer > 0) {
+            steer = 0;
         }
-        c2 = g_NegconSteerRange[g_NegconMaxTwist];
-        if (r < -c2) {
-            r = -c2;
+        maxLeft = g_NegconSteerRange[g_NegconMaxTwist];
+        if (steer < -maxLeft) {
+            steer = -maxLeft;
         }
     }
-    pad->steer = r;
+    pad->steer = steer;
     if (pad->buttonI >= 0x6B) {
         pad->buttonI = 0x6A;
     }

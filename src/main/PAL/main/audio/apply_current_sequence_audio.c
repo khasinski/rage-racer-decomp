@@ -2,16 +2,8 @@
 #include "game/audio.h"
 #include "game/sound.h"
 
-typedef union SequenceVolumeAddress {
-    s32 *value;
-    s16 *sdkVolume;
-} SequenceVolumeAddress;
-
 void ApplyCurrentSequenceAudio(void) {
-    SequenceVolumeAddress volumeAddress;
-
-    volumeAddress.value = &g_SeqVolume;
-    SsSeqSetVol(g_SeqHandle.value, *volumeAddress.sdkVolume, *volumeAddress.sdkVolume);
+    SsSeqSetVol(g_SeqHandle.value, (s16)g_SeqVolume, (s16)g_SeqVolume);
     SetReverbDepth(0x28, 0x28);
 }
 

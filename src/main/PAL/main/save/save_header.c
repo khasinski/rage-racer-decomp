@@ -62,7 +62,11 @@ void BuildSaveIconBlock(u8 *block, char *title, s32 iconTile, s32 imageX, s32 im
 
     block[0] = 'S';
     block[1] = 'C';
+#if defined(VERSION_PAL)
     block[2] = 0x11;
+#else
+    block[2] = 0x13;
+#endif
     block[3] = 1;
     sprintf(block + 4, g_FmtString, title);
 
@@ -86,7 +90,11 @@ void BuildSaveIconBlock(u8 *block, char *title, s32 iconTile, s32 imageX, s32 im
         StoreImage(frameRect, block + 0x80 + i * 0x80);
         DrawSync(0);
         i++;
+#if defined(VERSION_PAL)
     } while (i <= 0);
+#else
+    } while (i < 3);
+#endif
 }
 
 void WriteSaveHeaderRow(GameSaveHeaderRow *row) {

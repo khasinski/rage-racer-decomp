@@ -136,6 +136,24 @@ void f(void *pointer, s32 value) {
 
         self.assertEqual(counts["header_address_integer_arithmetic"], 1)
 
+    def test_counts_arithmetic_through_pointer_integer_unions(self):
+        with tempfile.TemporaryDirectory() as directory:
+            Path(directory, "sample.c").write_text(
+                "typedef union SpecView { Spec *pointer; s32 value; } SpecView;\n"
+                "typedef union Word { s32 value; u16 half; } Word;\n"
+                "void f(s32 gear) {\n"
+                "    SpecView spec, slot;\n"
+                "    Word plain;\n"
+                "    slot.value = spec.value + gear * 4;\n"
+                "    slot.value += 4;\n"
+                "    slot.value = spec.value;\n"
+                "    plain.value = gear + 4;\n"
+                "}\n"
+            )
+            counts = count_debt(Path(directory))
+
+        self.assertEqual(counts["union_address_arithmetic"], 2)
+
     def test_counts_byte_offset_members_in_game_headers(self):
         with tempfile.TemporaryDirectory() as source_directory, tempfile.TemporaryDirectory() as header_directory:
             Path(source_directory, "sample.c").write_text("void f(void) {}\n")

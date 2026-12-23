@@ -8,138 +8,75 @@
  * ((u_short *)g_SndVoiceRegs)[n * 8] and its right volume is ((u_short *)g_SndVoiceRegs)[n * 8 + 1]. */
 
 long SsUtPitchBend(voice, vab_id, program, note, pbend)
-    long voice;
-    long vab_id;
-    long program;
-    long note;
+    short voice;
+    short vab_id;
+    short program;
+    short note;
     u_short pbend;
 {
-    long id;
-    u_short extra;
-    long x;
-    long y;
-    long ret;
-
-    id = voice;
-    extra = pbend;
-    x = (short)vab_id;
-    y = (short)program;
-
-    SpuVmVSetUp(x, y);
+    SpuVmVSetUp(vab_id, program);
     g_SndCurrentSeqSep = 0x21;
-    ret = SpuVmApplyPitchBendToVoice((short)id, 0x21, x, y, extra);
-    return -(((u_long)(ret << 16)) < 1U);
+    if ((short)SpuVmApplyPitchBendToVoice(voice, 0x21, vab_id, program, pbend) == 0) {
+        return -1;
+    }
+    return 0;
 }
 
-long SsUtChangePitch(long voice, long vab_id, long program, long old_note, long old_fine, long new_note, long new_fine) {
-    long id;
-    long index;
-    long voiceOffset;
-    long stackA;
-    long stackB;
-    long ret;
-    register long tmp asm("v0");
-    long x;
-    long y;
-    long flags;
-
-    id = voice;
-    stackA = (u_short)new_note;
-    stackB = (u_short)new_fine;
-
-    if (!((u_short)id >= 0x18U)) {
-
-    tmp = voice << 16;
-    index = tmp >> 16;
-    tmp = index << 1;
-    tmp += index;
-    tmp <<= 2;
-    tmp += index;
-    voiceOffset = tmp << 2;
-
-    x = *(short *)((u_char *)((u_char *)g_SndVoiceState + 22) + voiceOffset);
-    if (x != (short)vab_id) {
-        ret = -1;
-        return ret;
+long SsUtChangePitch(voice, vab_id, program, old_note, old_fine, new_note, new_fine)
+    short voice;
+    short vab_id;
+    short program;
+    short old_note;
+    short old_fine;
+    u_short new_note;
+    u_short new_fine;
+{
+    if ((u_short)voice >= 24) {
+        return -1;
+    }
+    if (g_SndVoiceState[voice].vab_id != vab_id) {
+        return -1;
+    }
+    if (g_SndVoiceState[voice].program != program) {
+        return -1;
+    }
+    if (g_SndVoiceState[voice].note != old_note) {
+        return -1;
     }
 
-    y = *(short *)((u_char *)((u_char *)g_SndVoiceState + 18) + voiceOffset);
-    if (y != (short)program) {
-        ret = -1;
-        return ret;
-    }
-
-    if (!(*(short *)((u_char *)((u_char *)g_SndVoiceState + 12) + voiceOffset) != (short)old_note)) {
-
-    SpuVmVSetUp(x, y);
+    SpuVmVSetUp(vab_id, program);
     g_SndCurrentSeqSep = 0x21;
-    g_SndCurrentVoice = id;
-    g_SndCurrentTone = *(u_char *)(((u_char *)g_SndVoiceState + 20) + voiceOffset);
-    *(volatile short *)(((u_char *)g_SndVoiceRegs + 4) + (index << 4)) = SpuVmCalculateTonePitch(stackA, stackB);
-    flags = g_SndVoiceFlags[index];
-    flags |= 4;
-    /* RAW() keeps this store ahead of the return value -- see common.h. */
-    RAW(g_SndVoiceFlags[index]) = flags;
-    ret = 0;
-    return ret;
-
-    }
-    }
-    ret = -1;
-
-    return ret;
+    g_SndCurrentVoice = voice;
+    g_SndCurrentTone = g_SndVoiceState[voice].tone;
+    ((u_short *)g_SndVoiceRegs)[voice * 8 + 2] = SpuVmCalculateTonePitch(new_note, new_fine);
+    g_SndVoiceFlags[voice] |= 4;
+    return 0;
 }
 
-long SsUtChangeADSR(long voice, long vab_id, long program, long tone, u_short adsr1, u_short adsr2) {
-    long ret;
-    long tmp;
-    long index;
-    long voiceOffset;
-    long volOffset;
-    long field;
-
-    if ((u_short)voice >= 0x18U) {
-    } else {
-
-    tmp = voice << 16;
-    index = tmp >> 16;
-    tmp = index << 1;
-    tmp += index;
-    tmp <<= 2;
-    tmp += index;
-    voiceOffset = tmp << 2;
-
-    field = *(short *)((u_char *)((u_char *)g_SndVoiceState + 22) + voiceOffset);
-    if (field != (short)vab_id) {
-        ret = -1;
-        return ret;
+long SsUtChangeADSR(voice, vab_id, program, tone, adsr1, adsr2)
+    short voice;
+    short vab_id;
+    short program;
+    short tone;
+    u_short adsr1;
+    u_short adsr2;
+{
+    if ((u_short)voice >= 24) {
+        return -1;
     }
-
-    field = *(short *)((u_char *)((u_char *)g_SndVoiceState + 18) + voiceOffset);
-    if (field != (short)program) {
-        ret = -1;
-        return ret;
+    if (g_SndVoiceState[voice].vab_id != vab_id) {
+        return -1;
     }
-
-    field = *(short *)((u_char *)((u_char *)g_SndVoiceState + 12) + voiceOffset);
-    if (field != (short)tone) {
-    } else {
-
-    volOffset = index << 3;
-    ((u_short *)g_SndVoiceRegs)[volOffset + 4] = adsr1;
-    ((u_short *)g_SndVoiceRegs)[volOffset + 5] = adsr2;
-    field = g_SndVoiceFlags[index];
-    field |= 0x30;
-    /* RAW() keeps this store ahead of the return value -- see common.h. */
-    RAW(g_SndVoiceFlags[index]) = field;
-    ret = 0;
-    return ret;
-
+    if (g_SndVoiceState[voice].program != program) {
+        return -1;
     }
+    if (g_SndVoiceState[voice].note != tone) {
+        return -1;
     }
-    ret = -1;
-
-    return ret;
+    ((u_short *)g_SndVoiceRegs)[voice * 8 + 4] = adsr1;
+    ((u_short *)g_SndVoiceRegs)[voice * 8 + 5] = adsr2;
+    g_SndVoiceFlags[voice] |= 0x30;
+    return 0;
 }
 
 short SsUtGetDetVVol(short voice, short *left, short *right) {

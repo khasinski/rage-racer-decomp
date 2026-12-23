@@ -101,6 +101,21 @@ extern volatile u_short *g_IrqStatus;
 extern volatile u_long *g_KernelDpcr;
 extern volatile long g_VSyncCount;
 
+/* The interrupt manager's state as one record; the g_Intr* names around it are
+ * its individual members. */
+typedef struct IntrEnv {
+    u_short initialized;
+    u_short inDispatch;
+    KernelCallback handlers[11];
+    u_short enabledMask;
+    u_short savedIrqMask;
+    u_long savedDpcr;
+    u_long jmpBuf[12];
+    u_long stack[1024];
+} IntrEnv;
+
+extern IntrEnv g_IntrEnv __asm__("g_IntrState");
+
 /* Declared identically by 20 translation units before this
  * header carried them. */
 

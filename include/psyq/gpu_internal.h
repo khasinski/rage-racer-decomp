@@ -71,4 +71,12 @@ extern volatile u_long *g_OtcDmaChcr;
 extern volatile u_long *g_OtcDmaMadr;
 extern u_long g_OtagTerminator;
 
+/* The whole environment record; g_GraphType, g_VramWidth and the rest above
+ * name its fields one by one. */
+extern GfxState g_GpuEnv __asm__("g_GpuFuncs");
+
+static __inline__ long Min(long value, long limit) {
+    return value > limit ? limit : value;
+}
+
 #endif

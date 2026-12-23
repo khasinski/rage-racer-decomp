@@ -2,17 +2,17 @@
   {
     "start": "0x6A40",
     "end": "0x6B84",
-    "path": "JAP10/main/boot/init_subsystems"
+    "path": "PAL/main/boot/init_subsystems"
   },
   {
     "start": "0x6B84",
     "end": "0x6DC0",
-    "path": "JAP10/main/boot/main_loop"
+    "path": "PAL/main/boot/main_loop"
   },
   {
     "start": "0x23F48",
     "end": "0x2424C",
-    "path": "JAP10/main/race/race_hud_time"
+    "path": "PAL/main/race/race_hud_time"
   },
   {
     "start": "0x25104",
@@ -22,12 +22,12 @@
   {
     "start": "0xC508",
     "end": "0xC8B4",
-    "path": "JAP10/main/menu/display_setup"
+    "path": "PAL/main/menu/display_setup"
   },
   {
     "start": "0x15934",
     "end": "0x15B20",
-    "path": "JAP10/main/menu/screen_adjust_update"
+    "path": "PAL/main/menu/screen_adjust_update"
   },
   {
     "start": "0x13804",
@@ -47,24 +47,24 @@
   {
     "start": "0x11424",
     "end": "0x11840",
-    "path": "JAP10/main/menu/prize_money_screen",
+    "path": "PAL/main/menu/prize_money_screen",
     "rodata_start": "0x15E0",
     "rodata_end": "0x1604"
   },
   {
     "start": "0x1F898",
     "end": "0x1FCE0",
-    "path": "JAP10/main/car/update_car_driving"
+    "path": "PAL/main/car/update_car_driving"
   },
   {
     "start": "0x24990",
     "end": "0x24FB8",
-    "path": "JAP10/main/race/race_option_menu"
+    "path": "PAL/main/race/race_option_menu"
   },
   {
     "start": "0x25B28",
     "end": "0x26284",
-    "path": "JAP10/main/race/update_lap_and_finish"
+    "path": "PAL/main/race/update_lap_and_finish"
   },
   {
     "start": "0x2B2C4",
@@ -74,44 +74,44 @@
   {
     "start": "0x1AADC",
     "end": "0x1C0B0",
-    "path": "JAP10/main/car/update_car_drivetrain"
+    "path": "PAL/main/car/update_car_drivetrain"
   },
   {
     "start": "0x4F7A4",
     "end": "0x4F9D8",
-    "path": "JAP10/main/save/save_header"
+    "path": "PAL/main/save/save_header"
   },
   {
     "start": "0x2A330",
     "end": "0x2A470",
-    "path": "JAP10/main/car/clamp_car_lateral_offset"
+    "path": "PAL/main/car/clamp_car_lateral_offset"
   },
   {
     "start": "0x5A14",
     "end": "0x6198",
-    "path": "JAP10/main/menu/controller_config"
+    "path": "PAL/main/menu/controller_config"
   },
   {
     "start": "0x10D24",
     "end": "0x11424",
-    "path": "JAP10/main/race/class_progress"
+    "path": "PAL/main/race/class_progress"
   },
   {
     "start": "0x6198",
     "end": "0x6A40",
-    "path": "JAP10/main/menu/negcon_calibration"
+    "path": "PAL/main/menu/negcon_calibration"
   },
   {
     "start": "0x1E194",
     "end": "0x1F660",
-    "path": "JAP10/main/car/update_player_car",
+    "path": "PAL/main/car/update_player_car",
     "rodata_start": "0x1A20",
     "rodata_end": "0x1A40"
   },
   {
     "start": "0x3D514",
     "end": "0x3E4B0",
-    "path": "JAP10/main/menu/draw_ranking_table",
+    "path": "PAL/main/menu/draw_ranking_table",
     "rodata_start": "0x1F3C",
     "rodata_end": "0x1FA8"
   },
@@ -148,7 +148,7 @@
   {
     "start": "0x118A4",
     "end": "0x11AD4",
-    "path": "JAP10/main/save/save_defaults"
+    "path": "PAL/main/save/save_defaults"
   },
   {
     "start": "0x58818",
@@ -158,56 +158,56 @@
   {
     "start": "0x50670",
     "end": "0x50D2C",
-    "path": "JAP11/main/save/memory_card_io"
+    "path": "PAL/main/save/memory_card_io"
   },
   {
     "start": "0xB5E4",
     "end": "0xBEF8",
-    "path": "JAP11/main/menu/title_screen",
+    "path": "PAL/main/menu/title_screen",
     "rodata_start": "0x13A0",
     "rodata_end": "0x13B4"
   },
   {
     "start": "0xBEF8",
     "end": "0xC508",
-    "path": "JAP10/main/menu/frontend",
+    "path": "PAL/main/menu/frontend",
     "rodata_start": "0x13B8",
     "rodata_end": "0x13CC"
   },
   {
     "start": "0xF74C",
     "end": "0xF99C",
-    "path": "JAP10/main/race/replay_recording"
+    "path": "PAL/main/race/replay_recording"
   },
   {
     "start": "0xF99C",
     "end": "0x1029C",
-    "path": "JAP10/main/race/replay"
+    "path": "PAL/main/race/replay"
   },
   {
     "start": "0x16F48",
     "end": "0x17654",
-    "path": "JAP10/main/race/prologue"
+    "path": "PAL/main/race/prologue"
   },
   {
     "start": "0x1C710",
     "end": "0x1E194",
-    "path": "JAP10/main/car/car_orientation"
+    "path": "PAL/main/car/car_orientation"
   },
   {
     "start": "0x23094",
     "end": "0x235D4",
-    "path": "JAP10/main/render/race_hud"
+    "path": "PAL/main/render/race_hud"
   },
   {
     "start": "0x26284",
     "end": "0x273E8",
-    "path": "JAP10/main/race/race_scene"
+    "path": "PAL/main/race/race_scene"
   },
   {
     "start": "0x3FE30",
     "end": "0x403B4",
-    "path": "JAP10/main/menu/draw_car_name_plate",
+    "path": "PAL/main/menu/draw_car_name_plate",
     "rodata_start": "0x1FE4",
     "rodata_end": "0x2050"
   }

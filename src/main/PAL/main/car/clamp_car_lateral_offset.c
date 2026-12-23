@@ -34,10 +34,15 @@ void ClampCarLateralOffset(GameCarRuntime *car, s32 carIndex) {
         if (current < 0) {
             trackIndex = carReg->trackPointIndex;
             point = &g_TrackPoints[trackIndex];
+#if !defined(VERSION_NTSC)
             limit = point->leftHalfWidth;
+#else
+            limit = (point->leftHalfWidth * 2) / 3;
+#endif
         } else {
             trackIndex = carReg->trackPointIndex;
             point = &g_TrackPoints[trackIndex];
+#if !defined(VERSION_NTSC)
             limit = point->rightHalfWidth;
         }
         scaled = limit * 4;
@@ -46,6 +51,10 @@ void ClampCarLateralOffset(GameCarRuntime *car, s32 carIndex) {
             scaled += 7;
         }
         limit = scaled >> 3;
+#else
+            limit = (point->rightHalfWidth * 2) / 3;
+        }
+#endif
     } else {
         GameTrackPoint *point;
 

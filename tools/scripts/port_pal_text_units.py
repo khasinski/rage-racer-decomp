@@ -645,6 +645,11 @@ def main() -> None:
     require_full_coverage = not args.allow_partial_coverage
 
     target_config = args.target_config or Path(f"configs/{args.version}/main.yaml")
+    if re.search(r",\s*\.data,", target_config.read_text()):
+        raise SystemExit(
+            f"{target_config} already places its data in C files; porting would "
+            "discard that split. This tool only bootstraps a release that is still assembly."
+        )
     if args.target_load_address is not None:
         target_load_address = args.target_load_address
     else:

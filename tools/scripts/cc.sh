@@ -58,7 +58,8 @@ run_cc1() {
 
 # -MD makes cpp write "$OUT.d" alongside the object, which the Makefile
 # includes so a header edit rebuilds the units that use it.
-"$CPP" -I"$ROOT/include" -I"$ROOT/src/main" -undef -Wall -fno-builtin \
+# Selects the regional blocks in shared sources; see include/version.h.
+"$CPP" -DVERSION_"${VERSION:-PAL}" -I"$ROOT/include" -I"$ROOT/src/main" -undef -Wall -fno-builtin \
     -MD -MF "$OUT.d" -MT "$OUT" "$IN" \
     | run_cc1 \
     | "$PYTHON" "$MASPSX_DIR/maspsx.py" \

@@ -289,12 +289,12 @@ typedef struct GpuCallbacks {
 typedef struct GfxState {
     GpuCallbacks *funcs;
     void (*printf)(char *, ...);
-    u_char graphType;
-    u_char graphQueue;
+    volatile u_char graphType;
+    volatile u_char graphQueue;
     volatile u_char graphDebug;
     volatile u_char graphReverse;
-    short vramWidth;
-    short vramHeight;
+    volatile short vramWidth;
+    volatile short vramHeight;
 } GfxState;
 
 /*
@@ -419,7 +419,7 @@ void MemFill(u_char *dst, long value, long count);
 /* Declared identically by 7 translation units before this
  * header carried them. */
 
-long Gpu_ClearImage(short *rect, u_long rgb);
+long Gpu_ClearImage(Rect *rect, u_long rgb);
 long Gpu_ClearOTagDma(u_long *ot, long count);
 long Gpu_DrawSync(long mode);
 u_char Gpu_GetControlMirrorByte(long index);
@@ -434,8 +434,8 @@ void Gpu_ArmTimeout(void);
 long Gpu_CheckTimeout(void);
 long Gpu_ExecuteQueue(void);
 u_long _get_mode(long dfe, long dtd, u_long tpage);
-u_long Gpu_BuildDrawAreaTopLeftCmd(long x, long y);
-u_long Gpu_BuildDrawAreaBottomRightCmd(long x, long y);
+u_long Gpu_BuildDrawAreaTopLeftCmd(short x, short y);
+u_long Gpu_BuildDrawAreaBottomRightCmd(short x, short y);
 u_long Gpu_BuildDrawOffsetCmd(long x, long y);
 u_long Gpu_BuildTexWindowCmd(GpuTexWindow *window);
 u_long get_dx();

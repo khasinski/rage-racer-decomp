@@ -10,131 +10,74 @@
 #include "psyq/kernel.h"
 #include "game/fmv_internal.h"
 
-
-
-
 s32 PresentFmvFrame(FmvDecodeContext *ctx) {
-    void *p;
-    register FmvDecodeContext *state asm("$18") = ctx;
-    s32 attempts = 0x800000;
+    s32 retries = 0x800000;
+    void *data;
 
-retry_frame:
-    p = GetFmvFrame(state);
-    attempts--;
-    if (p != 0) {
-        goto present_frame;
+    while ((data = GetFmvFrame(ctx)) == 0) {
+        if (--retries == 0) {
+            return;
+        }
     }
-    if (attempts == 0) {
-        goto frame_failed;
-    }
-    goto retry_frame;
 
-present_frame:
-    state->vlcIndex = (state->vlcIndex == 0);
-    MdecUnpackStatus(p, state->vlcBuffers[state->vlcIndex]);
-    return StFreeRing(p);
-
-frame_failed:
-    ;
+    ctx->vlcIndex = ctx->vlcIndex == 0;
+    MdecUnpackStatus(data, ctx->vlcBuffers[ctx->vlcIndex]);
+    return StFreeRing(data);
 }
 
 void *GetFmvFrame(FmvDecodeContext *ctx) {
-    StRingEventRecord *slot[2];
-    Rect rect;
-    s32 count;
-    StRingEventRecord *entry;
-    s32 w;
-    s32 h;
-    s32 h32;
-    s32 w32;
-    register u16 hgt16 asm("$4");
-    u16 wid16;
-    u16 wdraw;
-    s32 half;
-    s32 c067e;
-    s32 frameStatus;
-    register void *ret asm("$2");
+    StRingEventRecord *data;
+    StRingEventRecord *header;
+    s32 retries;
 
-    count = 0x800000;
-    do {
-        frameStatus = StGetNext(&slot[0], &slot[1]);
-        count--;
-        if (frameStatus == 0) {
-            break;
+    retries = 0x800000;
+    while (StGetNext(&data, &header) != 0) {
+        if (--retries == 0) {
+            return 0;
         }
-    } while (count != 0);
-    if (frameStatus != 0) {
-        return 0;
     }
 
-    entry = slot[1];
-    if (entry->frame >= g_StreamSectorCount) {
+    if (header->frame >= g_StreamSectorCount) {
         g_FmvStreamEnded = 1;
     }
     if (g_GameClock >= g_StreamSectorLimit) {
         g_FmvStreamEnded = 1;
     }
-    w = entry->width;
-    if ((g_FmvFrameWidth != w) || (g_FmvFrameHeight != entry->height)) {
-        h = entry->height;
+    if (g_FmvFrameWidth != header->width || g_FmvFrameHeight != header->height) {
+        Rect rect;
+
+        g_FmvFrameWidth = header->width;
+        g_FmvFrameHeight = header->height;
         rect.x = 0;
         rect.y = 0;
-        rect.w = w * 3 / 2;
+        rect.w = g_FmvFrameWidth * 3 / 2;
         rect.h = 0x1E0;
-        g_FmvFrameWidth = w;
-        g_FmvFrameHeight = h;
         ClearImage(&rect, 0, 0, 0);
     }
 
-    ret = slot[0];
-    h32 = g_FmvFrameHeight;
-    w32 = g_FmvFrameWidth;
-    half = (0xF0 - h32) / 2;
-    ctx->displayRects[0].y = ReadStableFmvDisplayCoordinate(&g_DispEnv0Y) + half;
-    __asm__ __volatile__("" ::);
-    {
-        u32 wm = w32 * 3;
-        hgt16 = wm >> 31;
-        wdraw = (u16)((wm + hgt16) >> 1);
-    }
-    ctx->displayRects[1].w = wdraw;
-    ctx->displayRects[0].w = wdraw;
-    wid16 = g_FmvFrameWidth;
-    c067e = ReadStableFmvDisplayCoordinate(&g_DispEnv1Y);
-    hgt16 = g_FmvFrameHeight;
-    ctx->displayRects[1].h = hgt16;
-    ctx->displayRects[0].h = hgt16;
-    ctx->decodedHeight = hgt16;
-    c067e += half;
-    ctx->displayRects[1].y = c067e;
-    g_DispEnv1W = wid16;
-    g_DispEnv0W = wid16;
-    g_DispEnv1H = hgt16;
-    g_DispEnv0H = hgt16;
-    return ret;
+    /* Centred vertically in 240 lines; 24-bit pixels take 3/2 VRAM words. */
+    ctx->displayRects[0].y = g_DispEnv0Rect.y + (0xF0 - g_FmvFrameHeight) / 2;
+    ctx->displayRects[1].y = g_DispEnv1Rect.y + (0xF0 - g_FmvFrameHeight) / 2;
+    ctx->displayRects[0].w = ctx->displayRects[1].w = g_FmvFrameWidth * 3 / 2;
+    ctx->slice.h = ctx->displayRects[0].h = ctx->displayRects[1].h = g_FmvFrameHeight;
+    g_DispEnv0Rect.w = g_DispEnv1Rect.w = g_FmvFrameWidth;
+    g_DispEnv0Rect.h = g_DispEnv1Rect.h = g_FmvFrameHeight;
+    return data;
 }
 
-void WaitFmvDecode(FmvDecodeContext *state, s32 mode) {
+void WaitFmvDecode(FmvDecodeContext *ctx, s32 mode) {
     volatile s32 timeout = 0x800000;
-    s32 one;
-    u16 x;
 
-    if (state->decodeComplete == 0) {
-        one = 1;
-        do {
-            timeout = timeout - 1;
-            if (timeout == 0) {
-                printf(g_MsgFmvDecodeTimeout);
-                state->decodeComplete = one;
-                state->frameParity = state->frameParity < 1U;
-                x = state->displayRects[state->frameParity].x;
-                state->stripWidth = x;
-                state->stripHeight = state->displayRects[state->frameParity].y;
-            }
-        } while (state->decodeComplete == 0);
+    while (ctx->decodeComplete == 0) {
+        if (--timeout == 0) {
+            printf(g_MsgFmvDecodeTimeout);
+            ctx->decodeComplete = 1;
+            ctx->rectIndex = ctx->rectIndex == 0;
+            ctx->slice.x = ctx->displayRects[ctx->rectIndex].x;
+            ctx->slice.y = ctx->displayRects[ctx->rectIndex].y;
+        }
     }
-
-    state->decodeComplete = 0;
+    ctx->decodeComplete = 0;
 }
 
 void StartStreamRead(void *loc) {

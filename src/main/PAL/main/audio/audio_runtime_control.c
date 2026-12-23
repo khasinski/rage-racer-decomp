@@ -24,97 +24,55 @@ void TickSequenceAudio(void) {
 
 
 s32 IsSpuTransferDone(void) {
-    SpuTransferSampleBuffer *buffer;
-    s32 value0;
-    s32 value1;
+    SpuTransferSampleBuffer *buffer = &g_ReplayFrameBuffer.spuTransfer;
+    s32 half = SpuTransferStatus(buffer, 0);
+    s32 left = buffer->channelA[half][0];
+    s32 right = buffer->channelB[half][0];
 
-    buffer = &g_ReplayFrameBuffer.spuTransfer;
-    value1 = SpuTransferStatus(buffer, 0);
-    value0 = buffer->channelA[value1][0];
-    value1 = buffer->channelB[value1][0];
-
-    value0 = value0 < 0 ? -value0 : value0;
-    value1 = value1 < 0 ? -value1 : value1;
-
-    return (value0 << 16) | (s16)value1;
+    left = left < 0 ? -left : left;
+    right = right < 0 ? -right : right;
+    return (left << 16) | (s16)right;
 }
 
 /* Reads one tone out of the 6x2 g_SoundSlotTone grid, and writes it too when
  * `tone` is not negative. Returns what was there before. */
 s32 SetSoundToneTableEntry(s32 slot, s32 vabSlot, s32 tone) {
-    s16 (*table)[2];
-    s16 *row;
-    s16 *entry;
-    s32 old;
-    ShortPointer entryAddress;
-
-    table = g_SoundSlotTone;
-    row = table[slot];
-    entryAddress.pointer = row;
-    entryAddress.value = vabSlot * sizeof(*entry) + entryAddress.value;
-    entry = entryAddress.pointer;
-    old = *entry;
+    s32 old = g_SoundSlotTone[slot][vabSlot];
 
     if (tone >= 0) {
-        *entry = tone;
+        g_SoundSlotTone[slot][vabSlot] = tone;
     }
     return old;
 }
 
 void LoadAudioParameterTable(u16 *table) {
-    u16 *tableReg = table;
-    s32 bank;
-    s32 row;
-    s32 col;
-    s32 step;
-    s32 *leftPtr;
-    s32 tableValue;
-    u32 adjustedStep;
+    s32 i;
+    s32 j;
+    s32 k;
+    s32 value;
 
-    bank = 0;
-    do {
-        row = 0;
-        do {
-            col = 0;
-            do {
-                s32 leftValue;
+    for (i = 0; i < 2; i++) {
+        for (j = 0; j < 12; j++) {
+            for (k = 0; k < 9; k++) {
+                g_EngineSoundCurves[i][j].positions[k] = *table++;
+                g_EngineSoundCurves[i][j].values[k] = *table++;
+            }
+        }
+    }
 
-                leftValue = *tableReg++;
-                g_EngineSoundCurves[bank][row].positions[col] = leftValue;
-                g_EngineSoundCurves[bank][row].values[col] = *tableReg++;
-                col++;
-            } while (col < 9);
-            row++;
-        } while (row < 12);
-        bank++;
-    } while (bank < 2);
+    value = *table++;
+    SetLoadedTableVolumeScale(value);
 
-    tableValue = *tableReg;
-    tableReg++;
-    bank = 0;
-    SetLoadedTableVolumeScale(tableValue);
+    for (i = 0; i < 2; i++) {
+        for (j = 0; j < 6; j++) {
+            value = *table++;
+            SetSoundToneTableEntry(j, i, value);
+        }
+    }
 
-    do {
-        row = 0;
-        do {
-            s32 rowArg;
-
-            tableValue = *tableReg;
-            tableReg++;
-            rowArg = row;
-            row++;
-            SetSoundToneTableEntry(rowArg, bank, tableValue);
-        } while (row < 6);
-        bank++;
-    } while (bank < 2);
-
-    step = *tableReg;
-    leftPtr = &g_EngineSoundState.maxRpm;
-    *leftPtr = step;
-    step--;
-    adjustedStep = step;
-    if (adjustedStep >= 0x27FF) {
-        *leftPtr = 0x2800;
+    g_EngineSoundState.maxRpm = *table;
+    if (g_EngineSoundState.maxRpm < 1 || g_EngineSoundState.maxRpm >= 0x2800) {
+        g_EngineSoundState.maxRpm = 0x2800;
     }
 }
 
@@ -141,33 +99,12 @@ void SetReverbDepth(s32 left, s32 right) {
 }
 
 void SetReverbPreset(s32 type, s32 left, s32 right) {
-    s32 tempLeft;
-    s32 tempRight;
-    u32 presetIndex;
-
-    if (left >= 0) {
-        tempLeft = left;
-        if (tempLeft >= 0x80) {
-            tempLeft = 0x7F;
-        }
-    } else {
-        tempLeft = 0;
-    }
-
-    if ((left = tempLeft, right) >= 0) {
-        tempRight = right;
-        if (tempRight >= 0x80) {
-            tempRight = 0x7F;
-        }
-    } else {
-        tempRight = 0;
-    }
-    right = tempRight;
+    left = left < 0 ? 0 : left > 0x7F ? 0x7F : left;
+    right = right < 0 ? 0 : right > 0x7F ? 0x7F : right;
 
     SsUtReverbOff();
 
-    presetIndex = type - 1;
-    if (presetIndex < 9) {
+    if (type > 0 && type < 10) {
         g_ReverbType = type;
         g_ReverbDepthL = left;
         g_ReverbDepthR = right;
@@ -182,15 +119,7 @@ void SetReverbPreset(s32 type, s32 left, s32 right) {
 }
 
 void PlaySoundSlotVoice(s32 slot, s32 tone, s32 vabSlot) {
-    s16 (*table)[2];
-    s16 *row;
-    s16 *entry;
-    ShortPointer entryAddress;
+    s32 program = g_SoundSlotTone[slot][tone];
 
-    table = g_SoundSlotTone;
-    row = table[slot];
-    entryAddress.pointer = row;
-    entryAddress.value = tone * sizeof(*entry) + entryAddress.value;
-    entry = entryAddress.pointer;
-    SsUtKeyOnV((s16)(slot + 0xE), g_SoundScale.vabIds[(s16)vabSlot], *entry, 0, 0x3C, 0, 0, 0);
+    SsUtKeyOnV((s16)(slot + 0xE), g_SoundScale.vabIds[(s16)vabSlot], program, 0, 0x3C, 0, 0, 0);
 }

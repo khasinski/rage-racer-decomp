@@ -22,23 +22,36 @@ void ResetProgressSlot(CarEntry *slot, GameRaceProgress *progress) {
 
     progress->carIndex = 3;
     progress->course = 0;
+#if !defined(VERSION_DEMO)
     progress->classIndex = 0;
     progress->maxClassReached = -1;
+#else
+    progress->classIndex = 2;
+    progress->maxClassReached = 2;
+#endif
     progress->money.value = 0;
 }
 
 void ResetCourseProgress(s32 mode) {
     CourseProgressState *progress = g_CourseProgress;
 
+#if defined(VERSION_PAL) || defined(VERSION_USA)
     progress->retriesRemaining = 5;
+#elif defined(VERSION_JAPAN)
+    /* The Japanese 1.0 release starts a series with three retries. */
+    progress->retriesRemaining = 3;
+#else
+    progress->retriesRemaining = 0;
+#endif
     progress->bestPlace[3] = 0;
     progress->bestPlace[2] = 0;
     progress->bestPlace[1] = 0;
     progress->bestPlace[0] = 0;
-
+#if !defined(VERSION_DEMO)
     if (mode < 2) {
         g_CourseProgress->bestPlace[3] = 0xFF;
     }
+#endif
 
     g_CourseProgress->unlockPending = 0;
 }

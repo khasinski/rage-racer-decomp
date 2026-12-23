@@ -2,7 +2,6 @@
 #include "psyq/cd.h"
 #include "psyq/press_internal.h"
 
-
 u_long StFreeRing(u_long *base) {
     long slot;
     long i;
@@ -38,45 +37,22 @@ s32 StClearRingRange(long first, u_long count) {
 }
 
 long StGetNext(StRingEventRecord **addr, StRingEventRecord **header) {
-    StRingEventRecord **out0 = addr;
-    register StRingEventRecord **out1 asm("$8") = header;
-    StRingEventRecord *entry;
-    long old_flag;
+    StRingEventRecord *entry = (StRingEventRecord *)&g_StRingBase[g_StRingSlot];
 
-    entry = (StRingEventRecord *)((g_StRingSlot * 32) + (long)g_StRingBase);
-
-    if ((entry->state & 0xFFFF) == 1) {
-        old_flag = g_StEndFrame;
+    if (entry->state == 1) {
         g_StRingSlot = 0;
-        if (old_flag != 0) {
+        if (g_StEndFrame != 0) {
             entry->state = 0;
         }
-
-        entry = (StRingEventRecord *)((g_StRingSlot * 32) + (long)g_StRingBase);
+        
+        entry = (StRingEventRecord *)&g_StRingBase[g_StRingSlot];
     }
-
-    if ((entry->state & 0xFFFF) == 2) {
-        long track;
-        StRingEventRecord *raw_base;
-        long index;
-        StRingEventRecord *base;
-        long offset;
-
-        /* RAW() keeps this store ahead of the ring globals below -- see
-         * common.h. */
+    if (entry->state == 2) {
         RAW(entry->state) = 4;
-        track = g_StRingSize;
-        raw_base = (StRingEventRecord *)g_StRingBase;
-        index = g_StRingSlot;
-        base = (StRingEventRecord *)((track * 32) + (long)raw_base);
-        offset = index * 63;
-        offset <<= 5;
-        base = (StRingEventRecord *)((long)base + offset);
-        *out0 = base;
-        *out1 = entry;
+        *addr = (StRingEventRecord *)((u_long *)&g_StRingBase[g_StRingSize] + g_StRingSlot * 504);
+        *header = entry;
         return 0;
     }
-
     return 1;
 }
 

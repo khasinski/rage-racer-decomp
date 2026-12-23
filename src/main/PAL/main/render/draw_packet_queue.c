@@ -12,14 +12,11 @@
  * for the primitives that follow, links it into the ordering table and returns
  * the advanced packet cursor. */
 u8 *QueueDrawModePrim(void *ot, u8 *prim, s32 tpage) {
-    RenderBufferAddress cursor;
-    u8 *pkt;
+    DrawPacket *packet = (DrawPacket *)prim;
 
-    cursor.bytes = prim;
-    SetDrawMode(cursor.drawPacket, 0, 1, (u16)tpage, g_DrawModeEnv);
-    pkt = prim;
+    SetDrawMode(packet, 0, 1, (u16)tpage, g_DrawModeEnv);
     prim += sizeof(DrawPacket);
-    AddPrim(ot, pkt);
+    AddPrim(ot, packet);
     return prim;
 }
 
@@ -37,14 +34,12 @@ u8 *GameQueueShadedTexturedRect(ot, prim, x, y, w, h, u, v, clutIndex, tpage, in
     u8 intensity;
 {
     POLY_FT4 *packet;
-    RenderBufferAddress packetAddress;
     s16 width = w;
     s16 height = h;
     u8 u0 = u;
     u8 v0 = v;
 
-    packetAddress.bytes = prim;
-    SetPolyFT4(packetAddress.polyFT4);
+    SetPolyFT4(prim);
     if (width < 0) {
         width += 1;
         u0 -= width;
@@ -54,16 +49,15 @@ u8 *GameQueueShadedTexturedRect(ot, prim, x, y, w, h, u, v, clutIndex, tpage, in
         v0 -= height;
     }
 
-    packetAddress.bytes = prim;
-    packet = packetAddress.polyFT4;
-    (packet->x0 = x,
-     packet->y0 = y,
-     packet->x1 = x + (width < 0 ? -width : width),
-     packet->y1 = y,
-     packet->x2 = x,
-     packet->y2 = y + (height < 0 ? -height : height),
-     packet->x3 = x + (width < 0 ? -width : width),
-     packet->y3 = y + (height < 0 ? -height : height));
+    packet = (POLY_FT4 *)prim;
+    packet->x0 = x;
+     packet->y0 = y;
+    packet->x1 = x + (width < 0 ? -width : width);
+    packet->y1 = y;
+    packet->x2 = x;
+    packet->y2 = y + (height < 0 ? -height : height);
+    packet->x3 = x + (width < 0 ? -width : width);
+    packet->y3 = y + (height < 0 ? -height : height);
     packet->u0 = u0;
     packet->v0 = v0;
     packet->u1 = u0 + width;
@@ -97,16 +91,13 @@ u8 *GameQueueTexturedRect(ot, prim, x, y, w, h, u, v, uSpan, vSpan, clutIndex, t
     u16 tpage;
 {
     POLY_FT4 *packet;
-    RenderBufferAddress packetAddress;
     s16 width = w;
     s16 height = h;
     u8 u0 = u;
     u8 v0 = v;
 
-    packetAddress.bytes = prim;
-    SetPolyFT4(packetAddress.polyFT4);
-    packetAddress.bytes = prim;
-    SetShadeTex(packetAddress.polyFT4, 1);
+    SetPolyFT4(prim);
+    SetShadeTex(prim, 1);
 
     if (width < 0) {
         u0 -= width + 1;
@@ -115,16 +106,15 @@ u8 *GameQueueTexturedRect(ot, prim, x, y, w, h, u, v, uSpan, vSpan, clutIndex, t
         v0 -= height + 1;
     }
 
-    packetAddress.bytes = prim;
-    packet = packetAddress.polyFT4;
-    (packet->x0 = x,
-     packet->y0 = y,
-     packet->x1 = x + (width < 0 ? -width : width),
-     packet->y1 = y,
-     packet->x2 = x,
-     packet->y2 = y + (height < 0 ? -height : height),
-     packet->x3 = x + (width < 0 ? -width : width),
-     packet->y3 = y + (height < 0 ? -height : height));
+    packet = (POLY_FT4 *)prim;
+    packet->x0 = x;
+     packet->y0 = y;
+    packet->x1 = x + (width < 0 ? -width : width);
+    packet->y1 = y;
+    packet->x2 = x;
+    packet->y2 = y + (height < 0 ? -height : height);
+    packet->x3 = x + (width < 0 ? -width : width);
+    packet->y3 = y + (height < 0 ? -height : height);
     packet->u0 = u0;
     packet->v0 = v0;
     packet->u1 = u0 + uSpan;
@@ -143,14 +133,9 @@ u8 *GameQueueTexturedRect(ot, prim, x, y, w, h, u, v, uSpan, vSpan, clutIndex, t
 /* Fills a DR_MODE packet in place; unlike QueueDrawModePrim it neither
  * links the packet nor advances the scratchpad cursor. No callers in retail. */
 void SetDrawModePacket(u8 *prim, s32 tpage) {
-    RenderBufferAddress cursor;
-
-    cursor.bytes = prim;
-    SetDrawMode(cursor.drawPacket, 0, 1, tpage, g_DrawModeEnv);
+    SetDrawMode((DrawPacket *)prim, 0, 1, tpage, g_DrawModeEnv);
 }
 
-/* World position in full-precision components; the camera keeps one of these
- * in the scratchpad at 0x1F800008. */
 /* The per-frame scratchpad block: camera position at +8, view matrix at +0x28. */
 #define SCRATCH_CAMERA_POS (&SCRATCH_VIEW_STATE->position.vector)
 #define SCRATCH_VIEW_MATRIX (SCRATCH_VIEW_MATRIX_GTE)
