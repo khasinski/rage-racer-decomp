@@ -195,6 +195,8 @@ void DrawCarSpecGraph(s32 step, u32 tireGrade) {
     s32 revealed[4];
     CarSpecGraphColors colors = g_CarSpecGraphColors;
     void *ot;
+    s32 lightAmount;
+    s32 darkAmount;
     u16 markerClut;
     u8 baseR;
     u8 baseG;
@@ -244,6 +246,8 @@ void DrawCarSpecGraph(s32 step, u32 tireGrade) {
 
     ot = SCRATCH_OT_BASE_AS(u32) + 3;
     markerClut = 0x26C;
+    lightAmount = 0x40;
+    darkAmount = 0x40;
 
     if (g_CarSpecBars[0] < g_CarModelAsset->performanceRatings[0] && g_CarSpecBars[0] < 0x60) {
         g_CarSpecBars[0]++;
@@ -383,10 +387,8 @@ void DrawCarSpecGraph(s32 step, u32 tireGrade) {
         s32 baseY, baseX;
 
         i = 0;
-        lightAdjustment = 0x40;
-        darkAdjustment = 0x40;
-        asm("" : "=r"(lightAdjustment) : "0"(0x40));
-        asm("" : "=r"(darkAdjustment) : "0"(lightAdjustment));
+        lightAdjustment = lightAmount;
+        darkAdjustment = darkAmount;
         baseY = 0x144;
         baseX = 0x66;
         offset = 0;

@@ -111,8 +111,9 @@ void SpuVmKeyOnCore(u_char voice, u_short volumeLeft, u_short volumeRight, u_sho
 void SpuVmKeyOnWithVol(long note, long fine, long left, long right);
 void SpuVmClearFinishedVoices(void);
 void SpuVmKeyOnWithDefaultVol(long note, long fine);
-long SpuVmApplyPitchBendToVoice(long voice, long note, long vab_id, long program, long bend);
-long SpuVmApplyPitchBendByTone(long note, long vab_id, long program, long bend);
+/* Old-style definitions, as in the library: the callers promote. */
+short SpuVmApplyPitchBendToVoice();
+long SpuVmApplyPitchBendByTone();
 void SsUtFlush(void);
 long SpuVmSeKeyOn(long seq, long vab_id, long program, long tone, long volume, long pan);
 long SpuVmSeKeyOff(short seq_sep, short vab_id, short program, u_short note);

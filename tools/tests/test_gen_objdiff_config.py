@@ -92,9 +92,13 @@ class ConfigTest(unittest.TestCase):
         self.assertIn('source_data',
                       written["units"][0]["metadata"]["progress_categories"])
 
-    def test_historical_assembly_comment_does_not_hide_c(self):
-        self.assertEqual(source_form('src/main/PAL/main/render/matrix_apply.c.o'),
+    def test_pins_and_barriers_are_inline_assembly(self):
+        self.assertEqual(source_form('src/main/PAL/lib/libgpu/image_transfer.c.o'),
                          'source_inline')
+
+    def test_c_without_assembly_is_plain_c(self):
+        self.assertEqual(source_form('src/main/PAL/main/render/matrix_apply.c.o'),
+                         'source_c')
 
     def test_c_arrays_of_opcodes_are_retained_assembly(self):
         self.assertEqual(source_form('src/main/PAL/lib/libapi/new_card_stub.c.o'),

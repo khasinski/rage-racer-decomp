@@ -75,5 +75,4 @@ void SsUtFlush(void) {
     g_SndKeyOffHigh = 0;
     g_SndKeyOnLow = 0;
     g_SndKeyOnHigh = 0;
-    asm(".globl func_80076060\nfunc_80076060 = SsUtFlush + 0xbc");
 }

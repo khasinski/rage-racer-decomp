@@ -164,7 +164,6 @@ void SpuVmAutoPanTick(long voiceArg) {
     short registerOffset;
     long scaledMasterVolume;
 
-    asm(".globl func_80075420\nfunc_80075420 = SpuVmAutoPanTick + 0x54");
     voice = voiceArg;
     registerOffset = voice * 8;
     if (g_SndVoiceState[voice].pan_counter != 0) {

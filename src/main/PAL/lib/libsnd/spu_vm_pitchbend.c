@@ -1,11 +1,18 @@
 #include <sys/types.h>
 #include "common.h"
 #include "psyq/snd.h"
-
-#define SND_VOICE_COUNT_QUALIFIER volatile
 #include "psyq/snd_internal.h"
 
-long SpuVmApplyPitchBendToVoice(long voice, long note, long vab_id, long program, long bend) {
+/*
+ * Bends one voice if it is the one playing this note's sequence, bank and
+ * program; returns whether it was.
+ *
+ * MATCHING: the register pins are not Sony's. Written plainly the function
+ * comes out the same but for which registers the voice and the bend sit in.
+ */
+short SpuVmApplyPitchBendToVoice(voice, seq_sep, vab_id, program, bend)
+    long voice, seq_sep, vab_id, program, bend;
+{
     register long raw asm("$10") = voice;
     register long value asm("$2") = 0xFFC0;
     long a4;
@@ -24,7 +31,7 @@ long SpuVmApplyPitchBendToVoice(long voice, long note, long vab_id, long program
     t1 = bend + value;
     off = ((((i * 3) * 4) + i) * 4);
 
-    if (*(short *)&((u_char *)g_SndVoiceState + 14)[off] == (short)note &&
+    if (*(short *)&((u_char *)g_SndVoiceState + 14)[off] == (short)seq_sep &&
         *(short *)&((u_char *)g_SndVoiceState + 22)[off] == (short)vab_id &&
         *(short *)&((u_char *)g_SndVoiceState + 18)[off] == (short)program) {
 
@@ -63,44 +70,18 @@ long SpuVmApplyPitchBendToVoice(long voice, long note, long vab_id, long program
     return 0;
 }
 
+/* Bends every voice the sequence is playing `program` on; returns how many. */
+long SpuVmApplyPitchBendByTone(seq_sep, vab_id, program, bend)
+    short seq_sep, vab_id, program;
+    u_short bend;
+{
+    short voice;
+    long bent = 0;
 
-long SpuVmApplyPitchBendByTone(long note, long vab_id, long program, long bend) {
-    long voice;
-    long x;
-    long y;
-    long extra;
-    long i;
-    long sum;
-    long bound;
-    register long tmp asm("$2");
-    long call_x;
-    long call_y;
-
-    voice = note;
-    tmp = vab_id;
-    call_x = (short)tmp;
-    call_y = (short)program;
-    x = tmp;
-    y = program;
-    extra = bend;
-
-    SpuVmVSetUp(call_x, call_y);
-    i = 0;
-    sum = 0;
-    bound = g_SndVoiceCount;
-    __asm__ volatile("");
-    tmp = voice;
-    g_SndCurrentSeqSep = tmp;
-
-    if ((short)i < bound) {
-        voice <<= 16;
-        do {
-            sum += (short)SpuVmApplyPitchBendToVoice((short)i, (short)(voice >> 16), (short)x, (short)y, (u_short)extra);
-            tmp = i + 1;
-            i = tmp;
-            __asm__("" : "=r"(i) : "0"(i));
-        } while ((short)tmp < (bound = g_SndVoiceCount));
+    SpuVmVSetUp(vab_id, program);
+    g_SndCurrentSeqSep = seq_sep;
+    for (voice = 0; voice < g_SndVoiceCount; voice++) {
+        bent += SpuVmApplyPitchBendToVoice(voice, seq_sep, vab_id, program, bend);
     }
-
-    return sum;
+    return bent;
 }

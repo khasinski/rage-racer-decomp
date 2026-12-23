@@ -356,56 +356,27 @@ void UpdateMainMenuExit(void) {
 
 
 void UpdateTitleAttract(void) {
-    s32 alpha;
-    void *base;
-    s32 color;
-    s32 h88;
-    register RenderBufferAddress scratch asm("$22");
-    s32 hF0;
-    s32 clut0;
+    u8 *ot;
     void *next;
-    s32 tmp;
-    s32 clamped;
-    s32 x28;
-    s32 yA0;
+    s32 clut;
+    s32 alpha;
 
-    tmp = g_MainMenuSlide;
-    tmp <<= 1;
-    clamped = 0x7F;
-    alpha = clamped - tmp;
-    if (alpha >= 0x30) {
-        clamped = alpha;
-        if (clamped >= 0x80) {
-            clamped = 0x7F;
-        }
-    } else {
-        clamped = 0x30;
-    }
-    alpha = clamped;
+    alpha = 0x7F - g_MainMenuSlide * 2;
+    alpha = alpha >= 0x30 ? (alpha >= 0x80 ? 0x7F : alpha) : 0x30;
 
-    x28 = 0x28;
-    yA0 = 0xA0;
-    asm("" : "=r"(x28), "=r"(yA0) : "0"(x28), "1"(yA0)); /* Match note: materialize first-call argument registers before the stack-arg temp. */
-    color = 0x7E00;
-    scratch.value = SCRATCHPAD_ADDR;
-    hF0 = 0xF0;
-    asm("" : "=r"(scratch.value), "=r"(hF0) : "0"(scratch.value), "1"(hF0)); /* Match note: keep scratchpad base and 0xf0 materialized before the first stack-arg temp. */
-    tmp = 0x18;
-    next = *scratch.pointerLink;
-    h88 = 0x88;
-    clut0 = 0x7DC0;
+    ot = g_DrawBuffer + 0xD0;
+    next = SCRATCH_PRIM_CURSOR_AS(void);
+    next = GameQueueShadedSprite(ot, next, 0x28, 0xA0, 0xF0, 0x18, 0, 0x88, 0x7DC0, alpha);
+    next = GameQueueShadedSprite(ot, next, 0x20, 0xB8, 0x100, 0x10, 0, 0xF0, 0x7DC1, alpha);
+    next = GameQueueShadedSprite(ot, next, 0x11A, 0xAF, 0xC, 8, 0xE0, 0xB0, 0x7DC0, alpha);
+    next = QueueDrawModePrim(ot, next, 0x19);
 
-    next = GameQueueShadedSprite(base = g_DrawBuffer + 0xD0, next, x28, yA0, hF0, tmp, 0, h88, clut0, alpha);
-    next = GameQueueShadedSprite(base, next, 0x20, 0xB8, 0x100, 0x10, 0, hF0, 0x7DC1, alpha);
-    next = GameQueueShadedSprite(base, next, 0x11A, 0xAF, 0xC, 8, 0xE0, 0xB0, clut0, alpha);
-    next = QueueDrawModePrim(base, next, 0x19);
-
+    clut = 0x7E00;
     if (g_ClassWinCount >= 0xB) {
-        color = 0x7D80;
+        clut = 0x7D80;
     }
-
-    next = GameQueueShadedSprite(base, next, 0x34, 0x18, 0x6C, h88, 0, 0, color, alpha);
-    *scratch.pointerLink = GameQueueShadedTexturedRect(base, next, 0xA0, 0x18, -0x6C, h88, 0, 0, color, 0x99, alpha);
+    next = GameQueueShadedSprite(ot, next, 0x34, 0x18, 0x6C, 0x88, 0, 0, clut, alpha);
+    SCRATCH_PRIM_CURSOR_AS(void) = GameQueueShadedTexturedRect(ot, next, 0xA0, 0x18, -0x6C, 0x88, 0, 0, clut, 0x99, alpha);
 }
 
 
