@@ -61,7 +61,6 @@ s32 UpdateLapAndFinish(PlayerCarRuntime *car, s32 grandPrixMode) {
     s32 oldTimer;
     s32 timer;
     PlayerCarRaceState *route;
-    SectorTimeTableAddress sectorAddress;
 
     route = GetPlayerCarRaceState(car);
     if (route->timing.fields.lap > 0) {
@@ -149,15 +148,12 @@ timing_done:
                         s32 *cursor;
                         s32 element;
                         s32 accumulated;
-                        PlayerCarRaceStateAddress routeAddress;
 
                         result = 0;
                         if (count > 0) {
-                            routeAddress.state = route;
-                            cursor = routeAddress.words;
+                            cursor = (s32 *)route;
                             do {
-                                routeAddress.words = cursor;
-                                element = routeAddress.state->timing.fields
+                                element = ((PlayerCarRaceState *)cursor)->timing.fields
                                               .lapTimes.table.milliseconds[0];
                                 accumulated = g_RaceTotalTime;
                                 accumulated += element;
@@ -175,15 +171,9 @@ timing_done:
                 }
                 if (grandPrixMode == 0) {
                     tableOffset = g_CourseIndex * 12 + ReadStableRaceSeries() * 48;
-                    sectorAddress.table = g_BestSectorTimes;
-                    sectorAddress.bytes += tableOffset;
-                    sectorAddress.pointer[0] = g_RefSectorTimes.fields.first;
-                    sectorAddress.pointer = &g_BestSectorTimes[0][0][1];
-                    sectorAddress.bytes += tableOffset;
-                    sectorAddress.pointer[0] = g_RefSectorTime1;
-                    sectorAddress.pointer = &g_BestSectorTimes[0][0][2];
-                    sectorAddress.bytes += tableOffset;
-                    sectorAddress.pointer[0] = g_RefSectorTime2;
+                    *(s32 *)((u8 *)&g_BestSectorTimes[0][0][0] + tableOffset) = g_RefSectorTimes.fields.first;
+                    *(s32 *)((u8 *)&g_BestSectorTimes[0][0][1] + tableOffset) = g_RefSectorTime1;
+                    *(s32 *)((u8 *)&g_BestSectorTimes[0][0][2] + tableOffset) = g_RefSectorTime2;
                 }
                 g_RacePhase = 4;
                 StartCdVolumeFade(8);

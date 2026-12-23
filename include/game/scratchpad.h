@@ -81,11 +81,6 @@ typedef struct ScratchCamera {
     Vec4 angle;
 } ScratchCamera;
 
-typedef union ScratchBlockAddress {
-    s32 *words;
-    Block16 *blocks;
-} ScratchBlockAddress;
-
 
 typedef struct CarTrackScratch {
     s32 arcCenterX;

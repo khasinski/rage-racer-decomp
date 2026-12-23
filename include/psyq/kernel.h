@@ -25,6 +25,13 @@ void waitVSync(long target, long timeoutFrames);
 void ChangeClearRCnt(long clear);
 void ChangeClearInterruptMask(long index, long clear);
 void KernelCallbackSlot3(void);
+
+#ifdef VERSION_DEMO
+/* libetc pad state; only the demo links PadInit and PadRead. */
+extern s32 g_PadMode;
+extern s32 g_PadBuffer;
+#endif
+
 long KernelCallbackSlot2();
 /* BIOS DMA callback installer: spec 0=MDECin 1=MDECout 2=GPU 3=CD-ROM 4=SPU.
  * Was declared ResetCallback here; that was wrong. */

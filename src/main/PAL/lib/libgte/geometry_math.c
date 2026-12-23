@@ -7,7 +7,7 @@
  * SetBackColor..) and the single-command colour/vector ops (LightColor,
  * DpqColor, DpqColor3, Intpl, Square12/0, AverageZ3/4, OuterProduct12/0 =
  * smp_00.o).  Kept as one residual TU: the smp_00.o boundary at 0x80069A88
- * sits under load-bearing `.align 4` padding (func_80069A70/A84) that cannot
+ * sits under load-bearing `.align 4` padding that cannot
  * be split off without disturbing byte-exactness, so smp_00.o is NOT carved
  * out here.
  */
@@ -67,6 +67,8 @@ void Intpl(void *in, s32 ir0, void *out) {
     gte_swc2(22, out);
 }
 
+/* MATCHING: the pin on Square12 and Square0 keeps the result pointer in the
+ * register it arrives in; without it GCC stores through $2. */
 void *Square12(void *in, void *out) {
     register void *p asm("$5") = out;
     gte_ldir(in);

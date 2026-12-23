@@ -1,11 +1,9 @@
 #include "common.h"
+#include "psyq/kernel.h"
 
 /* libetc's pad driver, on top of the kernel's own. */
 
 #define PAD_TYPE_STANDARD 0x20000001
-
-extern s32 g_PadMode;
-extern s32 g_PadBuffer;
 
 s32 PAD_init(s32 a0, s32 *a1);
 void ChangeClearRCntStub(s32 a0);

@@ -154,6 +154,17 @@ void f(void *pointer, s32 value) {
 
         self.assertEqual(counts["union_address_arithmetic"], 2)
 
+    def test_counts_unions_that_hide_a_cast(self):
+        with tempfile.TemporaryDirectory() as directory:
+            Path(directory, "sample.c").write_text(
+                "typedef union CarAddress { Player *player; Car *car; } CarAddress;\n"
+                "typedef union CarWord { s32 value; Car *car; } CarWord;\n"
+                "typedef union SplitWord { s32 value; u16 half; } SplitWord;\n"
+            )
+            counts = count_debt(Path(directory))
+
+        self.assertEqual(counts["address_unions"], 2)
+
     def test_counts_byte_offset_members_in_game_headers(self):
         with tempfile.TemporaryDirectory() as source_directory, tempfile.TemporaryDirectory() as header_directory:
             Path(source_directory, "sample.c").write_text("void f(void) {}\n")

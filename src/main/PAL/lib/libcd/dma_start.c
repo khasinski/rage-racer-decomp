@@ -24,6 +24,7 @@ void CD_dmastart(
     volatile u_long *p;
     u_char *dptr;
     volatile u_long *dp;
+    /* MATCHING: this pin and the ones below are for register choice only. */
     register long bv asm("$4");
 
     i = 0;

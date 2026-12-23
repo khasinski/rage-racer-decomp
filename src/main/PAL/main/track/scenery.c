@@ -39,7 +39,7 @@ void DrawStaticScenery(s32 shifted) {
 void DrawHighClassScenery(void) {
     Matrix rotation;
     Vec4 unused;
-    
+
 
     BuildRotMatrixY(&rotation, g_StaticScenery[1].yaw);
     MulMatrix2(SCRATCH_VIEW_MATRIX_GTE, &rotation);

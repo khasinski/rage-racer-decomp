@@ -16,10 +16,10 @@ void DrawMemoryCardSaveRows(s32 flags, GameSaveHeaderRow *rows) {
     char *text_ptr = text;
     s32 y = 0xD8;
     s32 row_bit = 1;
-    GameSaveHeaderRowAddress row;
-    GameSaveHeaderRowAddress end;
+    GameSaveHeaderRow *row;
+    s32 end;
 
-    row.pointer = rows;
+    row = rows;
 
     do {
         if (flags_reg % 2) {
@@ -28,15 +28,15 @@ void DrawMemoryCardSaveRows(s32 flags, GameSaveHeaderRow *rows) {
             sprintf(text, "%1d /", row_bit);
             DrawLargeText(0x48, y, text, 0x7F, color, color, width, height);
 
-            for (i = 0; i < row.pointer->fields.nameLength; i++) {
-                text_ptr[i] = NAME_CHARSET[row.pointer->fields.name[i]];
+            for (i = 0; i < row->fields.nameLength; i++) {
+                text_ptr[i] = NAME_CHARSET[row->fields.name[i]];
             }
             while (i < 7) {
                 text_ptr[i++] = ' ';
             }
             sprintf(text + 6, " /");
             DrawLargeText(0x68, y, text, 0x7F, color, color, width, height);
-            DrawLargeText(0xB0, y, FormatSaveElapsedTime(text, row.pointer->fields.saveCounter), 0x7F, color, color, width, height);
+            DrawLargeText(0xB0, y, FormatSaveElapsedTime(text, row->fields.saveCounter), 0x7F, color, color, width, height);
         } else if (flags_reg & 0x10000) {
             sprintf(text, "%1d /", row_bit);
             DrawLargeText(0x48, y, text, 0x7F, color, color, width, height);
@@ -63,11 +63,11 @@ void DrawMemoryCardSaveRows(s32 flags, GameSaveHeaderRow *rows) {
         }
 
         row_bit++;
-        row.pointer++;
+        row++;
         y += 0x30;
         flags_reg >>= 1;
-        end.pointer = rows + 3;
-    } while (row.value < end.value);
+        end = (s32)(rows + 3);
+    } while (((s32)row) < end);
 }
 
 void AdjustMenuSelectionHorizontal(s32 *value, s32 min, s32 max) {

@@ -288,7 +288,7 @@ void DrawTeamNameEntry(s32 step, s32 cursorIndex);
 /* The 3D car view behind screens 3, 4, 5, 6, 10, 11, 12: eases
  * g_MenuViewAngle/Offset, then submits the car and the showroom floor. */
 void DrawMenuCarView(void);
-/* Draw and input halves of the logo painter. The canvas D_801E6F2C is a 64x64
+/* Draw and input halves of the logo painter. g_TeamLogoCanvas is a 64x64
  * 4bpp bitmap with its own 16-entry CLUT at g_TeamLogoClut. */
 extern u16 g_TeamLogoClut[16];
 extern TeamLogoCanvas g_TeamLogoCanvas;
@@ -317,11 +317,11 @@ void RotateTeamLogoCw(void);
 
 /*
  * TEAM LOGO editor data, all per-file types.
- *   g_TeamLogoCanvas   D_801E6F2C  2048 bytes = 64x64 4bpp
- *   g_TeamLogoClut     g_TeamLogoClut  16 x u16
- *   g_TeamLogoRect     g_TeamLogoRect  RECT{0x290,0x30,64,16} for the canvas
- *   g_TeamLogoClutRect g_TeamLogoClutRect  RECT{16,480,16,1} for the CLUT
- * g_ClassRecords g_ClassRecords is the 11 x {s16 grade, s16 clears} table.
+ *   g_TeamLogoCanvas    2048 bytes = 64x64 4bpp
+ *   g_TeamLogoClut      16 x u16
+ *   g_TeamLogoRect      RECT{656,48,16,64}, the canvas in VRAM
+ *   g_TeamLogoClutRect  RECT{16,480,16,1}, the CLUT in VRAM
+ * g_ClassRecords is the 11 x {s16 grade, s16 clears} table.
  */
 
 /* Declared identically by 243 translation units before this

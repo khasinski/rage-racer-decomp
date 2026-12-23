@@ -4,10 +4,6 @@
 #include "game/cd_internal.h"
 #include "game/test_mode.h"
 
-typedef union CdTrackRequestAddress {
-    s32 *state;
-    u8 *track;
-} CdTrackRequestAddress;
 #if defined(VERSION_DEMO)
 /* A pre-release test-harness hook: g_TestParam (see main_loop.c) doubles as
  * the CD track-table index here, and track 15 is a sentinel that selects
@@ -17,7 +13,6 @@ typedef union CdTrackRequestAddress {
 #endif
 
 void StepCdTrackRequest(void) {
-    CdTrackRequestAddress requestAddress;
     s32 state;
     s32 status;
     u8 track;
@@ -60,8 +55,7 @@ void StepCdTrackRequest(void) {
         break;
     case 3:
         status = g_CdVolume;
-        requestAddress.state = &g_CdTrackPending;
-        track = (g_CdCurrentTrack = *requestAddress.track);
+        track = (g_CdCurrentTrack = *(u8 *)&g_CdTrackPending);
         g_CdTrackPending = -1;
         g_CdTrackStep = 0;
         SetCdVolume(status);
@@ -101,8 +95,7 @@ void StepCdTrackRequest(void) {
         }
         break;
     case 7:
-        requestAddress.state = &g_CdTrackPending;
-        track = *requestAddress.track;
+        track = *(u8 *)&g_CdTrackPending;
         g_CdTrackPending = -1;
         g_CdTrackStep = 0;
         g_CdCurrentTrack = track;

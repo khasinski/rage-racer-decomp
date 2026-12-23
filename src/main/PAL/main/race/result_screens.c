@@ -16,17 +16,11 @@
 #include "game/player_car_internal.h"
 #include "game/track.h"
 
-typedef union GrandPrixIntroSelection {
-    s16 palette;
-    s16 layout;
-    s16 width;
-    s16 color;
-} GrandPrixIntroSelection;
-
-typedef union GrandPrixIntroAddress {
-    s16 *value;
-    GrandPrixIntroSelection *selection;
-} GrandPrixIntroAddress;
+/* The finishing place, read as a member: as a bare s16 GCC would keep it in a
+ * register across the sprite calls. */
+typedef struct FinishingPlace {
+    s16 value;
+} FinishingPlace;
 
 void DrawSeriesClearedWash(s32 x, s32 y) {
     void *ot;
@@ -153,14 +147,8 @@ void UpdateReplayScene(void) {
         }
     }
 
-    {
-        ReplayCarAddress player;
-        ReplayCarAddress rivals;
-
-        rivals.rivals = g_Cars;
-        player.player = &g_PlayerCar;
-        ApplyReplayFrame(g_ReplayReadCursor, player.state, rivals.state);
-    }
+    ApplyReplayFrame(g_ReplayReadCursor, (ReplayCarState *)&g_PlayerCar,
+                     (ReplayCarState *)g_Cars);
     g_ReplayReadCursor++;
     if (g_ReplayReadCursor == g_ReplayFrameCount) {
         g_ReplayReadCursor = 0;
@@ -276,8 +264,7 @@ void DrawGrandprixIntro(void) {
 
     {
         u8 **scratch;
-        GrandPrixIntroSelection *selection;
-        GrandPrixIntroAddress selectionAddress;
+        FinishingPlace *place;
         u8 *next;
         s32 selectionIndex;
 
@@ -285,8 +272,7 @@ void DrawGrandprixIntro(void) {
         DrawResultScreen();
 
         base = g_DrawBuffer + 0xCC;
-        selectionAddress.value = &g_RacePosition;
-        selection = selectionAddress.selection;
+        place = (FinishingPlace *)&g_RacePosition;
         next = GameQueueSprite(
             base,
             *scratch,
@@ -296,9 +282,9 @@ void DrawGrandprixIntro(void) {
             0x38,
             0xA8,
             0xA8,
-            g_ResultPanelCluts[selection->palette]);
+            g_ResultPanelCluts[place->value]);
 
-        selectionIndex = selection->layout;
+        selectionIndex = place->value;
         selectionIndex -= 1;
         next = GameQueueSprite(
             base,
@@ -307,9 +293,9 @@ void DrawGrandprixIntro(void) {
             0x5C,
             g_ResultPlaceSprites[selectionIndex].y,
             0x1C,
-            g_ResultPlaceSprites[selection->width - 1].width,
+            g_ResultPlaceSprites[place->value - 1].width,
             0xCC,
-            g_ResultPlaceCluts[selection->color]);
+            g_ResultPlaceCluts[place->value]);
         *scratch = next;
     }
 

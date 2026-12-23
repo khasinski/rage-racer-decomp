@@ -139,7 +139,6 @@ pos:
 
 s32 DrawCarSelectScreen(s32 step) {
     u32 *ot = SCRATCH_OT_BASE_AS(u32);
-    OrderingTableAddress otAddress;
     s32 p;
     u32 *buf = ot + 1;
     s32 v;
@@ -148,8 +147,7 @@ s32 DrawCarSelectScreen(s32 step) {
     s32 mode;
     u8 tex;
 
-    otAddress.pointer = ot;
-    p = otAddress.value;
+    p = (s32)ot;
 
     if (step == 0) {
         g_CarSelectFadeAccum = 0;

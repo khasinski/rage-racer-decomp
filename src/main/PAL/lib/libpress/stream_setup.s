@@ -9,8 +9,8 @@
  * reads the CAUSE register, all of which has to happen before anything a
  * compiler emits would be safe. Assembly in the original.
  */
-.global func_8006A018
-func_8006A018:
+.global GtePatchHandlerTail
+GtePatchHandlerTail:
     /* 8006A018 */  addiu      $k0, $zero, 0x100
     /* 8006A01C */  lw         $k0, 0x8($k0)
     /* 8006A020 */  nop

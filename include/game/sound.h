@@ -52,14 +52,6 @@ typedef struct MusicChannel {
 
 typedef char MusicChannelSizeCheck[sizeof(MusicChannel) == 0x18 ? 1 : -1];
 
-typedef union MusicChannelAddress {
-    s32 value;
-    u8 *bytes;
-    s16 *halfwordPointer;
-    s32 *wordPointer;
-    MusicChannel *pointer;
-} MusicChannelAddress;
-
 extern MusicChannel g_MusicChannels[];
 
 /* Effect voice, 4 elements for hardware voices 10..13. SetPitchedSoundCue walks it
@@ -89,29 +81,6 @@ typedef struct EffectVoice {
 } EffectVoice; /* sizeof 0x14 */
 
 typedef char EffectVoiceSizeCheck[sizeof(EffectVoice) == 0x14 ? 1 : -1];
-
-typedef union EffectVoiceAddress {
-    s32 value;
-    u8 *bytes;
-    s32 *wordPointer;
-    s16 *halfwordPointer;
-    EffectVoicePitch *pitchPointer;
-    EffectVoice *pointer;
-} EffectVoiceAddress;
-
-static __inline__ EffectVoicePitch *GetEffectVoicePitchFromState(s32 *state) {
-    EffectVoiceAddress address;
-
-    address.wordPointer = state + 1;
-    return address.pitchPointer;
-}
-
-static __inline__ s16 *GetEffectVoiceHalfwordsFromState(s32 *state) {
-    EffectVoiceAddress address;
-
-    address.wordPointer = state;
-    return address.halfwordPointer;
-}
 
 /* Typed overlay used where retail addresses the contiguous sound state as one
  * object. Its linker symbol aliases the first scalar without allocating BSS. */
@@ -146,14 +115,6 @@ typedef char AudioRuntimeStateSizeCheck[
 extern AudioRuntimeState g_AudioRuntimeState;
 
 extern EffectVoice g_EffectVoices[];
-
-static __inline__ EffectVoice *GetEffectVoiceAtByteOffset(s32 byteOffset) {
-    EffectVoiceAddress address;
-
-    address.pointer = g_EffectVoices;
-    address.bytes += byteOffset;
-    return address.pointer;
-}
 
 /* Scalar control block at 0x6D80. Retail addresses these individually by
  * symbol, never base+index, so they stay independent externs. */

@@ -36,11 +36,6 @@ typedef struct PathSceneryClock {
 typedef char PathSceneryClockSizeCheck[
     sizeof(PathSceneryClock) == 0x8 ? 1 : -1];
 
-typedef union PathSceneryClockAddress {
-    PathSceneryClock *clock;
-    u16 *halfwords;
-} PathSceneryClockAddress;
-
 typedef struct PathSceneryTransform {
     Block16 position;
     SVec rotation;

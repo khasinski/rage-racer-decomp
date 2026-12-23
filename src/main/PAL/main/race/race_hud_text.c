@@ -26,8 +26,8 @@ u8 *QueueDrawAreaPrim(void *ot, DrawPacket *packet, s16 x, s16 y, s32 w, s32 h) 
 }
 
 void BuildTileStrips(void) {
-    RenderBufferAddress *buffers;
-    RenderBufferAddress *strip;
+    TILE **buffers;
+    TILE **strip;
     s32 buffer;
     s32 row;
     s32 column;
@@ -35,8 +35,8 @@ void BuildTileStrips(void) {
     s32 color;
 
     buffers = g_TileStripBuffers;
-    buffers[0].bytes = g_TileStripStorage;
-    g_TileStripBuffers[1].bytes = g_TileStripStorage + 12000;
+    buffers[0] = (TILE *)g_TileStripStorage;
+    g_TileStripBuffers[1] = (TILE *)(g_TileStripStorage + 12000);
     DrawSync(0);
 
     color = 0x20;
@@ -44,16 +44,16 @@ void BuildTileStrips(void) {
         for (row = 0; row < 16; row++) {
             for (column = 0; column < 32; column++) {
                 index = row * 32 + column;
-                SetTile(&strip->tile[index]);
-                strip->tile[index].w = 2;
-                strip->tile[index].h = 1;
-                strip->tile[index].x0 = 0xCD - column * 3;
-                strip->tile[index].y0 = 0x5A + row * 2;
-                strip->tile[index].t.r0 = color;
-                strip->tile[index].t.g0 = color;
-                strip->tile[index].t.b0 = color;
+                SetTile(&(*strip)[index]);
+                (*strip)[index].w = 2;
+                (*strip)[index].h = 1;
+                (*strip)[index].x0 = 0xCD - column * 3;
+                (*strip)[index].y0 = 0x5A + row * 2;
+                (*strip)[index].t.r0 = color;
+                (*strip)[index].t.g0 = color;
+                (*strip)[index].t.b0 = color;
                 if (index > 0) {
-                    AddPrim(&strip->tile[index - 1], &strip->tile[index]);
+                    AddPrim(&(*strip)[index - 1], &(*strip)[index]);
                 }
             }
         }
@@ -105,7 +105,7 @@ void DrawStartCountdown(s32 sceneTimer) {
 
     /* 16 rows of 32 lamps, one bit each; a new pattern spreads out from the
      * middle rows as an inverted band. */
-    tiles = g_TileStripBuffers[g_FrameParity].tile;
+    tiles = g_TileStripBuffers[g_FrameParity];
     row = 0;
     leaving = phase < row;
     blank = g_CountdownDigitPatterns;

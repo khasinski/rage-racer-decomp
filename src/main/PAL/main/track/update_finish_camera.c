@@ -27,8 +27,7 @@ void UpdateFinishCamera(GameRenderObject *obj) {
     s32 angle;
     s32 value;
     s32 zValue;
-    GameCarRuntimeAddress cameraAddress;
-    ScratchBlockAddress viewAddress;
+    s32 *viewAddress;
 
     offset = g_CameraCarTrackPoint;
     if (obj->facingBackwards != 0) {
@@ -67,9 +66,8 @@ void UpdateFinishCamera(GameRenderObject *obj) {
     markerClamp[1] = 0;
     UpdateCarTrackState(&g_CameraCar, g_CameraCarTrackPoint, markerClamp);
 
-    cameraAddress.runtime = &g_CameraCar;
-    viewAddress.words = &view[2];
-    viewAddress.blocks[0] = cameraAddress.blocks[0];
+    viewAddress = &view[2];
+    ((Block16 *)viewAddress)[0] = ((Block16 *)&g_CameraCar)[0];
     view[3] -= 64;
 
     delta[0] = obj->x - view[2];

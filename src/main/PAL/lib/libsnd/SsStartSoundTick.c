@@ -4,7 +4,12 @@
 
 #include "psyq/snd_internal.h"
 
-/* The tick settings as one record; g_SndTickMode is its first member. */
+/*
+ * The tick settings as one record; g_SndTickMode is its first member.
+ * MATCHING: this function only matches with the settings in a struct, and
+ * SsSetTickMode only with separate variables, so this file alone sees them
+ * this way.
+ */
 typedef struct SndTickState {
     long mode;
     long noTick;

@@ -58,15 +58,28 @@
       }
     },
     {
-      "name": "PAL/main/data/main/000800_main.rodata",
-      "target_path": "expected/PAL/build/asm/PAL/main/data/main/000800_main.rodata.s.o",
-      "base_path": "build/PAL/asm/PAL/main/data/main/000800_main.rodata.s.o",
+      "name": "PAL/main/menu/controller_config",
+      "target_path": "expected/PAL/build/src/main/PAL/main/menu/controller_config.c.o",
+      "base_path": "build/PAL/src/main/PAL/main/menu/controller_config.c.o",
       "metadata": {
-        "complete": false,
-        "source_path": "asm/PAL/main/data/main/000800_main.rodata.s",
+        "complete": true,
+        "source_path": "src/main/PAL/main/menu/controller_config.c",
         "progress_categories": [
           "game",
-          "source_data"
+          "source_c"
+        ]
+      }
+    },
+    {
+      "name": "PAL/main/menu/negcon_calibration",
+      "target_path": "expected/PAL/build/src/main/PAL/main/menu/negcon_calibration.c.o",
+      "base_path": "build/PAL/src/main/PAL/main/menu/negcon_calibration.c.o",
+      "metadata": {
+        "complete": true,
+        "source_path": "src/main/PAL/main/menu/negcon_calibration.c",
+        "progress_categories": [
+          "game",
+          "source_c"
         ]
       }
     },
@@ -84,12 +97,12 @@
       }
     },
     {
-      "name": "PAL/main/data/main/001338_main.rodata",
-      "target_path": "expected/PAL/build/asm/PAL/main/data/main/001338_main.rodata.s.o",
-      "base_path": "build/PAL/asm/PAL/main/data/main/001338_main.rodata.s.o",
+      "name": "PAL/main/data/main/001398_main.rodata",
+      "target_path": "expected/PAL/build/asm/PAL/main/data/main/001398_main.rodata.s.o",
+      "base_path": "build/PAL/asm/PAL/main/data/main/001398_main.rodata.s.o",
       "metadata": {
         "complete": false,
-        "source_path": "asm/PAL/main/data/main/001338_main.rodata.s",
+        "source_path": "asm/PAL/main/data/main/001398_main.rodata.s",
         "progress_categories": [
           "game",
           "source_data"
@@ -183,20 +196,85 @@
         "source_path": "src/main/PAL/main/menu/frontend.c",
         "progress_categories": [
           "game",
-          "source_inline"
+          "source_c"
         ]
       }
     },
     {
-      "name": "PAL/main/data/main/001430_main.rodata",
-      "target_path": "expected/PAL/build/asm/PAL/main/data/main/001430_main.rodata.s.o",
-      "base_path": "build/PAL/asm/PAL/main/data/main/001430_main.rodata.s.o",
+      "name": "PAL/main/menu/round_screen",
+      "target_path": "expected/PAL/build/src/main/PAL/main/menu/round_screen.c.o",
+      "base_path": "build/PAL/src/main/PAL/main/menu/round_screen.c.o",
       "metadata": {
-        "complete": false,
-        "source_path": "asm/PAL/main/data/main/001430_main.rodata.s",
+        "complete": true,
+        "source_path": "src/main/PAL/main/menu/round_screen.c",
         "progress_categories": [
           "game",
-          "source_data"
+          "source_c"
+        ]
+      }
+    },
+    {
+      "name": "PAL/main/fmv/fmv_decode",
+      "target_path": "expected/PAL/build/src/main/PAL/main/fmv/fmv_decode.c.o",
+      "base_path": "build/PAL/src/main/PAL/main/fmv/fmv_decode.c.o",
+      "metadata": {
+        "complete": true,
+        "source_path": "src/main/PAL/main/fmv/fmv_decode.c",
+        "progress_categories": [
+          "game",
+          "source_c"
+        ]
+      }
+    },
+    {
+      "name": "PAL/main/fmv/stream_playback",
+      "target_path": "expected/PAL/build/src/main/PAL/main/fmv/stream_playback.c.o",
+      "base_path": "build/PAL/src/main/PAL/main/fmv/stream_playback.c.o",
+      "metadata": {
+        "complete": true,
+        "source_path": "src/main/PAL/main/fmv/stream_playback.c",
+        "progress_categories": [
+          "game",
+          "source_c"
+        ]
+      }
+    },
+    {
+      "name": "PAL/main/race/race_result_data",
+      "target_path": "expected/PAL/build/src/main/PAL/main/race/race_result_data.c.o",
+      "base_path": "build/PAL/src/main/PAL/main/race/race_result_data.c.o",
+      "metadata": {
+        "complete": true,
+        "source_path": "src/main/PAL/main/race/race_result_data.c",
+        "progress_categories": [
+          "game",
+          "source_c"
+        ]
+      }
+    },
+    {
+      "name": "PAL/main/race/result_screens",
+      "target_path": "expected/PAL/build/src/main/PAL/main/race/result_screens.c.o",
+      "base_path": "build/PAL/src/main/PAL/main/race/result_screens.c.o",
+      "metadata": {
+        "complete": true,
+        "source_path": "src/main/PAL/main/race/result_screens.c",
+        "progress_categories": [
+          "game",
+          "source_c"
+        ]
+      }
+    },
+    {
+      "name": "PAL/main/race/class_progress",
+      "target_path": "expected/PAL/build/src/main/PAL/main/race/class_progress.c.o",
+      "base_path": "build/PAL/src/main/PAL/main/race/class_progress.c.o",
+      "metadata": {
+        "complete": true,
+        "source_path": "src/main/PAL/main/race/class_progress.c",
+        "progress_categories": [
+          "game",
+          "source_c"
         ]
       }
     },
@@ -214,15 +292,28 @@
       }
     },
     {
-      "name": "PAL/main/data/main/001668_main.rodata",
-      "target_path": "expected/PAL/build/asm/PAL/main/data/main/001668_main.rodata.s.o",
-      "base_path": "build/PAL/asm/PAL/main/data/main/001668_main.rodata.s.o",
+      "name": "PAL/main/race/race_end_screens",
+      "target_path": "expected/PAL/build/src/main/PAL/main/race/race_end_screens.c.o",
+      "base_path": "build/PAL/src/main/PAL/main/race/race_end_screens.c.o",
       "metadata": {
-        "complete": false,
-        "source_path": "asm/PAL/main/data/main/001668_main.rodata.s",
+        "complete": true,
+        "source_path": "src/main/PAL/main/race/race_end_screens.c",
         "progress_categories": [
           "game",
-          "source_data"
+          "source_c"
+        ]
+      }
+    },
+    {
+      "name": "PAL/main/race/records",
+      "target_path": "expected/PAL/build/src/main/PAL/main/race/records.c.o",
+      "base_path": "build/PAL/src/main/PAL/main/race/records.c.o",
+      "metadata": {
+        "complete": true,
+        "source_path": "src/main/PAL/main/race/records.c",
+        "progress_categories": [
+          "game",
+          "source_c"
         ]
       }
     },
@@ -235,7 +326,7 @@
         "source_path": "src/main/PAL/main/race/record_entry.c",
         "progress_categories": [
           "game",
-          "source_inline"
+          "source_c"
         ]
       }
     },
@@ -248,17 +339,69 @@
         "source_path": "src/main/PAL/main/menu/option_menu.c",
         "progress_categories": [
           "game",
-          "source_inline"
+          "source_c"
         ]
       }
     },
     {
-      "name": "PAL/main/data/main/001810_main.rodata",
-      "target_path": "expected/PAL/build/asm/PAL/main/data/main/001810_main.rodata.s.o",
-      "base_path": "build/PAL/asm/PAL/main/data/main/001810_main.rodata.s.o",
+      "name": "PAL/main/race/prologue_data",
+      "target_path": "expected/PAL/build/src/main/PAL/main/race/prologue_data.c.o",
+      "base_path": "build/PAL/src/main/PAL/main/race/prologue_data.c.o",
+      "metadata": {
+        "complete": true,
+        "source_path": "src/main/PAL/main/race/prologue_data.c",
+        "progress_categories": [
+          "game",
+          "source_c"
+        ]
+      }
+    },
+    {
+      "name": "PAL/lib/libcd/read_callbacks",
+      "target_path": "expected/PAL/build/src/main/PAL/lib/libcd/read_callbacks.c.o",
+      "base_path": "build/PAL/src/main/PAL/lib/libcd/read_callbacks.c.o",
+      "metadata": {
+        "complete": true,
+        "source_path": "src/main/PAL/lib/libcd/read_callbacks.c",
+        "progress_categories": [
+          "psyq",
+          "source_c"
+        ]
+      }
+    },
+    {
+      "name": "PAL/main/save/memory_card_message_data",
+      "target_path": "expected/PAL/build/src/main/PAL/main/save/memory_card_message_data.c.o",
+      "base_path": "build/PAL/src/main/PAL/main/save/memory_card_message_data.c.o",
+      "metadata": {
+        "complete": true,
+        "source_path": "src/main/PAL/main/save/memory_card_message_data.c",
+        "progress_categories": [
+          "game",
+          "source_c"
+        ]
+      }
+    },
+    {
+      "name": "PAL/main/car/car_orientation",
+      "target_path": "expected/PAL/build/src/main/PAL/main/car/car_orientation.c.o",
+      "base_path": "build/PAL/src/main/PAL/main/car/car_orientation.c.o",
+      "metadata": {
+        "complete": true,
+        "source_path": "src/main/PAL/main/car/car_orientation.c",
+        "progress_categories": [
+          "game",
+          "source_c"
+        ]
+      }
+    },
+    {
+      "name": "PAL/main/data/main/001C14_main.rodata",
+      "target_path": "expected/PAL/build/asm/PAL/main/data/main/001C14_main.rodata.s.o",
+      "base_path": "build/PAL/asm/PAL/main/data/main/001C14_main.rodata.s.o",
       "metadata": {
         "complete": false,
-        "source_path": "asm/PAL/main/data/main/001810_main.rodata.s",
+        "source_path": "asm/PAL/main/data/main/001C14_main.rodata.s",
         "progress_categories": [
           "game",
           "source_data"
@@ -279,15 +422,67 @@
       }
     },
     {
-      "name": "PAL/main/data/main/001C38_main.rodata",
-      "target_path": "expected/PAL/build/asm/PAL/main/data/main/001C38_main.rodata.s.o",
-      "base_path": "build/PAL/asm/PAL/main/data/main/001C38_main.rodata.s.o",
+      "name": "PAL/main/asset/race_data_installation",
+      "target_path": "expected/PAL/build/src/main/PAL/main/asset/race_data_installation.c.o",
+      "base_path": "build/PAL/src/main/PAL/main/asset/race_data_installation.c.o",
       "metadata": {
-        "complete": false,
-        "source_path": "asm/PAL/main/data/main/001C38_main.rodata.s",
+        "complete": true,
+        "source_path": "src/main/PAL/main/asset/race_data_installation.c",
         "progress_categories": [
           "game",
-          "source_data"
+          "source_c"
+        ]
+      }
+    },
+    {
+      "name": "PAL/main/audio/sound_initialization",
+      "target_path": "expected/PAL/build/src/main/PAL/main/audio/sound_initialization.c.o",
+      "base_path": "build/PAL/src/main/PAL/main/audio/sound_initialization.c.o",
+      "metadata": {
+        "complete": true,
+        "source_path": "src/main/PAL/main/audio/sound_initialization.c",
+        "progress_categories": [
+          "game",
+          "source_c"
+        ]
+      }
+    },
+    {
+      "name": "PAL/main/race/replay_cars",
+      "target_path": "expected/PAL/build/src/main/PAL/main/race/replay_cars.c.o",
+      "base_path": "build/PAL/src/main/PAL/main/race/replay_cars.c.o",
+      "metadata": {
+        "complete": true,
+        "source_path": "src/main/PAL/main/race/replay_cars.c",
+        "progress_categories": [
+          "game",
+          "source_c"
+        ]
+      }
+    },
+    {
+      "name": "PAL/main/race/race_scene",
+      "target_path": "expected/PAL/build/src/main/PAL/main/race/race_scene.c.o",
+      "base_path": "build/PAL/src/main/PAL/main/race/race_scene.c.o",
+      "metadata": {
+        "complete": true,
+        "source_path": "src/main/PAL/main/race/race_scene.c",
+        "progress_categories": [
+          "game",
+          "source_c"
+        ]
+      }
+    },
+    {
+      "name": "PAL/main/race/race_runtime",
+      "target_path": "expected/PAL/build/src/main/PAL/main/race/race_runtime.c.o",
+      "base_path": "build/PAL/src/main/PAL/main/race/race_runtime.c.o",
+      "metadata": {
+        "complete": true,
+        "source_path": "src/main/PAL/main/race/race_runtime.c",
+        "progress_categories": [
+          "game",
+          "source_c"
         ]
       }
     },
@@ -300,7 +495,7 @@
         "source_path": "src/main/PAL/main/car/car_ai.c",
         "progress_categories": [
           "game",
-          "source_inline"
+          "source_c"
         ]
       }
     },
@@ -313,7 +508,7 @@
         "source_path": "src/main/PAL/main/track/draw_scripted_scenery.c",
         "progress_categories": [
           "game",
-          "source_inline"
+          "source_c"
         ]
       }
     },
@@ -326,20 +521,20 @@
         "source_path": "src/main/PAL/main/track/zone_ambience.c",
         "progress_categories": [
           "game",
-          "source_inline"
+          "source_c"
         ]
       }
     },
     {
-      "name": "PAL/main/data/main/001CD4_main.rodata",
-      "target_path": "expected/PAL/build/asm/PAL/main/data/main/001CD4_main.rodata.s.o",
-      "base_path": "build/PAL/asm/PAL/main/data/main/001CD4_main.rodata.s.o",
+      "name": "PAL/main/cd/cd_audio_data",
+      "target_path": "expected/PAL/build/src/main/PAL/main/cd/cd_audio_data.c.o",
+      "base_path": "build/PAL/src/main/PAL/main/cd/cd_audio_data.c.o",
       "metadata": {
-        "complete": false,
-        "source_path": "asm/PAL/main/data/main/001CD4_main.rodata.s",
+        "complete": true,
+        "source_path": "src/main/PAL/main/cd/cd_audio_data.c",
         "progress_categories": [
           "game",
-          "source_data"
+          "source_c"
         ]
       }
     },
@@ -404,7 +599,7 @@
         "source_path": "src/main/PAL/main/render/text_drawing.c",
         "progress_categories": [
           "game",
-          "source_inline"
+          "source_c"
         ]
       }
     },
@@ -430,7 +625,7 @@
         "source_path": "src/main/PAL/main/render/scripted_draw.c",
         "progress_categories": [
           "game",
-          "source_inline"
+          "source_c"
         ]
       }
     },
@@ -443,17 +638,30 @@
         "source_path": "src/main/PAL/main/menu/car_spec_panel.c",
         "progress_categories": [
           "game",
-          "source_inline"
+          "source_c"
         ]
       }
     },
     {
-      "name": "PAL/main/data/main/002098_main.rodata",
-      "target_path": "expected/PAL/build/asm/PAL/main/data/main/002098_main.rodata.s.o",
-      "base_path": "build/PAL/asm/PAL/main/data/main/002098_main.rodata.s.o",
+      "name": "PAL/main/menu/menu_visual_effects",
+      "target_path": "expected/PAL/build/src/main/PAL/main/menu/menu_visual_effects.c.o",
+      "base_path": "build/PAL/src/main/PAL/main/menu/menu_visual_effects.c.o",
+      "metadata": {
+        "complete": true,
+        "source_path": "src/main/PAL/main/menu/menu_visual_effects.c",
+        "progress_categories": [
+          "game",
+          "source_c"
+        ]
+      }
+    },
+    {
+      "name": "PAL/main/data/main/002130_main.rodata",
+      "target_path": "expected/PAL/build/asm/PAL/main/data/main/002130_main.rodata.s.o",
+      "base_path": "build/PAL/asm/PAL/main/data/main/002130_main.rodata.s.o",
       "metadata": {
         "complete": false,
-        "source_path": "asm/PAL/main/data/main/002098_main.rodata.s",
+        "source_path": "asm/PAL/main/data/main/002130_main.rodata.s",
         "progress_categories": [
           "game",
           "source_data"
@@ -469,17 +677,30 @@
         "source_path": "src/main/PAL/main/menu/draw_ranking_table.c",
         "progress_categories": [
           "game",
-          "source_inline"
+          "source_c"
         ]
       }
     },
     {
-      "name": "PAL/main/data/main/0021A0_main.rodata",
-      "target_path": "expected/PAL/build/asm/PAL/main/data/main/0021A0_main.rodata.s.o",
-      "base_path": "build/PAL/asm/PAL/main/data/main/0021A0_main.rodata.s.o",
+      "name": "PAL/main/menu/draw_paint_color_palette",
+      "target_path": "expected/PAL/build/src/main/PAL/main/menu/draw_paint_color_palette.c.o",
+      "base_path": "build/PAL/src/main/PAL/main/menu/draw_paint_color_palette.c.o",
+      "metadata": {
+        "complete": true,
+        "source_path": "src/main/PAL/main/menu/draw_paint_color_palette.c",
+        "progress_categories": [
+          "game",
+          "source_c"
+        ]
+      }
+    },
+    {
+      "name": "PAL/main/data/main/0021D8_main.rodata",
+      "target_path": "expected/PAL/build/asm/PAL/main/data/main/0021D8_main.rodata.s.o",
+      "base_path": "build/PAL/asm/PAL/main/data/main/0021D8_main.rodata.s.o",
       "metadata": {
         "complete": false,
-        "source_path": "asm/PAL/main/data/main/0021A0_main.rodata.s",
+        "source_path": "asm/PAL/main/data/main/0021D8_main.rodata.s",
         "progress_categories": [
           "game",
           "source_data"
@@ -500,15 +721,15 @@
       }
     },
     {
-      "name": "PAL/main/data/main/002248_main.rodata",
-      "target_path": "expected/PAL/build/asm/PAL/main/data/main/002248_main.rodata.s.o",
-      "base_path": "build/PAL/asm/PAL/main/data/main/002248_main.rodata.s.o",
+      "name": "PAL/main/menu/menu_mode",
+      "target_path": "expected/PAL/build/src/main/PAL/main/menu/menu_mode.c.o",
+      "base_path": "build/PAL/src/main/PAL/main/menu/menu_mode.c.o",
       "metadata": {
-        "complete": false,
-        "source_path": "asm/PAL/main/data/main/002248_main.rodata.s",
+        "complete": true,
+        "source_path": "src/main/PAL/main/menu/menu_mode.c",
         "progress_categories": [
           "game",
-          "source_data"
+          "source_c"
         ]
       }
     },
@@ -526,15 +747,41 @@
       }
     },
     {
-      "name": "PAL/main/data/main/0022B4_main.rodata",
-      "target_path": "expected/PAL/build/asm/PAL/main/data/main/0022B4_main.rodata.s.o",
-      "base_path": "build/PAL/asm/PAL/main/data/main/0022B4_main.rodata.s.o",
+      "name": "PAL/main/menu/swap_car_model_slot",
+      "target_path": "expected/PAL/build/src/main/PAL/main/menu/swap_car_model_slot.c.o",
+      "base_path": "build/PAL/src/main/PAL/main/menu/swap_car_model_slot.c.o",
       "metadata": {
-        "complete": false,
-        "source_path": "asm/PAL/main/data/main/0022B4_main.rodata.s",
+        "complete": true,
+        "source_path": "src/main/PAL/main/menu/swap_car_model_slot.c",
         "progress_categories": [
           "game",
-          "source_data"
+          "source_c"
+        ]
+      }
+    },
+    {
+      "name": "PAL/main/menu/menu_data",
+      "target_path": "expected/PAL/build/src/main/PAL/main/menu/menu_data.c.o",
+      "base_path": "build/PAL/src/main/PAL/main/menu/menu_data.c.o",
+      "metadata": {
+        "complete": true,
+        "source_path": "src/main/PAL/main/menu/menu_data.c",
+        "progress_categories": [
+          "game",
+          "source_c"
+        ]
+      }
+    },
+    {
+      "name": "PAL/main/menu/draw_car_engine_spec",
+      "target_path": "expected/PAL/build/src/main/PAL/main/menu/draw_car_engine_spec.c.o",
+      "base_path": "build/PAL/src/main/PAL/main/menu/draw_car_engine_spec.c.o",
+      "metadata": {
+        "complete": true,
+        "source_path": "src/main/PAL/main/menu/draw_car_engine_spec.c",
+        "progress_categories": [
+          "game",
+          "source_c"
         ]
       }
     },
@@ -547,20 +794,7 @@
         "source_path": "src/main/PAL/main/menu/course_select.c",
         "progress_categories": [
           "game",
-          "source_inline"
-        ]
-      }
-    },
-    {
-      "name": "PAL/main/data/main/0023A0_main.rodata",
-      "target_path": "expected/PAL/build/asm/PAL/main/data/main/0023A0_main.rodata.s.o",
-      "base_path": "build/PAL/asm/PAL/main/data/main/0023A0_main.rodata.s.o",
-      "metadata": {
-        "complete": false,
-        "source_path": "asm/PAL/main/data/main/0023A0_main.rodata.s",
-        "progress_categories": [
-          "game",
-          "source_data"
+          "source_c"
         ]
       }
     },
@@ -578,15 +812,15 @@
       }
     },
     {
-      "name": "PAL/main/data/main/0023D4_main.rodata",
-      "target_path": "expected/PAL/build/asm/PAL/main/data/main/0023D4_main.rodata.s.o",
-      "base_path": "build/PAL/asm/PAL/main/data/main/0023D4_main.rodata.s.o",
+      "name": "PAL/main/menu/design_mode",
+      "target_path": "expected/PAL/build/src/main/PAL/main/menu/design_mode.c.o",
+      "base_path": "build/PAL/src/main/PAL/main/menu/design_mode.c.o",
       "metadata": {
-        "complete": false,
-        "source_path": "asm/PAL/main/data/main/0023D4_main.rodata.s",
+        "complete": true,
+        "source_path": "src/main/PAL/main/menu/design_mode.c",
         "progress_categories": [
           "game",
-          "source_data"
+          "source_c"
         ]
       }
     },
@@ -604,15 +838,41 @@
       }
     },
     {
-      "name": "PAL/main/data/main/00242C_main.rodata",
-      "target_path": "expected/PAL/build/asm/PAL/main/data/main/00242C_main.rodata.s.o",
-      "base_path": "build/PAL/asm/PAL/main/data/main/00242C_main.rodata.s.o",
+      "name": "PAL/main/audio/audio_tables",
+      "target_path": "expected/PAL/build/src/main/PAL/main/audio/audio_tables.c.o",
+      "base_path": "build/PAL/src/main/PAL/main/audio/audio_tables.c.o",
       "metadata": {
-        "complete": false,
-        "source_path": "asm/PAL/main/data/main/00242C_main.rodata.s",
+        "complete": true,
+        "source_path": "src/main/PAL/main/audio/audio_tables.c",
         "progress_categories": [
           "game",
-          "source_data"
+          "source_c"
+        ]
+      }
+    },
+    {
+      "name": "PAL/main/audio/sound_cues",
+      "target_path": "expected/PAL/build/src/main/PAL/main/audio/sound_cues.c.o",
+      "base_path": "build/PAL/src/main/PAL/main/audio/sound_cues.c.o",
+      "metadata": {
+        "complete": true,
+        "source_path": "src/main/PAL/main/audio/sound_cues.c",
+        "progress_categories": [
+          "game",
+          "source_c"
+        ]
+      }
+    },
+    {
+      "name": "PAL/main/audio/vab_sequence_slots",
+      "target_path": "expected/PAL/build/src/main/PAL/main/audio/vab_sequence_slots.c.o",
+      "base_path": "build/PAL/src/main/PAL/main/audio/vab_sequence_slots.c.o",
+      "metadata": {
+        "complete": true,
+        "source_path": "src/main/PAL/main/audio/vab_sequence_slots.c",
+        "progress_categories": [
+          "game",
+          "source_c"
         ]
       }
     },
@@ -630,15 +890,80 @@
       }
     },
     {
-      "name": "PAL/main/data/main/002FCC_main.rodata",
-      "target_path": "expected/PAL/build/asm/PAL/main/data/main/002FCC_main.rodata.s.o",
-      "base_path": "build/PAL/asm/PAL/main/data/main/002FCC_main.rodata.s.o",
+      "name": "PAL/main/save/memory_card_text",
+      "target_path": "expected/PAL/build/src/main/PAL/main/save/memory_card_text.c.o",
+      "base_path": "build/PAL/src/main/PAL/main/save/memory_card_text.c.o",
       "metadata": {
-        "complete": false,
-        "source_path": "asm/PAL/main/data/main/002FCC_main.rodata.s",
+        "complete": true,
+        "source_path": "src/main/PAL/main/save/memory_card_text.c",
         "progress_categories": [
           "game",
-          "source_data"
+          "source_c"
+        ]
+      }
+    },
+    {
+      "name": "PAL/main/save/save_header",
+      "target_path": "expected/PAL/build/src/main/PAL/main/save/save_header.c.o",
+      "base_path": "build/PAL/src/main/PAL/main/save/save_header.c.o",
+      "metadata": {
+        "complete": true,
+        "source_path": "src/main/PAL/main/save/save_header.c",
+        "progress_categories": [
+          "game",
+          "source_c"
+        ]
+      }
+    },
+    {
+      "name": "PAL/main/save/load_save_state",
+      "target_path": "expected/PAL/build/src/main/PAL/main/save/load_save_state.c.o",
+      "base_path": "build/PAL/src/main/PAL/main/save/load_save_state.c.o",
+      "metadata": {
+        "complete": true,
+        "source_path": "src/main/PAL/main/save/load_save_state.c",
+        "progress_categories": [
+          "game",
+          "source_c"
+        ]
+      }
+    },
+    {
+      "name": "PAL/main/save/memory_card_io",
+      "target_path": "expected/PAL/build/src/main/PAL/main/save/memory_card_io.c.o",
+      "base_path": "build/PAL/src/main/PAL/main/save/memory_card_io.c.o",
+      "metadata": {
+        "complete": true,
+        "source_path": "src/main/PAL/main/save/memory_card_io.c",
+        "progress_categories": [
+          "game",
+          "source_c"
+        ]
+      }
+    },
+    {
+      "name": "PAL/main/save/memory_card_status",
+      "target_path": "expected/PAL/build/src/main/PAL/main/save/memory_card_status.c.o",
+      "base_path": "build/PAL/src/main/PAL/main/save/memory_card_status.c.o",
+      "metadata": {
+        "complete": true,
+        "source_path": "src/main/PAL/main/save/memory_card_status.c",
+        "progress_categories": [
+          "game",
+          "source_c"
+        ]
+      }
+    },
+    {
+      "name": "PAL/main/save/memory_card_menu",
+      "target_path": "expected/PAL/build/src/main/PAL/main/save/memory_card_menu.c.o",
+      "base_path": "build/PAL/src/main/PAL/main/save/memory_card_menu.c.o",
+      "metadata": {
+        "complete": true,
+        "source_path": "src/main/PAL/main/save/memory_card_menu.c",
+        "progress_categories": [
+          "game",
+          "source_c"
         ]
       }
     },
@@ -656,19 +981,6 @@
       }
     },
     {
-      "name": "PAL/main/data/main/0039E4_main.rodata",
-      "target_path": "expected/PAL/build/asm/PAL/main/data/main/0039E4_main.rodata.s.o",
-      "base_path": "build/PAL/asm/PAL/main/data/main/0039E4_main.rodata.s.o",
-      "metadata": {
-        "complete": false,
-        "source_path": "asm/PAL/main/data/main/0039E4_main.rodata.s",
-        "progress_categories": [
-          "game",
-          "source_data"
-        ]
-      }
-    },
-    {
       "name": "PAL/lib/libc/sprintf",
       "target_path": "expected/PAL/build/src/main/PAL/lib/libc/sprintf.c.o",
       "base_path": "build/PAL/src/main/PAL/lib/libc/sprintf.c.o",
@@ -677,30 +989,17 @@
         "source_path": "src/main/PAL/lib/libc/sprintf.c",
         "progress_categories": [
           "psyq",
-          "source_inline"
+          "source_c"
         ]
       }
     },
     {
-      "name": "PAL/main/data/main/003AC0_main.rodata",
-      "target_path": "expected/PAL/build/asm/PAL/main/data/main/003AC0_main.rodata.s.o",
-      "base_path": "build/PAL/asm/PAL/main/data/main/003AC0_main.rodata.s.o",
-      "metadata": {
-        "complete": false,
-        "source_path": "asm/PAL/main/data/main/003AC0_main.rodata.s",
-        "progress_categories": [
-          "game",
-          "source_data"
-        ]
-      }
-    },
-    {
-      "name": "PAL/lib/libcd/interrupt_status",
-      "target_path": "expected/PAL/build/src/main/PAL/lib/libcd/interrupt_status.c.o",
-      "base_path": "build/PAL/src/main/PAL/lib/libcd/interrupt_status.c.o",
+      "name": "PAL/lib/libc/puts",
+      "target_path": "expected/PAL/build/src/main/PAL/lib/libc/puts.c.o",
+      "base_path": "build/PAL/src/main/PAL/lib/libc/puts.c.o",
       "metadata": {
         "complete": true,
-        "source_path": "src/main/PAL/lib/libcd/interrupt_status.c",
+        "source_path": "src/main/PAL/lib/libc/puts.c",
         "progress_categories": [
           "psyq",
           "source_c"
@@ -708,15 +1007,314 @@
       }
     },
     {
-      "name": "PAL/main/data/main/00409C_main.rodata",
-      "target_path": "expected/PAL/build/asm/PAL/main/data/main/00409C_main.rodata.s.o",
-      "base_path": "build/PAL/asm/PAL/main/data/main/00409C_main.rodata.s.o",
+      "name": "PAL/lib/libpress/mdec_runtime",
+      "target_path": "expected/PAL/build/src/main/PAL/lib/libpress/mdec_runtime.c.o",
+      "base_path": "build/PAL/src/main/PAL/lib/libpress/mdec_runtime.c.o",
       "metadata": {
         "complete": false,
-        "source_path": "asm/PAL/main/data/main/00409C_main.rodata.s",
+        "source_path": "src/main/PAL/lib/libpress/mdec_runtime.c",
         "progress_categories": [
-          "game",
-          "source_data"
+          "psyq",
+          "source_assembly"
+        ]
+      }
+    },
+    {
+      "name": "PAL/lib/libgpu/texture_primitives",
+      "target_path": "expected/PAL/build/src/main/PAL/lib/libgpu/texture_primitives.c.o",
+      "base_path": "build/PAL/src/main/PAL/lib/libgpu/texture_primitives.c.o",
+      "metadata": {
+        "complete": true,
+        "source_path": "src/main/PAL/lib/libgpu/texture_primitives.c",
+        "progress_categories": [
+          "psyq",
+          "source_c"
+        ]
+      }
+    },
+    {
+      "name": "PAL/lib/libgpu/primitive_debug",
+      "target_path": "expected/PAL/build/src/main/PAL/lib/libgpu/primitive_debug.c.o",
+      "base_path": "build/PAL/src/main/PAL/lib/libgpu/primitive_debug.c.o",
+      "metadata": {
+        "complete": true,
+        "source_path": "src/main/PAL/lib/libgpu/primitive_debug.c",
+        "progress_categories": [
+          "psyq",
+          "source_c"
+        ]
+      }
+    },
+    {
+      "name": "PAL/lib/libgpu/draw_packets",
+      "target_path": "expected/PAL/build/src/main/PAL/lib/libgpu/draw_packets.c.o",
+      "base_path": "build/PAL/src/main/PAL/lib/libgpu/draw_packets.c.o",
+      "metadata": {
+        "complete": true,
+        "source_path": "src/main/PAL/lib/libgpu/draw_packets.c",
+        "progress_categories": [
+          "psyq",
+          "source_c"
+        ]
+      }
+    },
+    {
+      "name": "PAL/lib/libgpu/gpu_data",
+      "target_path": "expected/PAL/build/src/main/PAL/lib/libgpu/gpu_data.c.o",
+      "base_path": "build/PAL/src/main/PAL/lib/libgpu/gpu_data.c.o",
+      "metadata": {
+        "complete": true,
+        "source_path": "src/main/PAL/lib/libgpu/gpu_data.c",
+        "progress_categories": [
+          "psyq",
+          "source_c"
+        ]
+      }
+    },
+    {
+      "name": "PAL/lib/libgpu/graph_reset",
+      "target_path": "expected/PAL/build/src/main/PAL/lib/libgpu/graph_reset.c.o",
+      "base_path": "build/PAL/src/main/PAL/lib/libgpu/graph_reset.c.o",
+      "metadata": {
+        "complete": true,
+        "source_path": "src/main/PAL/lib/libgpu/graph_reset.c",
+        "progress_categories": [
+          "psyq",
+          "source_c"
+        ]
+      }
+    },
+    {
+      "name": "PAL/lib/libgpu/graph_control",
+      "target_path": "expected/PAL/build/src/main/PAL/lib/libgpu/graph_control.c.o",
+      "base_path": "build/PAL/src/main/PAL/lib/libgpu/graph_control.c.o",
+      "metadata": {
+        "complete": true,
+        "source_path": "src/main/PAL/lib/libgpu/graph_control.c",
+        "progress_categories": [
+          "psyq",
+          "source_c"
+        ]
+      }
+    },
+    {
+      "name": "PAL/lib/libgpu/image_transfer",
+      "target_path": "expected/PAL/build/src/main/PAL/lib/libgpu/image_transfer.c.o",
+      "base_path": "build/PAL/src/main/PAL/lib/libgpu/image_transfer.c.o",
+      "metadata": {
+        "complete": true,
+        "source_path": "src/main/PAL/lib/libgpu/image_transfer.c",
+        "progress_categories": [
+          "psyq",
+          "source_inline"
+        ]
+      }
+    },
+    {
+      "name": "PAL/lib/libgpu/ordering_tables",
+      "target_path": "expected/PAL/build/src/main/PAL/lib/libgpu/ordering_tables.c.o",
+      "base_path": "build/PAL/src/main/PAL/lib/libgpu/ordering_tables.c.o",
+      "metadata": {
+        "complete": true,
+        "source_path": "src/main/PAL/lib/libgpu/ordering_tables.c",
+        "progress_categories": [
+          "psyq",
+          "source_c"
+        ]
+      }
+    },
+    {
+      "name": "PAL/lib/libgpu/display_environment",
+      "target_path": "expected/PAL/build/src/main/PAL/lib/libgpu/display_environment.c.o",
+      "base_path": "build/PAL/src/main/PAL/lib/libgpu/display_environment.c.o",
+      "metadata": {
+        "complete": true,
+        "source_path": "src/main/PAL/lib/libgpu/display_environment.c",
+        "progress_categories": [
+          "psyq",
+          "source_c"
+        ]
+      }
+    },
+    {
+      "name": "PAL/lib/libgpu/gpu_timeout",
+      "target_path": "expected/PAL/build/src/main/PAL/lib/libgpu/gpu_timeout.c.o",
+      "base_path": "build/PAL/src/main/PAL/lib/libgpu/gpu_timeout.c.o",
+      "metadata": {
+        "complete": false,
+        "source_path": "src/main/PAL/lib/libgpu/gpu_timeout.c",
+        "progress_categories": [
+          "psyq",
+          "source_assembly"
+        ]
+      }
+    },
+    {
+      "name": "PAL/lib/libcd/initialization_and_toc",
+      "target_path": "expected/PAL/build/src/main/PAL/lib/libcd/initialization_and_toc.c.o",
+      "base_path": "build/PAL/src/main/PAL/lib/libcd/initialization_and_toc.c.o",
+      "metadata": {
+        "complete": true,
+        "source_path": "src/main/PAL/lib/libcd/initialization_and_toc.c",
+        "progress_categories": [
+          "psyq",
+          "source_inline"
+        ]
+      }
+    },
+    {
+      "name": "PAL/lib/libcd/callbacks_and_sync",
+      "target_path": "expected/PAL/build/src/main/PAL/lib/libcd/callbacks_and_sync.c.o",
+      "base_path": "build/PAL/src/main/PAL/lib/libcd/callbacks_and_sync.c.o",
+      "metadata": {
+        "complete": true,
+        "source_path": "src/main/PAL/lib/libcd/callbacks_and_sync.c",
+        "progress_categories": [
+          "psyq",
+          "source_c"
+        ]
+      }
+    },
+    {
+      "name": "PAL/lib/libcd/bios",
+      "target_path": "expected/PAL/build/src/main/PAL/lib/libcd/bios.c.o",
+      "base_path": "build/PAL/src/main/PAL/lib/libcd/bios.c.o",
+      "metadata": {
+        "complete": true,
+        "source_path": "src/main/PAL/lib/libcd/bios.c",
+        "progress_categories": [
+          "psyq",
+          "source_c"
+        ]
+      }
+    },
+    {
+      "name": "PAL/lib/libds/search_file",
+      "target_path": "expected/PAL/build/src/main/PAL/lib/libds/search_file.c.o",
+      "base_path": "build/PAL/src/main/PAL/lib/libds/search_file.c.o",
+      "metadata": {
+        "complete": true,
+        "source_path": "src/main/PAL/lib/libds/search_file.c",
+        "progress_categories": [
+          "psyq",
+          "source_c"
+        ]
+      }
+    },
+    {
+      "name": "PAL/lib/libcd/iso_media",
+      "target_path": "expected/PAL/build/src/main/PAL/lib/libcd/iso_media.c.o",
+      "base_path": "build/PAL/src/main/PAL/lib/libcd/iso_media.c.o",
+      "metadata": {
+        "complete": true,
+        "source_path": "src/main/PAL/lib/libcd/iso_media.c",
+        "progress_categories": [
+          "psyq",
+          "source_c"
+        ]
+      }
+    },
+    {
+      "name": "PAL/lib/libcd/iso_cache_file",
+      "target_path": "expected/PAL/build/src/main/PAL/lib/libcd/iso_cache_file.c.o",
+      "base_path": "build/PAL/src/main/PAL/lib/libcd/iso_cache_file.c.o",
+      "metadata": {
+        "complete": true,
+        "source_path": "src/main/PAL/lib/libcd/iso_cache_file.c",
+        "progress_categories": [
+          "psyq",
+          "source_c"
+        ]
+      }
+    },
+    {
+      "name": "PAL/lib/libcd/dma_start",
+      "target_path": "expected/PAL/build/src/main/PAL/lib/libcd/dma_start.c.o",
+      "base_path": "build/PAL/src/main/PAL/lib/libcd/dma_start.c.o",
+      "metadata": {
+        "complete": true,
+        "source_path": "src/main/PAL/lib/libcd/dma_start.c",
+        "progress_categories": [
+          "psyq",
+          "source_inline"
+        ]
+      }
+    },
+    {
+      "name": "PAL/lib/libetc/vertical_sync",
+      "target_path": "expected/PAL/build/src/main/PAL/lib/libetc/vertical_sync.c.o",
+      "base_path": "build/PAL/src/main/PAL/lib/libetc/vertical_sync.c.o",
+      "metadata": {
+        "complete": true,
+        "source_path": "src/main/PAL/lib/libetc/vertical_sync.c",
+        "progress_categories": [
+          "psyq",
+          "source_c"
+        ]
+      }
+    },
+    {
+      "name": "PAL/lib/libetc/etc_data",
+      "target_path": "expected/PAL/build/src/main/PAL/lib/libetc/etc_data.c.o",
+      "base_path": "build/PAL/src/main/PAL/lib/libetc/etc_data.c.o",
+      "metadata": {
+        "complete": true,
+        "source_path": "src/main/PAL/lib/libetc/etc_data.c",
+        "progress_categories": [
+          "psyq",
+          "source_c"
+        ]
+      }
+    },
+    {
+      "name": "PAL/lib/libapi/interrupt_dispatch",
+      "target_path": "expected/PAL/build/src/main/PAL/lib/libapi/interrupt_dispatch.c.o",
+      "base_path": "build/PAL/src/main/PAL/lib/libapi/interrupt_dispatch.c.o",
+      "metadata": {
+        "complete": true,
+        "source_path": "src/main/PAL/lib/libapi/interrupt_dispatch.c",
+        "progress_categories": [
+          "psyq",
+          "source_c"
+        ]
+      }
+    },
+    {
+      "name": "PAL/lib/libapi/interrupt_runtime",
+      "target_path": "expected/PAL/build/src/main/PAL/lib/libapi/interrupt_runtime.c.o",
+      "base_path": "build/PAL/src/main/PAL/lib/libapi/interrupt_runtime.c.o",
+      "metadata": {
+        "complete": false,
+        "source_path": "src/main/PAL/lib/libapi/interrupt_runtime.c",
+        "progress_categories": [
+          "psyq",
+          "source_assembly"
+        ]
+      }
+    },
+    {
+      "name": "PAL/lib/libsnd/SsSeqParseHeader",
+      "target_path": "expected/PAL/build/src/main/PAL/lib/libsnd/SsSeqParseHeader.c.o",
+      "base_path": "build/PAL/src/main/PAL/lib/libsnd/SsSeqParseHeader.c.o",
+      "metadata": {
+        "complete": true,
+        "source_path": "src/main/PAL/lib/libsnd/SsSeqParseHeader.c",
+        "progress_categories": [
+          "psyq",
+          "source_c"
+        ]
+      }
+    },
+    {
+      "name": "PAL/lib/libsnd/SsSeqOpen",
+      "target_path": "expected/PAL/build/src/main/PAL/lib/libsnd/SsSeqOpen.c.o",
+      "base_path": "build/PAL/src/main/PAL/lib/libsnd/SsSeqOpen.c.o",
+      "metadata": {
+        "complete": true,
+        "source_path": "src/main/PAL/lib/libsnd/SsSeqOpen.c",
+        "progress_categories": [
+          "psyq",
+          "source_c"
         ]
       }
     },
@@ -760,15 +1358,28 @@
       }
     },
     {
-      "name": "PAL/main/data/main/0046C0_main.rodata",
-      "target_path": "expected/PAL/build/asm/PAL/main/data/main/0046C0_main.rodata.s.o",
-      "base_path": "build/PAL/asm/PAL/main/data/main/0046C0_main.rodata.s.o",
+      "name": "PAL/lib/libspu/_spu_init",
+      "target_path": "expected/PAL/build/src/main/PAL/lib/libspu/_spu_init.c.o",
+      "base_path": "build/PAL/src/main/PAL/lib/libspu/_spu_init.c.o",
       "metadata": {
-        "complete": false,
-        "source_path": "asm/PAL/main/data/main/0046C0_main.rodata.s",
+        "complete": true,
+        "source_path": "src/main/PAL/lib/libspu/_spu_init.c",
         "progress_categories": [
-          "game",
-          "source_data"
+          "psyq",
+          "source_c"
+        ]
+      }
+    },
+    {
+      "name": "PAL/lib/libspu/_spu_writeByIO",
+      "target_path": "expected/PAL/build/src/main/PAL/lib/libspu/_spu_writeByIO.c.o",
+      "base_path": "build/PAL/src/main/PAL/lib/libspu/_spu_writeByIO.c.o",
+      "metadata": {
+        "complete": true,
+        "source_path": "src/main/PAL/lib/libspu/_spu_writeByIO.c",
+        "progress_categories": [
+          "psyq",
+          "source_c"
         ]
       }
     },
@@ -794,7 +1405,7 @@
         "source_path": "src/main/PAL/main/pad/init_pad.c",
         "progress_categories": [
           "game",
-          "source_inline"
+          "source_c"
         ]
       }
     },
@@ -831,32 +1442,6 @@
       "metadata": {
         "complete": true,
         "source_path": "src/main/PAL/main/pad/begin_controller_config.c",
-        "progress_categories": [
-          "game",
-          "source_c"
-        ]
-      }
-    },
-    {
-      "name": "PAL/main/menu/controller_config",
-      "target_path": "expected/PAL/build/src/main/PAL/main/menu/controller_config.c.o",
-      "base_path": "build/PAL/src/main/PAL/main/menu/controller_config.c.o",
-      "metadata": {
-        "complete": true,
-        "source_path": "src/main/PAL/main/menu/controller_config.c",
-        "progress_categories": [
-          "game",
-          "source_inline"
-        ]
-      }
-    },
-    {
-      "name": "PAL/main/menu/negcon_calibration",
-      "target_path": "expected/PAL/build/src/main/PAL/main/menu/negcon_calibration.c.o",
-      "base_path": "build/PAL/src/main/PAL/main/menu/negcon_calibration.c.o",
-      "metadata": {
-        "complete": true,
-        "source_path": "src/main/PAL/main/menu/negcon_calibration.c",
         "progress_categories": [
           "game",
           "source_c"
@@ -911,7 +1496,7 @@
         "source_path": "src/main/PAL/main/render/text.c",
         "progress_categories": [
           "game",
-          "source_inline"
+          "source_c"
         ]
       }
     },
@@ -1028,7 +1613,7 @@
         "source_path": "src/main/PAL/main/render/rear_view_mirror.c",
         "progress_categories": [
           "game",
-          "source_inline"
+          "source_c"
         ]
       }
     },
@@ -1039,19 +1624,6 @@
       "metadata": {
         "complete": true,
         "source_path": "src/main/PAL/main/menu/display_setup.c",
-        "progress_categories": [
-          "game",
-          "source_c"
-        ]
-      }
-    },
-    {
-      "name": "PAL/main/menu/round_screen",
-      "target_path": "expected/PAL/build/src/main/PAL/main/menu/round_screen.c.o",
-      "base_path": "build/PAL/src/main/PAL/main/menu/round_screen.c.o",
-      "metadata": {
-        "complete": true,
-        "source_path": "src/main/PAL/main/menu/round_screen.c",
         "progress_categories": [
           "game",
           "source_c"
@@ -1150,19 +1722,6 @@
       }
     },
     {
-      "name": "PAL/main/fmv/fmv_decode",
-      "target_path": "expected/PAL/build/src/main/PAL/main/fmv/fmv_decode.c.o",
-      "base_path": "build/PAL/src/main/PAL/main/fmv/fmv_decode.c.o",
-      "metadata": {
-        "complete": true,
-        "source_path": "src/main/PAL/main/fmv/fmv_decode.c",
-        "progress_categories": [
-          "game",
-          "source_c"
-        ]
-      }
-    },
-    {
       "name": "PAL/main/fmv/setup_fmv_buffers",
       "target_path": "expected/PAL/build/src/main/PAL/main/fmv/setup_fmv_buffers.c.o",
       "base_path": "build/PAL/src/main/PAL/main/fmv/setup_fmv_buffers.c.o",
@@ -1184,20 +1743,7 @@
         "source_path": "src/main/PAL/main/fmv/open_fmv_stream.c",
         "progress_categories": [
           "game",
-          "source_inline"
-        ]
-      }
-    },
-    {
-      "name": "PAL/main/fmv/stream_playback",
-      "target_path": "expected/PAL/build/src/main/PAL/main/fmv/stream_playback.c.o",
-      "base_path": "build/PAL/src/main/PAL/main/fmv/stream_playback.c.o",
-      "metadata": {
-        "complete": true,
-        "source_path": "src/main/PAL/main/fmv/stream_playback.c",
-        "progress_categories": [
-          "game",
-          "source_inline"
+          "source_c"
         ]
       }
     },
@@ -1221,32 +1767,6 @@
       "metadata": {
         "complete": true,
         "source_path": "src/main/PAL/main/race/replay.c",
-        "progress_categories": [
-          "game",
-          "source_inline"
-        ]
-      }
-    },
-    {
-      "name": "PAL/main/race/result_screens",
-      "target_path": "expected/PAL/build/src/main/PAL/main/race/result_screens.c.o",
-      "base_path": "build/PAL/src/main/PAL/main/race/result_screens.c.o",
-      "metadata": {
-        "complete": true,
-        "source_path": "src/main/PAL/main/race/result_screens.c",
-        "progress_categories": [
-          "game",
-          "source_c"
-        ]
-      }
-    },
-    {
-      "name": "PAL/main/race/class_progress",
-      "target_path": "expected/PAL/build/src/main/PAL/main/race/class_progress.c.o",
-      "base_path": "build/PAL/src/main/PAL/main/race/class_progress.c.o",
-      "metadata": {
-        "complete": true,
-        "source_path": "src/main/PAL/main/race/class_progress.c",
         "progress_categories": [
           "game",
           "source_c"
@@ -1289,32 +1809,6 @@
         "progress_categories": [
           "game",
           "source_c"
-        ]
-      }
-    },
-    {
-      "name": "PAL/main/race/race_end_screens",
-      "target_path": "expected/PAL/build/src/main/PAL/main/race/race_end_screens.c.o",
-      "base_path": "build/PAL/src/main/PAL/main/race/race_end_screens.c.o",
-      "metadata": {
-        "complete": true,
-        "source_path": "src/main/PAL/main/race/race_end_screens.c",
-        "progress_categories": [
-          "game",
-          "source_c"
-        ]
-      }
-    },
-    {
-      "name": "PAL/main/race/records",
-      "target_path": "expected/PAL/build/src/main/PAL/main/race/records.c.o",
-      "base_path": "build/PAL/src/main/PAL/main/race/records.c.o",
-      "metadata": {
-        "complete": true,
-        "source_path": "src/main/PAL/main/race/records.c",
-        "progress_categories": [
-          "game",
-          "source_inline"
         ]
       }
     },
@@ -1514,19 +2008,6 @@
       }
     },
     {
-      "name": "PAL/lib/libcd/read_callbacks",
-      "target_path": "expected/PAL/build/src/main/PAL/lib/libcd/read_callbacks.c.o",
-      "base_path": "build/PAL/src/main/PAL/lib/libcd/read_callbacks.c.o",
-      "metadata": {
-        "complete": true,
-        "source_path": "src/main/PAL/lib/libcd/read_callbacks.c",
-        "progress_categories": [
-          "psyq",
-          "source_c"
-        ]
-      }
-    },
-    {
       "name": "PAL/lib/libcd/read",
       "target_path": "expected/PAL/build/src/main/PAL/lib/libcd/read.c.o",
       "base_path": "build/PAL/src/main/PAL/lib/libcd/read.c.o",
@@ -1652,19 +2133,6 @@
         "source_path": "src/main/PAL/main/car/lap_progress.c",
         "progress_categories": [
           "game",
-          "source_inline"
-        ]
-      }
-    },
-    {
-      "name": "PAL/main/car/car_orientation",
-      "target_path": "expected/PAL/build/src/main/PAL/main/car/car_orientation.c.o",
-      "base_path": "build/PAL/src/main/PAL/main/car/car_orientation.c.o",
-      "metadata": {
-        "complete": true,
-        "source_path": "src/main/PAL/main/car/car_orientation.c",
-        "progress_categories": [
-          "game",
           "source_c"
         ]
       }
@@ -1782,7 +2250,7 @@
         "source_path": "src/main/PAL/main/car/steer_car_to_track_line.c",
         "progress_categories": [
           "game",
-          "source_inline"
+          "source_c"
         ]
       }
     },
@@ -1847,7 +2315,7 @@
         "source_path": "src/main/PAL/main/render/race_hud.c",
         "progress_categories": [
           "game",
-          "source_inline"
+          "source_c"
         ]
       }
     },
@@ -1860,7 +2328,7 @@
         "source_path": "src/main/PAL/main/race/draw_wrong_way_warning.c",
         "progress_categories": [
           "game",
-          "source_inline"
+          "source_c"
         ]
       }
     },
@@ -1899,7 +2367,7 @@
         "source_path": "src/main/PAL/main/race/race_hud_text.c",
         "progress_categories": [
           "game",
-          "source_inline"
+          "source_c"
         ]
       }
     },
@@ -1917,32 +2385,6 @@
       }
     },
     {
-      "name": "PAL/main/asset/race_data_installation",
-      "target_path": "expected/PAL/build/src/main/PAL/main/asset/race_data_installation.c.o",
-      "base_path": "build/PAL/src/main/PAL/main/asset/race_data_installation.c.o",
-      "metadata": {
-        "complete": true,
-        "source_path": "src/main/PAL/main/asset/race_data_installation.c",
-        "progress_categories": [
-          "game",
-          "source_inline"
-        ]
-      }
-    },
-    {
-      "name": "PAL/main/audio/sound_initialization",
-      "target_path": "expected/PAL/build/src/main/PAL/main/audio/sound_initialization.c.o",
-      "base_path": "build/PAL/src/main/PAL/main/audio/sound_initialization.c.o",
-      "metadata": {
-        "complete": true,
-        "source_path": "src/main/PAL/main/audio/sound_initialization.c",
-        "progress_categories": [
-          "game",
-          "source_c"
-        ]
-      }
-    },
-    {
       "name": "PAL/main/race/time_conversion",
       "target_path": "expected/PAL/build/src/main/PAL/main/race/time_conversion.c.o",
       "base_path": "build/PAL/src/main/PAL/main/race/time_conversion.c.o",
@@ -1952,19 +2394,6 @@
         "progress_categories": [
           "game",
           "source_c"
-        ]
-      }
-    },
-    {
-      "name": "PAL/main/race/replay_cars",
-      "target_path": "expected/PAL/build/src/main/PAL/main/race/replay_cars.c.o",
-      "base_path": "build/PAL/src/main/PAL/main/race/replay_cars.c.o",
-      "metadata": {
-        "complete": true,
-        "source_path": "src/main/PAL/main/race/replay_cars.c",
-        "progress_categories": [
-          "game",
-          "source_inline"
         ]
       }
     },
@@ -1995,19 +2424,6 @@
       }
     },
     {
-      "name": "PAL/main/race/race_scene",
-      "target_path": "expected/PAL/build/src/main/PAL/main/race/race_scene.c.o",
-      "base_path": "build/PAL/src/main/PAL/main/race/race_scene.c.o",
-      "metadata": {
-        "complete": true,
-        "source_path": "src/main/PAL/main/race/race_scene.c",
-        "progress_categories": [
-          "game",
-          "source_c"
-        ]
-      }
-    },
-    {
       "name": "PAL/main/race/wheel_mode",
       "target_path": "expected/PAL/build/src/main/PAL/main/race/wheel_mode.c.o",
       "base_path": "build/PAL/src/main/PAL/main/race/wheel_mode.c.o",
@@ -2021,19 +2437,6 @@
       }
     },
     {
-      "name": "PAL/main/race/race_runtime",
-      "target_path": "expected/PAL/build/src/main/PAL/main/race/race_runtime.c.o",
-      "base_path": "build/PAL/src/main/PAL/main/race/race_runtime.c.o",
-      "metadata": {
-        "complete": true,
-        "source_path": "src/main/PAL/main/race/race_runtime.c",
-        "progress_categories": [
-          "game",
-          "source_inline"
-        ]
-      }
-    },
-    {
       "name": "PAL/main/car/car_draw_and_knockback",
       "target_path": "expected/PAL/build/src/main/PAL/main/car/car_draw_and_knockback.c.o",
       "base_path": "build/PAL/src/main/PAL/main/car/car_draw_and_knockback.c.o",
@@ -2042,7 +2445,7 @@
         "source_path": "src/main/PAL/main/car/car_draw_and_knockback.c",
         "progress_categories": [
           "game",
-          "source_inline"
+          "source_c"
         ]
       }
     },
@@ -2068,7 +2471,7 @@
         "source_path": "src/main/PAL/main/car/rival_ai.c",
         "progress_categories": [
           "game",
-          "source_inline"
+          "source_c"
         ]
       }
     },
@@ -2094,7 +2497,7 @@
         "source_path": "src/main/PAL/main/car/steer_car_along_route.c",
         "progress_categories": [
           "game",
-          "source_inline"
+          "source_c"
         ]
       }
     },
@@ -2107,7 +2510,7 @@
         "source_path": "src/main/PAL/main/car/race_car_update.c",
         "progress_categories": [
           "game",
-          "source_inline"
+          "source_c"
         ]
       }
     },
@@ -2120,7 +2523,7 @@
         "source_path": "src/main/PAL/main/car/race_camera_setup.c",
         "progress_categories": [
           "game",
-          "source_inline"
+          "source_c"
         ]
       }
     },
@@ -2146,7 +2549,7 @@
         "source_path": "src/main/PAL/main/track/seed_finish_camera_alt.c",
         "progress_categories": [
           "game",
-          "source_inline"
+          "source_c"
         ]
       }
     },
@@ -2159,7 +2562,7 @@
         "source_path": "src/main/PAL/main/track/dynamic_track_views.c",
         "progress_categories": [
           "game",
-          "source_inline"
+          "source_c"
         ]
       }
     },
@@ -2172,7 +2575,7 @@
         "source_path": "src/main/PAL/main/track/draw_spinning_scenery.c",
         "progress_categories": [
           "game",
-          "source_inline"
+          "source_c"
         ]
       }
     },
@@ -2224,7 +2627,7 @@
         "source_path": "src/main/PAL/main/track/draw_route_scenery.c",
         "progress_categories": [
           "game",
-          "source_inline"
+          "source_c"
         ]
       }
     },
@@ -2237,7 +2640,7 @@
         "source_path": "src/main/PAL/main/track/update_shuttle_scenery.c",
         "progress_categories": [
           "game",
-          "source_inline"
+          "source_c"
         ]
       }
     },
@@ -2250,7 +2653,7 @@
         "source_path": "src/main/PAL/main/track/draw_path_scenery.c",
         "progress_categories": [
           "game",
-          "source_inline"
+          "source_c"
         ]
       }
     },
@@ -2315,7 +2718,7 @@
         "source_path": "src/main/PAL/main/cd/cd_volume_fade.c",
         "progress_categories": [
           "game",
-          "source_inline"
+          "source_c"
         ]
       }
     },
@@ -2393,7 +2796,7 @@
         "source_path": "src/main/PAL/main/track/environment_script.c",
         "progress_categories": [
           "game",
-          "source_inline"
+          "source_c"
         ]
       }
     },
@@ -2406,7 +2809,7 @@
         "source_path": "src/main/PAL/main/render/update_scripted_camera.c",
         "progress_categories": [
           "game",
-          "source_inline"
+          "source_c"
         ]
       }
     },
@@ -2419,7 +2822,7 @@
         "source_path": "src/main/PAL/main/render/draw_prims.c",
         "progress_categories": [
           "game",
-          "source_inline"
+          "source_c"
         ]
       }
     },
@@ -2432,20 +2835,7 @@
         "source_path": "src/main/PAL/main/menu/draw_team_logo_canvas.c",
         "progress_categories": [
           "game",
-          "source_inline"
-        ]
-      }
-    },
-    {
-      "name": "PAL/main/menu/menu_visual_effects",
-      "target_path": "expected/PAL/build/src/main/PAL/main/menu/menu_visual_effects.c.o",
-      "base_path": "build/PAL/src/main/PAL/main/menu/menu_visual_effects.c.o",
-      "metadata": {
-        "complete": true,
-        "source_path": "src/main/PAL/main/menu/menu_visual_effects.c",
-        "progress_categories": [
-          "game",
-          "source_inline"
+          "source_c"
         ]
       }
     },
@@ -2456,19 +2846,6 @@
       "metadata": {
         "complete": true,
         "source_path": "src/main/PAL/main/menu/draw_logo_sample_panel.c",
-        "progress_categories": [
-          "game",
-          "source_c"
-        ]
-      }
-    },
-    {
-      "name": "PAL/main/menu/draw_paint_color_palette",
-      "target_path": "expected/PAL/build/src/main/PAL/main/menu/draw_paint_color_palette.c.o",
-      "base_path": "build/PAL/src/main/PAL/main/menu/draw_paint_color_palette.c.o",
-      "metadata": {
-        "complete": true,
-        "source_path": "src/main/PAL/main/menu/draw_paint_color_palette.c",
         "progress_categories": [
           "game",
           "source_c"
@@ -2510,58 +2887,6 @@
         "source_path": "src/main/PAL/main/menu/draw_class_change_curtain.c",
         "progress_categories": [
           "game",
-          "source_inline"
-        ]
-      }
-    },
-    {
-      "name": "PAL/main/menu/menu_mode",
-      "target_path": "expected/PAL/build/src/main/PAL/main/menu/menu_mode.c.o",
-      "base_path": "build/PAL/src/main/PAL/main/menu/menu_mode.c.o",
-      "metadata": {
-        "complete": true,
-        "source_path": "src/main/PAL/main/menu/menu_mode.c",
-        "progress_categories": [
-          "game",
-          "source_inline"
-        ]
-      }
-    },
-    {
-      "name": "PAL/main/menu/swap_car_model_slot",
-      "target_path": "expected/PAL/build/src/main/PAL/main/menu/swap_car_model_slot.c.o",
-      "base_path": "build/PAL/src/main/PAL/main/menu/swap_car_model_slot.c.o",
-      "metadata": {
-        "complete": true,
-        "source_path": "src/main/PAL/main/menu/swap_car_model_slot.c",
-        "progress_categories": [
-          "game",
-          "source_inline"
-        ]
-      }
-    },
-    {
-      "name": "PAL/main/menu/draw_car_engine_spec",
-      "target_path": "expected/PAL/build/src/main/PAL/main/menu/draw_car_engine_spec.c.o",
-      "base_path": "build/PAL/src/main/PAL/main/menu/draw_car_engine_spec.c.o",
-      "metadata": {
-        "complete": true,
-        "source_path": "src/main/PAL/main/menu/draw_car_engine_spec.c",
-        "progress_categories": [
-          "game",
-          "source_c"
-        ]
-      }
-    },
-    {
-      "name": "PAL/main/menu/design_mode",
-      "target_path": "expected/PAL/build/src/main/PAL/main/menu/design_mode.c.o",
-      "base_path": "build/PAL/src/main/PAL/main/menu/design_mode.c.o",
-      "metadata": {
-        "complete": true,
-        "source_path": "src/main/PAL/main/menu/design_mode.c",
-        "progress_categories": [
-          "game",
           "source_c"
         ]
       }
@@ -2588,7 +2913,7 @@
         "source_path": "src/main/PAL/main/menu/design_screens.c",
         "progress_categories": [
           "game",
-          "source_inline"
+          "source_c"
         ]
       }
     },
@@ -2601,7 +2926,7 @@
         "source_path": "src/main/PAL/main/menu/update_menu_mode.c",
         "progress_categories": [
           "game",
-          "source_inline"
+          "source_c"
         ]
       }
     },
@@ -2653,7 +2978,7 @@
         "source_path": "src/main/PAL/main/audio/audio_slot_loading.c",
         "progress_categories": [
           "game",
-          "source_inline"
+          "source_c"
         ]
       }
     },
@@ -2679,20 +3004,7 @@
         "source_path": "src/main/PAL/main/audio/effect_voice_runtime.c",
         "progress_categories": [
           "game",
-          "source_inline"
-        ]
-      }
-    },
-    {
-      "name": "PAL/main/audio/sound_cues",
-      "target_path": "expected/PAL/build/src/main/PAL/main/audio/sound_cues.c.o",
-      "base_path": "build/PAL/src/main/PAL/main/audio/sound_cues.c.o",
-      "metadata": {
-        "complete": true,
-        "source_path": "src/main/PAL/main/audio/sound_cues.c",
-        "progress_categories": [
-          "game",
-          "source_inline"
+          "source_c"
         ]
       }
     },
@@ -2705,7 +3017,7 @@
         "source_path": "src/main/PAL/main/audio/loaded_audio_voices.c",
         "progress_categories": [
           "game",
-          "source_inline"
+          "source_c"
         ]
       }
     },
@@ -2716,19 +3028,6 @@
       "metadata": {
         "complete": true,
         "source_path": "src/main/PAL/main/audio/forced_voice_playback.c",
-        "progress_categories": [
-          "game",
-          "source_inline"
-        ]
-      }
-    },
-    {
-      "name": "PAL/main/audio/vab_sequence_slots",
-      "target_path": "expected/PAL/build/src/main/PAL/main/audio/vab_sequence_slots.c.o",
-      "base_path": "build/PAL/src/main/PAL/main/audio/vab_sequence_slots.c.o",
-      "metadata": {
-        "complete": true,
-        "source_path": "src/main/PAL/main/audio/vab_sequence_slots.c",
         "progress_categories": [
           "game",
           "source_c"
@@ -2770,7 +3069,7 @@
         "source_path": "src/main/PAL/main/audio/sequence_playback.c",
         "progress_categories": [
           "game",
-          "source_inline"
+          "source_c"
         ]
       }
     },
@@ -2827,77 +3126,12 @@
       }
     },
     {
-      "name": "PAL/main/save/save_header",
-      "target_path": "expected/PAL/build/src/main/PAL/main/save/save_header.c.o",
-      "base_path": "build/PAL/src/main/PAL/main/save/save_header.c.o",
-      "metadata": {
-        "complete": true,
-        "source_path": "src/main/PAL/main/save/save_header.c",
-        "progress_categories": [
-          "game",
-          "source_c"
-        ]
-      }
-    },
-    {
       "name": "PAL/main/save/store_save_state",
       "target_path": "expected/PAL/build/src/main/PAL/main/save/store_save_state.c.o",
       "base_path": "build/PAL/src/main/PAL/main/save/store_save_state.c.o",
       "metadata": {
         "complete": true,
         "source_path": "src/main/PAL/main/save/store_save_state.c",
-        "progress_categories": [
-          "game",
-          "source_inline"
-        ]
-      }
-    },
-    {
-      "name": "PAL/main/save/load_save_state",
-      "target_path": "expected/PAL/build/src/main/PAL/main/save/load_save_state.c.o",
-      "base_path": "build/PAL/src/main/PAL/main/save/load_save_state.c.o",
-      "metadata": {
-        "complete": true,
-        "source_path": "src/main/PAL/main/save/load_save_state.c",
-        "progress_categories": [
-          "game",
-          "source_inline"
-        ]
-      }
-    },
-    {
-      "name": "PAL/main/save/memory_card_io",
-      "target_path": "expected/PAL/build/src/main/PAL/main/save/memory_card_io.c.o",
-      "base_path": "build/PAL/src/main/PAL/main/save/memory_card_io.c.o",
-      "metadata": {
-        "complete": true,
-        "source_path": "src/main/PAL/main/save/memory_card_io.c",
-        "progress_categories": [
-          "game",
-          "source_c"
-        ]
-      }
-    },
-    {
-      "name": "PAL/main/save/memory_card_status",
-      "target_path": "expected/PAL/build/src/main/PAL/main/save/memory_card_status.c.o",
-      "base_path": "build/PAL/src/main/PAL/main/save/memory_card_status.c.o",
-      "metadata": {
-        "complete": true,
-        "source_path": "src/main/PAL/main/save/memory_card_status.c",
-        "progress_categories": [
-          "game",
-          "source_c"
-        ]
-      }
-    },
-    {
-      "name": "PAL/main/save/memory_card_menu",
-      "target_path": "expected/PAL/build/src/main/PAL/main/save/memory_card_menu.c.o",
-      "base_path": "build/PAL/src/main/PAL/main/save/memory_card_menu.c.o",
-      "metadata": {
-        "complete": true,
-        "source_path": "src/main/PAL/main/save/memory_card_menu.c",
         "progress_categories": [
           "game",
           "source_c"
@@ -3035,19 +3269,6 @@
       }
     },
     {
-      "name": "PAL/lib/libc/puts",
-      "target_path": "expected/PAL/build/src/main/PAL/lib/libc/puts.c.o",
-      "base_path": "build/PAL/src/main/PAL/lib/libc/puts.c.o",
-      "metadata": {
-        "complete": true,
-        "source_path": "src/main/PAL/lib/libc/puts.c",
-        "progress_categories": [
-          "psyq",
-          "source_c"
-        ]
-      }
-    },
-    {
       "name": "PAL/lib/libc/putchar",
       "target_path": "expected/PAL/build/src/main/PAL/lib/libc/putchar.c.o",
       "base_path": "build/PAL/src/main/PAL/lib/libc/putchar.c.o",
@@ -3165,103 +3386,12 @@
       }
     },
     {
-      "name": "PAL/lib/libpress/mdec_runtime",
-      "target_path": "expected/PAL/build/src/main/PAL/lib/libpress/mdec_runtime.c.o",
-      "base_path": "build/PAL/src/main/PAL/lib/libpress/mdec_runtime.c.o",
-      "metadata": {
-        "complete": false,
-        "source_path": "src/main/PAL/lib/libpress/mdec_runtime.c",
-        "progress_categories": [
-          "psyq",
-          "source_assembly"
-        ]
-      }
-    },
-    {
-      "name": "PAL/lib/libgpu/texture_primitives",
-      "target_path": "expected/PAL/build/src/main/PAL/lib/libgpu/texture_primitives.c.o",
-      "base_path": "build/PAL/src/main/PAL/lib/libgpu/texture_primitives.c.o",
-      "metadata": {
-        "complete": true,
-        "source_path": "src/main/PAL/lib/libgpu/texture_primitives.c",
-        "progress_categories": [
-          "psyq",
-          "source_c"
-        ]
-      }
-    },
-    {
-      "name": "PAL/lib/libgpu/primitive_debug",
-      "target_path": "expected/PAL/build/src/main/PAL/lib/libgpu/primitive_debug.c.o",
-      "base_path": "build/PAL/src/main/PAL/lib/libgpu/primitive_debug.c.o",
-      "metadata": {
-        "complete": true,
-        "source_path": "src/main/PAL/lib/libgpu/primitive_debug.c",
-        "progress_categories": [
-          "psyq",
-          "source_c"
-        ]
-      }
-    },
-    {
       "name": "PAL/lib/libgpu/primitive_packets",
       "target_path": "expected/PAL/build/src/main/PAL/lib/libgpu/primitive_packets.c.o",
       "base_path": "build/PAL/src/main/PAL/lib/libgpu/primitive_packets.c.o",
       "metadata": {
         "complete": true,
         "source_path": "src/main/PAL/lib/libgpu/primitive_packets.c",
-        "progress_categories": [
-          "psyq",
-          "source_c"
-        ]
-      }
-    },
-    {
-      "name": "PAL/lib/libgpu/draw_packets",
-      "target_path": "expected/PAL/build/src/main/PAL/lib/libgpu/draw_packets.c.o",
-      "base_path": "build/PAL/src/main/PAL/lib/libgpu/draw_packets.c.o",
-      "metadata": {
-        "complete": true,
-        "source_path": "src/main/PAL/lib/libgpu/draw_packets.c",
-        "progress_categories": [
-          "psyq",
-          "source_c"
-        ]
-      }
-    },
-    {
-      "name": "PAL/lib/libgpu/graph_control",
-      "target_path": "expected/PAL/build/src/main/PAL/lib/libgpu/graph_control.c.o",
-      "base_path": "build/PAL/src/main/PAL/lib/libgpu/graph_control.c.o",
-      "metadata": {
-        "complete": true,
-        "source_path": "src/main/PAL/lib/libgpu/graph_control.c",
-        "progress_categories": [
-          "psyq",
-          "source_c"
-        ]
-      }
-    },
-    {
-      "name": "PAL/lib/libgpu/image_transfer",
-      "target_path": "expected/PAL/build/src/main/PAL/lib/libgpu/image_transfer.c.o",
-      "base_path": "build/PAL/src/main/PAL/lib/libgpu/image_transfer.c.o",
-      "metadata": {
-        "complete": true,
-        "source_path": "src/main/PAL/lib/libgpu/image_transfer.c",
-        "progress_categories": [
-          "psyq",
-          "source_inline"
-        ]
-      }
-    },
-    {
-      "name": "PAL/lib/libgpu/ordering_tables",
-      "target_path": "expected/PAL/build/src/main/PAL/lib/libgpu/ordering_tables.c.o",
-      "base_path": "build/PAL/src/main/PAL/lib/libgpu/ordering_tables.c.o",
-      "metadata": {
-        "complete": true,
-        "source_path": "src/main/PAL/lib/libgpu/ordering_tables.c",
         "progress_categories": [
           "psyq",
           "source_c"
@@ -3282,19 +3412,6 @@
       }
     },
     {
-      "name": "PAL/lib/libgpu/display_environment",
-      "target_path": "expected/PAL/build/src/main/PAL/lib/libgpu/display_environment.c.o",
-      "base_path": "build/PAL/src/main/PAL/lib/libgpu/display_environment.c.o",
-      "metadata": {
-        "complete": true,
-        "source_path": "src/main/PAL/lib/libgpu/display_environment.c",
-        "progress_categories": [
-          "psyq",
-          "source_c"
-        ]
-      }
-    },
-    {
       "name": "PAL/lib/libgpu/draw_environment",
       "target_path": "expected/PAL/build/src/main/PAL/lib/libgpu/draw_environment.c.o",
       "base_path": "build/PAL/src/main/PAL/lib/libgpu/draw_environment.c.o",
@@ -3303,7 +3420,7 @@
         "source_path": "src/main/PAL/lib/libgpu/draw_environment.c",
         "progress_categories": [
           "psyq",
-          "source_inline"
+          "source_c"
         ]
       }
     },
@@ -3316,7 +3433,7 @@
         "source_path": "src/main/PAL/lib/libgpu/gpu_internal.c",
         "progress_categories": [
           "psyq",
-          "source_inline"
+          "source_c"
         ]
       }
     },
@@ -3329,7 +3446,7 @@
         "source_path": "src/main/PAL/lib/libgpu/image_commands.c",
         "progress_categories": [
           "psyq",
-          "source_inline"
+          "source_c"
         ]
       }
     },
@@ -3399,19 +3516,6 @@
       }
     },
     {
-      "name": "PAL/lib/libgpu/gpu_timeout",
-      "target_path": "expected/PAL/build/src/main/PAL/lib/libgpu/gpu_timeout.c.o",
-      "base_path": "build/PAL/src/main/PAL/lib/libgpu/gpu_timeout.c.o",
-      "metadata": {
-        "complete": false,
-        "source_path": "src/main/PAL/lib/libgpu/gpu_timeout.c",
-        "progress_categories": [
-          "psyq",
-          "source_assembly"
-        ]
-      }
-    },
-    {
       "name": "PAL/main/render/matrix_apply",
       "target_path": "expected/PAL/build/src/main/PAL/main/render/matrix_apply.c.o",
       "base_path": "build/PAL/src/main/PAL/main/render/matrix_apply.c.o",
@@ -3420,7 +3524,7 @@
         "source_path": "src/main/PAL/main/render/matrix_apply.c",
         "progress_categories": [
           "game",
-          "source_inline"
+          "source_c"
         ]
       }
     },
@@ -3620,19 +3724,6 @@
       }
     },
     {
-      "name": "PAL/lib/libcd/initialization_and_toc",
-      "target_path": "expected/PAL/build/src/main/PAL/lib/libcd/initialization_and_toc.c.o",
-      "base_path": "build/PAL/src/main/PAL/lib/libcd/initialization_and_toc.c.o",
-      "metadata": {
-        "complete": true,
-        "source_path": "src/main/PAL/lib/libcd/initialization_and_toc.c",
-        "progress_categories": [
-          "psyq",
-          "source_inline"
-        ]
-      }
-    },
-    {
       "name": "PAL/lib/libapi/deliver_event_stub",
       "target_path": "expected/PAL/build/src/main/PAL/lib/libapi/deliver_event_stub.c.o",
       "base_path": "build/PAL/src/main/PAL/lib/libapi/deliver_event_stub.c.o",
@@ -3654,19 +3745,6 @@
         "source_path": "src/main/PAL/lib/libcd/drive_state.c",
         "progress_categories": [
           "psyq",
-          "source_inline"
-        ]
-      }
-    },
-    {
-      "name": "PAL/lib/libcd/callbacks_and_sync",
-      "target_path": "expected/PAL/build/src/main/PAL/lib/libcd/callbacks_and_sync.c.o",
-      "base_path": "build/PAL/src/main/PAL/lib/libcd/callbacks_and_sync.c.o",
-      "metadata": {
-        "complete": true,
-        "source_path": "src/main/PAL/lib/libcd/callbacks_and_sync.c",
-        "progress_categories": [
-          "psyq",
           "source_c"
         ]
       }
@@ -3680,7 +3758,7 @@
         "source_path": "src/main/PAL/lib/libcd/command_control.c",
         "progress_categories": [
           "psyq",
-          "source_inline"
+          "source_c"
         ]
       }
     },
@@ -3698,129 +3776,12 @@
       }
     },
     {
-      "name": "PAL/lib/libcd/command_sync",
-      "target_path": "expected/PAL/build/src/main/PAL/lib/libcd/command_sync.c.o",
-      "base_path": "build/PAL/src/main/PAL/lib/libcd/command_sync.c.o",
-      "metadata": {
-        "complete": true,
-        "source_path": "src/main/PAL/lib/libcd/command_sync.c",
-        "progress_categories": [
-          "psyq",
-          "source_inline"
-        ]
-      }
-    },
-    {
-      "name": "PAL/lib/libcd/command_ready",
-      "target_path": "expected/PAL/build/src/main/PAL/lib/libcd/command_ready.c.o",
-      "base_path": "build/PAL/src/main/PAL/lib/libcd/command_ready.c.o",
-      "metadata": {
-        "complete": true,
-        "source_path": "src/main/PAL/lib/libcd/command_ready.c",
-        "progress_categories": [
-          "psyq",
-          "source_c"
-        ]
-      }
-    },
-    {
-      "name": "PAL/lib/libcd/command_write",
-      "target_path": "expected/PAL/build/src/main/PAL/lib/libcd/command_write.c.o",
-      "base_path": "build/PAL/src/main/PAL/lib/libcd/command_write.c.o",
-      "metadata": {
-        "complete": true,
-        "source_path": "src/main/PAL/lib/libcd/command_write.c",
-        "progress_categories": [
-          "psyq",
-          "source_c"
-        ]
-      }
-    },
-    {
-      "name": "PAL/lib/libcd/drive_initialization",
-      "target_path": "expected/PAL/build/src/main/PAL/lib/libcd/drive_initialization.c.o",
-      "base_path": "build/PAL/src/main/PAL/lib/libcd/drive_initialization.c.o",
-      "metadata": {
-        "complete": true,
-        "source_path": "src/main/PAL/lib/libcd/drive_initialization.c",
-        "progress_categories": [
-          "psyq",
-          "source_c"
-        ]
-      }
-    },
-    {
-      "name": "PAL/lib/libcd/data_sync",
-      "target_path": "expected/PAL/build/src/main/PAL/lib/libcd/data_sync.c.o",
-      "base_path": "build/PAL/src/main/PAL/lib/libcd/data_sync.c.o",
-      "metadata": {
-        "complete": true,
-        "source_path": "src/main/PAL/lib/libcd/data_sync.c",
-        "progress_categories": [
-          "psyq",
-          "source_c"
-        ]
-      }
-    },
-    {
-      "name": "PAL/lib/libcd/sector_interrupts",
-      "target_path": "expected/PAL/build/src/main/PAL/lib/libcd/sector_interrupts.c.o",
-      "base_path": "build/PAL/src/main/PAL/lib/libcd/sector_interrupts.c.o",
-      "metadata": {
-        "complete": true,
-        "source_path": "src/main/PAL/lib/libcd/sector_interrupts.c",
-        "progress_categories": [
-          "psyq",
-          "source_inline"
-        ]
-      }
-    },
-    {
-      "name": "PAL/lib/libds/search_file",
-      "target_path": "expected/PAL/build/src/main/PAL/lib/libds/search_file.c.o",
-      "base_path": "build/PAL/src/main/PAL/lib/libds/search_file.c.o",
-      "metadata": {
-        "complete": true,
-        "source_path": "src/main/PAL/lib/libds/search_file.c",
-        "progress_categories": [
-          "psyq",
-          "source_c"
-        ]
-      }
-    },
-    {
       "name": "PAL/lib/libcd/iso_name_compare",
       "target_path": "expected/PAL/build/src/main/PAL/lib/libcd/iso_name_compare.c.o",
       "base_path": "build/PAL/src/main/PAL/lib/libcd/iso_name_compare.c.o",
       "metadata": {
         "complete": true,
         "source_path": "src/main/PAL/lib/libcd/iso_name_compare.c",
-        "progress_categories": [
-          "psyq",
-          "source_c"
-        ]
-      }
-    },
-    {
-      "name": "PAL/lib/libcd/iso_media",
-      "target_path": "expected/PAL/build/src/main/PAL/lib/libcd/iso_media.c.o",
-      "base_path": "build/PAL/src/main/PAL/lib/libcd/iso_media.c.o",
-      "metadata": {
-        "complete": true,
-        "source_path": "src/main/PAL/lib/libcd/iso_media.c",
-        "progress_categories": [
-          "psyq",
-          "source_c"
-        ]
-      }
-    },
-    {
-      "name": "PAL/lib/libcd/iso_cache_file",
-      "target_path": "expected/PAL/build/src/main/PAL/lib/libcd/iso_cache_file.c.o",
-      "base_path": "build/PAL/src/main/PAL/lib/libcd/iso_cache_file.c.o",
-      "metadata": {
-        "complete": true,
-        "source_path": "src/main/PAL/lib/libcd/iso_cache_file.c",
         "progress_categories": [
           "psyq",
           "source_c"
@@ -3901,7 +3862,7 @@
         "source_path": "src/main/PAL/lib/libpress/stream_ring.c",
         "progress_categories": [
           "psyq",
-          "source_inline"
+          "source_c"
         ]
       }
     },
@@ -3925,32 +3886,6 @@
       "metadata": {
         "complete": true,
         "source_path": "src/main/PAL/lib/libapi/kernel_word_copy.c",
-        "progress_categories": [
-          "psyq",
-          "source_c"
-        ]
-      }
-    },
-    {
-      "name": "PAL/lib/libcd/dma_start",
-      "target_path": "expected/PAL/build/src/main/PAL/lib/libcd/dma_start.c.o",
-      "base_path": "build/PAL/src/main/PAL/lib/libcd/dma_start.c.o",
-      "metadata": {
-        "complete": true,
-        "source_path": "src/main/PAL/lib/libcd/dma_start.c",
-        "progress_categories": [
-          "psyq",
-          "source_inline"
-        ]
-      }
-    },
-    {
-      "name": "PAL/lib/libetc/vertical_sync",
-      "target_path": "expected/PAL/build/src/main/PAL/lib/libetc/vertical_sync.c.o",
-      "base_path": "build/PAL/src/main/PAL/lib/libetc/vertical_sync.c.o",
-      "metadata": {
-        "complete": true,
-        "source_path": "src/main/PAL/lib/libetc/vertical_sync.c",
         "progress_categories": [
           "psyq",
           "source_c"
@@ -3997,19 +3932,6 @@
       }
     },
     {
-      "name": "PAL/lib/libapi/interrupt_dispatch",
-      "target_path": "expected/PAL/build/src/main/PAL/lib/libapi/interrupt_dispatch.c.o",
-      "base_path": "build/PAL/src/main/PAL/lib/libapi/interrupt_dispatch.c.o",
-      "metadata": {
-        "complete": true,
-        "source_path": "src/main/PAL/lib/libapi/interrupt_dispatch.c",
-        "progress_categories": [
-          "psyq",
-          "source_c"
-        ]
-      }
-    },
-    {
       "name": "PAL/lib/libapi/interrupt_callbacks",
       "target_path": "expected/PAL/build/src/main/PAL/lib/libapi/interrupt_callbacks.c.o",
       "base_path": "build/PAL/src/main/PAL/lib/libapi/interrupt_callbacks.c.o",
@@ -4018,7 +3940,7 @@
         "source_path": "src/main/PAL/lib/libapi/interrupt_callbacks.c",
         "progress_categories": [
           "psyq",
-          "source_inline"
+          "source_c"
         ]
       }
     },
@@ -4036,51 +3958,12 @@
       }
     },
     {
-      "name": "PAL/lib/libapi/interrupt_runtime",
-      "target_path": "expected/PAL/build/src/main/PAL/lib/libapi/interrupt_runtime.c.o",
-      "base_path": "build/PAL/src/main/PAL/lib/libapi/interrupt_runtime.c.o",
-      "metadata": {
-        "complete": false,
-        "source_path": "src/main/PAL/lib/libapi/interrupt_runtime.c",
-        "progress_categories": [
-          "psyq",
-          "source_assembly"
-        ]
-      }
-    },
-    {
       "name": "PAL/lib/libsnd/master_volume",
       "target_path": "expected/PAL/build/src/main/PAL/lib/libsnd/master_volume.c.o",
       "base_path": "build/PAL/src/main/PAL/lib/libsnd/master_volume.c.o",
       "metadata": {
         "complete": true,
         "source_path": "src/main/PAL/lib/libsnd/master_volume.c",
-        "progress_categories": [
-          "psyq",
-          "source_c"
-        ]
-      }
-    },
-    {
-      "name": "PAL/lib/libsnd/SsSeqParseHeader",
-      "target_path": "expected/PAL/build/src/main/PAL/lib/libsnd/SsSeqParseHeader.c.o",
-      "base_path": "build/PAL/src/main/PAL/lib/libsnd/SsSeqParseHeader.c.o",
-      "metadata": {
-        "complete": true,
-        "source_path": "src/main/PAL/lib/libsnd/SsSeqParseHeader.c",
-        "progress_categories": [
-          "psyq",
-          "source_inline"
-        ]
-      }
-    },
-    {
-      "name": "PAL/lib/libsnd/SsSeqOpen",
-      "target_path": "expected/PAL/build/src/main/PAL/lib/libsnd/SsSeqOpen.c.o",
-      "base_path": "build/PAL/src/main/PAL/lib/libsnd/SsSeqOpen.c.o",
-      "metadata": {
-        "complete": true,
-        "source_path": "src/main/PAL/lib/libsnd/SsSeqOpen.c",
         "progress_categories": [
           "psyq",
           "source_c"
@@ -4096,7 +3979,7 @@
         "source_path": "src/main/PAL/lib/libsnd/SsSeqAdvanceChannelDelta.c",
         "progress_categories": [
           "psyq",
-          "source_inline"
+          "source_c"
         ]
       }
     },
@@ -4135,7 +4018,7 @@
         "source_path": "src/main/PAL/lib/libsnd/sequence_tone_modulation.c",
         "progress_categories": [
           "psyq",
-          "source_inline"
+          "source_c"
         ]
       }
     },
@@ -4148,7 +4031,7 @@
         "source_path": "src/main/PAL/lib/libsnd/seq_channel_params.c",
         "progress_categories": [
           "psyq",
-          "source_inline"
+          "source_c"
         ]
       }
     },
@@ -4174,7 +4057,7 @@
         "source_path": "src/main/PAL/lib/libsnd/sequence_program_change.c",
         "progress_categories": [
           "psyq",
-          "source_inline"
+          "source_c"
         ]
       }
     },
@@ -4499,7 +4382,7 @@
         "source_path": "src/main/PAL/lib/libsnd/program_attributes.c",
         "progress_categories": [
           "psyq",
-          "source_inline"
+          "source_c"
         ]
       }
     },
@@ -4538,7 +4421,7 @@
         "source_path": "src/main/PAL/lib/libsnd/voice_allocation.c",
         "progress_categories": [
           "psyq",
-          "source_inline"
+          "source_c"
         ]
       }
     },
@@ -4564,7 +4447,7 @@
         "source_path": "src/main/PAL/lib/libsnd/SpuVmKeyOnCore.c",
         "progress_categories": [
           "psyq",
-          "source_inline"
+          "source_c"
         ]
       }
     },
@@ -4577,7 +4460,7 @@
         "source_path": "src/main/PAL/lib/libsnd/voice_pitch.c",
         "progress_categories": [
           "psyq",
-          "source_inline"
+          "source_c"
         ]
       }
     },
@@ -4603,7 +4486,7 @@
         "source_path": "src/main/PAL/lib/libsnd/automatic_voice_volume.c",
         "progress_categories": [
           "psyq",
-          "source_inline"
+          "source_c"
         ]
       }
     },
@@ -4616,7 +4499,7 @@
         "source_path": "src/main/PAL/lib/libsnd/SpuVmInit.c",
         "progress_categories": [
           "psyq",
-          "source_inline"
+          "source_c"
         ]
       }
     },
@@ -4655,7 +4538,7 @@
         "source_path": "src/main/PAL/lib/libsnd/SsUtFlush.c",
         "progress_categories": [
           "psyq",
-          "source_inline"
+          "source_c"
         ]
       }
     },
@@ -4798,7 +4681,7 @@
         "source_path": "src/main/PAL/lib/libsnd/voice_parameter_updates.c",
         "progress_categories": [
           "psyq",
-          "source_inline"
+          "source_c"
         ]
       }
     },
@@ -4811,7 +4694,7 @@
         "source_path": "src/main/PAL/lib/libsnd/_SsVmInit.c",
         "progress_categories": [
           "psyq",
-          "source_inline"
+          "source_c"
         ]
       }
     },
@@ -4835,32 +4718,6 @@
       "metadata": {
         "complete": true,
         "source_path": "src/main/PAL/lib/libspu/_spu_resetTransferControl.c",
-        "progress_categories": [
-          "psyq",
-          "source_c"
-        ]
-      }
-    },
-    {
-      "name": "PAL/lib/libspu/_spu_init",
-      "target_path": "expected/PAL/build/src/main/PAL/lib/libspu/_spu_init.c.o",
-      "base_path": "build/PAL/src/main/PAL/lib/libspu/_spu_init.c.o",
-      "metadata": {
-        "complete": true,
-        "source_path": "src/main/PAL/lib/libspu/_spu_init.c",
-        "progress_categories": [
-          "psyq",
-          "source_c"
-        ]
-      }
-    },
-    {
-      "name": "PAL/lib/libspu/_spu_writeByIO",
-      "target_path": "expected/PAL/build/src/main/PAL/lib/libspu/_spu_writeByIO.c.o",
-      "base_path": "build/PAL/src/main/PAL/lib/libspu/_spu_writeByIO.c.o",
-      "metadata": {
-        "complete": true,
-        "source_path": "src/main/PAL/lib/libspu/_spu_writeByIO.c",
         "progress_categories": [
           "psyq",
           "source_c"
@@ -4915,7 +4772,7 @@
         "source_path": "src/main/PAL/lib/libspu/_spu_Fw.c",
         "progress_categories": [
           "psyq",
-          "source_inline"
+          "source_c"
         ]
       }
     },
@@ -4980,7 +4837,7 @@
         "source_path": "src/main/PAL/lib/libspu/_SpuSetAnyVoice.c",
         "progress_categories": [
           "psyq",
-          "source_inline"
+          "source_c"
         ]
       }
     },
@@ -5076,12 +4933,363 @@
       }
     },
     {
-      "name": "PAL/main/data/main/6BE64.data",
-      "target_path": "expected/PAL/build/asm/PAL/main/data/main/6BE64.data.s.o",
-      "base_path": "build/PAL/asm/PAL/main/data/main/6BE64.data.s.o",
+      "name": "PAL/main/render/atan_table",
+      "target_path": "expected/PAL/build/src/main/PAL/main/render/atan_table.c.o",
+      "base_path": "build/PAL/src/main/PAL/main/render/atan_table.c.o",
+      "metadata": {
+        "complete": true,
+        "source_path": "src/main/PAL/main/render/atan_table.c",
+        "progress_categories": [
+          "game",
+          "source_c"
+        ]
+      }
+    },
+    {
+      "name": "PAL/main/boot/boot_data",
+      "target_path": "expected/PAL/build/src/main/PAL/main/boot/boot_data.c.o",
+      "base_path": "build/PAL/src/main/PAL/main/boot/boot_data.c.o",
+      "metadata": {
+        "complete": true,
+        "source_path": "src/main/PAL/main/boot/boot_data.c",
+        "progress_categories": [
+          "game",
+          "source_c"
+        ]
+      }
+    },
+    {
+      "name": "PAL/main/menu/prize_data",
+      "target_path": "expected/PAL/build/src/main/PAL/main/menu/prize_data.c.o",
+      "base_path": "build/PAL/src/main/PAL/main/menu/prize_data.c.o",
+      "metadata": {
+        "complete": true,
+        "source_path": "src/main/PAL/main/menu/prize_data.c",
+        "progress_categories": [
+          "game",
+          "source_c"
+        ]
+      }
+    },
+    {
+      "name": "PAL/main/pad/pad_data",
+      "target_path": "expected/PAL/build/src/main/PAL/main/pad/pad_data.c.o",
+      "base_path": "build/PAL/src/main/PAL/main/pad/pad_data.c.o",
+      "metadata": {
+        "complete": true,
+        "source_path": "src/main/PAL/main/pad/pad_data.c",
+        "progress_categories": [
+          "game",
+          "source_c"
+        ]
+      }
+    },
+    {
+      "name": "PAL/main/boot/scene_data",
+      "target_path": "expected/PAL/build/src/main/PAL/main/boot/scene_data.c.o",
+      "base_path": "build/PAL/src/main/PAL/main/boot/scene_data.c.o",
+      "metadata": {
+        "complete": true,
+        "source_path": "src/main/PAL/main/boot/scene_data.c",
+        "progress_categories": [
+          "game",
+          "source_c"
+        ]
+      }
+    },
+    {
+      "name": "PAL/main/render/font_data",
+      "target_path": "expected/PAL/build/src/main/PAL/main/render/font_data.c.o",
+      "base_path": "build/PAL/src/main/PAL/main/render/font_data.c.o",
+      "metadata": {
+        "complete": true,
+        "source_path": "src/main/PAL/main/render/font_data.c",
+        "progress_categories": [
+          "game",
+          "source_c"
+        ]
+      }
+    },
+    {
+      "name": "PAL/main/render/mirror_data",
+      "target_path": "expected/PAL/build/src/main/PAL/main/render/mirror_data.c.o",
+      "base_path": "build/PAL/src/main/PAL/main/render/mirror_data.c.o",
+      "metadata": {
+        "complete": true,
+        "source_path": "src/main/PAL/main/render/mirror_data.c",
+        "progress_categories": [
+          "game",
+          "source_c"
+        ]
+      }
+    },
+    {
+      "name": "PAL/main/menu/customize_data",
+      "target_path": "expected/PAL/build/src/main/PAL/main/menu/customize_data.c.o",
+      "base_path": "build/PAL/src/main/PAL/main/menu/customize_data.c.o",
+      "metadata": {
+        "complete": true,
+        "source_path": "src/main/PAL/main/menu/customize_data.c",
+        "progress_categories": [
+          "game",
+          "source_c"
+        ]
+      }
+    },
+    {
+      "name": "PAL/main/boot/boot_logo_data",
+      "target_path": "expected/PAL/build/src/main/PAL/main/boot/boot_logo_data.c.o",
+      "base_path": "build/PAL/src/main/PAL/main/boot/boot_logo_data.c.o",
+      "metadata": {
+        "complete": true,
+        "source_path": "src/main/PAL/main/boot/boot_logo_data.c",
+        "progress_categories": [
+          "game",
+          "source_c"
+        ]
+      }
+    },
+    {
+      "name": "PAL/main/menu/option_data",
+      "target_path": "expected/PAL/build/src/main/PAL/main/menu/option_data.c.o",
+      "base_path": "build/PAL/src/main/PAL/main/menu/option_data.c.o",
+      "metadata": {
+        "complete": true,
+        "source_path": "src/main/PAL/main/menu/option_data.c",
+        "progress_categories": [
+          "game",
+          "source_c"
+        ]
+      }
+    },
+    {
+      "name": "PAL/main/cd/cd_read_data",
+      "target_path": "expected/PAL/build/src/main/PAL/main/cd/cd_read_data.c.o",
+      "base_path": "build/PAL/src/main/PAL/main/cd/cd_read_data.c.o",
+      "metadata": {
+        "complete": true,
+        "source_path": "src/main/PAL/main/cd/cd_read_data.c",
+        "progress_categories": [
+          "game",
+          "source_c"
+        ]
+      }
+    },
+    {
+      "name": "PAL/main/render/face_handler_data",
+      "target_path": "expected/PAL/build/src/main/PAL/main/render/face_handler_data.c.o",
+      "base_path": "build/PAL/src/main/PAL/main/render/face_handler_data.c.o",
+      "metadata": {
+        "complete": true,
+        "source_path": "src/main/PAL/main/render/face_handler_data.c",
+        "progress_categories": [
+          "game",
+          "source_c"
+        ]
+      }
+    },
+    {
+      "name": "PAL/main/car/car_data",
+      "target_path": "expected/PAL/build/src/main/PAL/main/car/car_data.c.o",
+      "base_path": "build/PAL/src/main/PAL/main/car/car_data.c.o",
+      "metadata": {
+        "complete": true,
+        "source_path": "src/main/PAL/main/car/car_data.c",
+        "progress_categories": [
+          "game",
+          "source_c"
+        ]
+      }
+    },
+    {
+      "name": "PAL/main/render/race_hud_data",
+      "target_path": "expected/PAL/build/src/main/PAL/main/render/race_hud_data.c.o",
+      "base_path": "build/PAL/src/main/PAL/main/render/race_hud_data.c.o",
+      "metadata": {
+        "complete": true,
+        "source_path": "src/main/PAL/main/render/race_hud_data.c",
+        "progress_categories": [
+          "game",
+          "source_c"
+        ]
+      }
+    },
+    {
+      "name": "PAL/main/race/race_data",
+      "target_path": "expected/PAL/build/src/main/PAL/main/race/race_data.c.o",
+      "base_path": "build/PAL/src/main/PAL/main/race/race_data.c.o",
+      "metadata": {
+        "complete": true,
+        "source_path": "src/main/PAL/main/race/race_data.c",
+        "progress_categories": [
+          "game",
+          "source_c"
+        ]
+      }
+    },
+    {
+      "name": "PAL/main/track/track_data",
+      "target_path": "expected/PAL/build/src/main/PAL/main/track/track_data.c.o",
+      "base_path": "build/PAL/src/main/PAL/main/track/track_data.c.o",
+      "metadata": {
+        "complete": true,
+        "source_path": "src/main/PAL/main/track/track_data.c",
+        "progress_categories": [
+          "game",
+          "source_c"
+        ]
+      }
+    },
+    {
+      "name": "PAL/main/track/sky_data",
+      "target_path": "expected/PAL/build/src/main/PAL/main/track/sky_data.c.o",
+      "base_path": "build/PAL/src/main/PAL/main/track/sky_data.c.o",
+      "metadata": {
+        "complete": true,
+        "source_path": "src/main/PAL/main/track/sky_data.c",
+        "progress_categories": [
+          "game",
+          "source_c"
+        ]
+      }
+    },
+    {
+      "name": "PAL/main/track/camera_data",
+      "target_path": "expected/PAL/build/src/main/PAL/main/track/camera_data.c.o",
+      "base_path": "build/PAL/src/main/PAL/main/track/camera_data.c.o",
+      "metadata": {
+        "complete": true,
+        "source_path": "src/main/PAL/main/track/camera_data.c",
+        "progress_categories": [
+          "game",
+          "source_c"
+        ]
+      }
+    },
+    {
+      "name": "PAL/main/menu/menu_state_data",
+      "target_path": "expected/PAL/build/src/main/PAL/main/menu/menu_state_data.c.o",
+      "base_path": "build/PAL/src/main/PAL/main/menu/menu_state_data.c.o",
+      "metadata": {
+        "complete": true,
+        "source_path": "src/main/PAL/main/menu/menu_state_data.c",
+        "progress_categories": [
+          "game",
+          "source_c"
+        ]
+      }
+    },
+    {
+      "name": "PAL/main/audio/audio_data",
+      "target_path": "expected/PAL/build/src/main/PAL/main/audio/audio_data.c.o",
+      "base_path": "build/PAL/src/main/PAL/main/audio/audio_data.c.o",
+      "metadata": {
+        "complete": true,
+        "source_path": "src/main/PAL/main/audio/audio_data.c",
+        "progress_categories": [
+          "game",
+          "source_c"
+        ]
+      }
+    },
+    {
+      "name": "PAL/main/save/memory_card_data",
+      "target_path": "expected/PAL/build/src/main/PAL/main/save/memory_card_data.c.o",
+      "base_path": "build/PAL/src/main/PAL/main/save/memory_card_data.c.o",
+      "metadata": {
+        "complete": true,
+        "source_path": "src/main/PAL/main/save/memory_card_data.c",
+        "progress_categories": [
+          "game",
+          "source_c"
+        ]
+      }
+    },
+    {
+      "name": "PAL/lib/libc/libc_data",
+      "target_path": "expected/PAL/build/src/main/PAL/lib/libc/libc_data.c.o",
+      "base_path": "build/PAL/src/main/PAL/lib/libc/libc_data.c.o",
+      "metadata": {
+        "complete": true,
+        "source_path": "src/main/PAL/lib/libc/libc_data.c",
+        "progress_categories": [
+          "psyq",
+          "source_c"
+        ]
+      }
+    },
+    {
+      "name": "PAL/lib/libpress/mdec_data",
+      "target_path": "expected/PAL/build/src/main/PAL/lib/libpress/mdec_data.c.o",
+      "base_path": "build/PAL/src/main/PAL/lib/libpress/mdec_data.c.o",
+      "metadata": {
+        "complete": true,
+        "source_path": "src/main/PAL/lib/libpress/mdec_data.c",
+        "progress_categories": [
+          "psyq",
+          "source_c"
+        ]
+      }
+    },
+    {
+      "name": "PAL/lib/libgte/gte_data",
+      "target_path": "expected/PAL/build/src/main/PAL/lib/libgte/gte_data.c.o",
+      "base_path": "build/PAL/src/main/PAL/lib/libgte/gte_data.c.o",
+      "metadata": {
+        "complete": true,
+        "source_path": "src/main/PAL/lib/libgte/gte_data.c",
+        "progress_categories": [
+          "psyq",
+          "source_c"
+        ]
+      }
+    },
+    {
+      "name": "PAL/lib/libcd/cd_iso_data",
+      "target_path": "expected/PAL/build/src/main/PAL/lib/libcd/cd_iso_data.c.o",
+      "base_path": "build/PAL/src/main/PAL/lib/libcd/cd_iso_data.c.o",
+      "metadata": {
+        "complete": true,
+        "source_path": "src/main/PAL/lib/libcd/cd_iso_data.c",
+        "progress_categories": [
+          "psyq",
+          "source_c"
+        ]
+      }
+    },
+    {
+      "name": "PAL/lib/libsnd/snd_data",
+      "target_path": "expected/PAL/build/src/main/PAL/lib/libsnd/snd_data.c.o",
+      "base_path": "build/PAL/src/main/PAL/lib/libsnd/snd_data.c.o",
+      "metadata": {
+        "complete": true,
+        "source_path": "src/main/PAL/lib/libsnd/snd_data.c",
+        "progress_categories": [
+          "psyq",
+          "source_c"
+        ]
+      }
+    },
+    {
+      "name": "PAL/lib/libspu/spu_data",
+      "target_path": "expected/PAL/build/src/main/PAL/lib/libspu/spu_data.c.o",
+      "base_path": "build/PAL/src/main/PAL/lib/libspu/spu_data.c.o",
+      "metadata": {
+        "complete": true,
+        "source_path": "src/main/PAL/lib/libspu/spu_data.c",
+        "progress_categories": [
+          "psyq",
+          "source_c"
+        ]
+      }
+    },
+    {
+      "name": "PAL/main/data/main/08B6D8_main.data",
+      "target_path": "expected/PAL/build/asm/PAL/main/data/main/08B6D8_main.data.s.o",
+      "base_path": "build/PAL/asm/PAL/main/data/main/08B6D8_main.data.s.o",
       "metadata": {
         "complete": false,
-        "source_path": "asm/PAL/main/data/main/6BE64.data.s",
+        "source_path": "asm/PAL/main/data/main/08B6D8_main.data.s",
         "progress_categories": [
           "game",
           "source_data"

@@ -10,7 +10,7 @@
 #undef SpuVmSeKeyOff
 
 
-static inline u_char func_80076350_select_tones(
+static inline u_char SelectTones(
     u_char *tone_indices, u_char *vag_indices) {
     u_char tone;
     u_char count;
@@ -72,7 +72,7 @@ long SpuVmSeKeyOn(
             (short)seq_sep, (short)vab_id, (short)program, (u_short)note);
     } else {
         tone_count =
-            func_80076350_select_tones(tone_indices, vag_indices);
+            SelectTones(tone_indices, vag_indices);
         for (i = 0; i < tone_count; i++) {
             g_SndCurrentAttr.vag = vag_indices[i];
             g_SndCurrentAttr.tone = tone_indices[i];

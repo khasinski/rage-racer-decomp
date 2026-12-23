@@ -18,15 +18,14 @@
  * macros. Same family as the already-HANDWRITTEN siblings MulMatrix0/CA4/
  * D88/E70/F80. Byte-exact via register-pinned COP2 asm.
  *
- * The func_80068A2C TU begins with 12 bytes (three 0x00000000 words) of
- * inter-object alignment padding that splat over-split into three bogus
- * single-`nop` "functions" (func_80068A2C/A30/A34).  The previous TU
+ * This object begins with 12 bytes (three 0x00000000 words) of alignment
+ * padding.  The previous object
  * (SquareRoot0, [0x591A8,0x5922C)) ends cleanly at 0x5922C with
  * `jr ra; li v0,0`, so these three words are leading pad, not its tail.
  * They are emitted here the same way every other pure-padding TU in this
- * binary is (compare func_80069CBC: `u32 x[3] __attribute__((section(".text")))`).
+ * binary is (compare g_TextPad80069CBC: `u32 x[3] __attribute__((section(".text")))`).
  */
-u32 func_80068A2C[3] __attribute__((section(".text"))) = { 0, 0, 0 };
+u32 g_TextPad80068A2C[3] __attribute__((section(".text"))) = { 0, 0, 0 };
 
 /*
  * CompMatrix is a verbatim hand-inlined PSY-Q libgte matrix routine
@@ -553,9 +552,9 @@ void TransformCollisionVector(const s16 *in, s32 *out) {
 /*
  * HANDWRITTEN_ASM - excluded from progress; see README.md.
  *
- * Symbol:   func_80069110 = ScaleMatrixL (PSY-Q libgte; see include/psyq/gte.h).
+ * Symbol:   ScaleMatrixL (PSY-Q libgte; see include/psyq/gte.h).
  *           m[i][j] *= v[i], the row-scaling twin of ScaleMatrix
- *           (func_80069728) - Sony's Run-Time Library Reference, 8-151.
+ *           - Sony's Run-Time Library Reference, 8-151.
  *           Unreferenced in this image.
  * Reason:   hand-written libgte SDK assembly, not compiler C.
  * Evidence: every fixed-point product uses a NARROW unsigned multiply
@@ -564,7 +563,7 @@ void TransformCollisionVector(const s16 *in, s32 *out) {
  *           multiply to signed mult; narrow multu is unreachable from C, and
  *           NO matched function in the project emits it. It also folds
  *           (s16)word / word>>16 into lh loads vs the retail's single-lw +
- *           andi/sll/sra extraction. Sibling RotMatrix = RotMatrix (14x
+ *           andi/sll/sra extraction. Sibling RotMatrix (14x
  *           multu), a documented PSY-Q libgte asm routine.
  * Revisit:  only if the exact gcc-2.7.2 variant that emits narrow multu is
  *           obtained AND verified not to regress already-matched functions.
@@ -648,4 +647,4 @@ void ReadColorMatrix(volatile u32 *p) {
 }
 
 /* trailing alignment padding (3 nops) that fills this TU to the next subsegment */
-const u32 func_8006944C[3] __attribute__((section(".text"))) = { 0, 0, 0 };
+const u32 g_TextPad8006944C[3] __attribute__((section(".text"))) = { 0, 0, 0 };

@@ -182,43 +182,19 @@ typedef struct GameCarRuntime {
 typedef char GameCarRuntimeSizeCheck[
     sizeof(GameCarRuntime) == 0x19C ? 1 : -1];
 
-typedef union GameCarRuntimeAddress {
-    GameCarRuntime *runtime;
-    struct PlayerCarRuntime *player;
-    struct GameRenderObject *renderObject;
-    u32 *words;
-    Block16 *blocks;
-    LVec *vector;
-    Vec4 *vector4;
-} GameCarRuntimeAddress;
-
 static __inline__ GameCarRuntime *GetPlayerCarRuntime(
     struct PlayerCarRuntime *car) {
-    GameCarRuntimeAddress address;
-
-    address.player = car;
-    return address.runtime;
+    return (GameCarRuntime *)car;
 }
 
 static __inline__ struct GameRenderObject *GetCarRenderObject(
     GameCarRuntime *car) {
-    GameCarRuntimeAddress address;
-
-    address.runtime = car;
-    return address.renderObject;
+    return (struct GameRenderObject *)car;
 }
 
 static __inline__ Vec4 *GetCarVector4(GameCarRuntime *car) {
-    GameCarRuntimeAddress address;
-
-    address.runtime = car;
-    return address.vector4;
+    return (Vec4 *)car;
 }
-
-typedef union CarBodyRotationAddress {
-    s32 *words;
-    Block16 *block;
-} CarBodyRotationAddress;
 
 typedef struct CarProgressWindow {
     s32 progressB;
@@ -227,25 +203,14 @@ typedef struct CarProgressWindow {
     u8 trailing[0x15A];
 } CarProgressWindow;
 
-typedef union CarProgressWindowAddress {
-    s32 *progress;
-    CarProgressWindow *window;
-} CarProgressWindowAddress;
-
 static __inline__ CarProgressWindow *GetCarProgressWindow(
     GameCarRuntime *car) {
-    CarProgressWindowAddress address;
-
-    address.progress = &car->progressB;
-    return address.window;
+    return (CarProgressWindow *)&car->progressB;
 }
 
 static __inline__ s32 GetCarProgressWindowProgressA(
     CarProgressWindow *window) {
-    CarProgressWindowAddress address;
-
-    address.window = window;
-    return address.progress[-1];
+    return ((s32 *)window)[-1];
 }
 
 typedef struct CarSurfaceSampleView {
@@ -286,7 +251,7 @@ typedef union CarCollisionPointValue {
 } CarCollisionPointValue;
 
 #define GetCarCollisionPointPacked(point) \
-    (((CarCollisionPointValue *)(point))->packed)
+    (((CarCollisionPointValue *)point)->packed)
 
 typedef struct CarHullPoint {
     u16 x;
@@ -305,11 +270,6 @@ typedef union CarPaintPalette {
         volatile u16 bodyColor2Gradient[5];
     } gradients;
 } CarPaintPalette;
-
-typedef union CarPaintPaletteAddress {
-    u16 *entries;
-    CarPaintPalette *palette;
-} CarPaintPaletteAddress;
 
 typedef struct CarImageData {
     u8 reserved[0x7060];
@@ -413,19 +373,8 @@ typedef struct GameCarSpec {
     CarTachometerSpec tachometer; /* +0x138 */
 } GameCarSpec;
 
-typedef union GameCarSpecAddress {
-    s32 value;
-    void *data;
-    u8 *bytes;
-    s32 *wordPointer;
-    GameCarSpec *pointer;
-} GameCarSpecAddress;
-
 static __inline__ GameCarSpec *GetGameCarSpec(void *data) {
-    GameCarSpecAddress address;
-
-    address.data = data;
-    return address.pointer;
+    return (GameCarSpec *)data;
 }
 
 extern GameCarSpec *g_CarSpec;
@@ -435,14 +384,6 @@ extern GameCarSpec *g_CarSpec;
 typedef struct GearCurveRow {
     s32 values[16];
 } GearCurveRow;
-
-typedef union GearCurveAddress {
-    s32 value;
-    u8 *bytes;
-    s32 *valuePointer;
-    GearCurveRow *rowPointer;
-    GameCarSpec *specPointer;
-} GearCurveAddress;
 
 extern GearCurveRow g_GearTorqueCurve[];
 
@@ -458,15 +399,10 @@ typedef union CarInputValue {
     volatile s16 sampled;
 } CarInputValue;
 
-typedef union CarInputAddress {
-    s16 *pointer;
-    volatile s16 *sampled;
-} CarInputAddress;
-
 /* Drivetrain / input block beginning at +0xBC; the player physics code addresses
  * the car's second half through this rather than through GameCarRuntime.
  *
- * Calibrated on g_PlayerCar (D_8009E6D4), which is a different 0x19C object from
+ * Calibrated on g_PlayerCar, which is a different 0x19C object from
  * g_Cars: it shares the stride but not the meaning of every byte.
  * +0x30, +0x38, +0x74 and +0x76 are 16-bit gearDisp/jumpTimer/manual/gear on the
  * player object and 32-bit / AI-speed fields on the rival cars, so use
@@ -541,13 +477,6 @@ enum {
     PLAYER_LAP_HIGHLIGHT_TO_MILLISECONDS = 0x22
 };
 
-typedef union PlayerLapTimeAddress {
-    s32 value;
-    u8 *bytes;
-    s16 *halfwordPointer;
-    s32 *timePointer;
-} PlayerLapTimeAddress;
-
 typedef union PlayerRaceTiming {
     struct {
         s32 padA8;
@@ -565,12 +494,6 @@ typedef struct PlayerCarRaceState {
     GameCarDrive drive;
     PlayerRaceTiming timing;
 } PlayerCarRaceState;
-
-typedef union PlayerCarRaceStateAddress {
-    PlayerCarRaceState *state;
-    GameCarDrive *drive;
-    s32 *words;
-} PlayerCarRaceStateAddress;
 
 /* The player's 0x19C-byte race object. Its prefix shares the world/track
  * layout used by the rival cars, but +0xBC is the player drivetrain block,
@@ -645,48 +568,36 @@ typedef struct PlayerCarRuntime {
 typedef char PlayerCarRuntimeSizeCheck[
     sizeof(PlayerCarRuntime) == 0x19C ? 1 : -1];
 
-typedef union PlayerRaceCueStateAddress {
-    s16 *trackSection;
-    PlayerRaceCueState *state;
-} PlayerRaceCueStateAddress;
-
 static inline PlayerCarRaceState *GetPlayerCarRaceState(PlayerCarRuntime *car) {
-    PlayerCarRaceStateAddress address;
+    PlayerCarRaceState *address;
 
-    address.drive = &car->drive;
-    return address.state;
-}
-
-static inline PlayerRaceCueState *GetPlayerRaceCueState(PlayerCarRuntime *car) {
-    PlayerRaceCueStateAddress address;
-
-    address.trackSection = &car->trackSection;
-    return address.state;
+    address = (PlayerCarRaceState *)&car->drive;
+    return address;
 }
 
 static inline void CopyPlayerBodyRotationToModel(PlayerCarRuntime *car) {
-    GameCarRuntimeAddress source;
-    GameCarRuntimeAddress destination;
+    u32 *source;
+    Vec4 *destination;
 
-    source.words = &car->bodyPitch;
-    destination.words = &car->modelPitch;
-    *destination.vector4 = *source.vector4;
+    source = &car->bodyPitch;
+    destination = (Vec4 *)&car->modelPitch;
+    *destination = *(Vec4 *)source;
 }
 
 static inline void SetPlayerPosition(PlayerCarRuntime *car, const Vec4 *position) {
-    GameCarRuntimeAddress address;
+    Vec4 *address;
 
-    address.player = car;
-    *address.vector4 = *position;
+    address = (Vec4 *)car;
+    *address = *position;
 }
 
 static inline void CopyCarBodyRotationToModel(GameCarRuntime *car) {
-    GameCarRuntimeAddress source;
-    GameCarRuntimeAddress destination;
+    u32 *source;
+    Vec4 *destination;
 
-    source.words = &car->bodyPitch;
-    destination.words = &car->modelPitch;
-    *destination.vector4 = *source.vector4;
+    source = &car->bodyPitch;
+    destination = (Vec4 *)&car->modelPitch;
+    *destination = *(Vec4 *)source;
 }
 
 
@@ -696,11 +607,6 @@ typedef struct CarWorldPosition {
     SplitWord y;
     SplitWord z;
 } CarWorldPosition;
-
-typedef union PlayerCarPositionView {
-    PlayerCarRuntime *car;
-    CarWorldPosition *position;
-} PlayerCarPositionView;
 
 /* A second, halfword-wide view of that same block, for the code that loads
  * 0x104..0x134 as s16 where GameCarDrive declares s32. */

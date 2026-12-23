@@ -227,16 +227,11 @@ extern u8 g_PadConfigLabelRows[];
 extern u16 g_PadPrevHeld;
 extern volatile u16 g_PadHeld;
 
-typedef union PadHeldAddress {
-    volatile u16 *live;
-    const u16 *stable;
-} PadHeldAddress;
-
 static inline u16 ReadStablePadHeld(void) {
-    PadHeldAddress address;
+    volatile u16 *address;
 
-    address.live = &g_PadHeld;
-    return *address.stable;
+    address = &g_PadHeld;
+    return *((const u16 *)address);
 }
 extern u16 g_PadPressedRepeat;
 extern u16 g_PadPressed;
@@ -245,16 +240,11 @@ typedef struct PadPressedView {
     u16 buttons;
 } PadPressedView;
 
-typedef union PadPressedAddress {
-    u16 *buttons;
-    PadPressedView *view;
-} PadPressedAddress;
-
 static inline PadPressedView *GetPadPressedView(void) {
-    PadPressedAddress address;
+    u16 *address;
 
-    address.buttons = &g_PadPressed;
-    return address.view;
+    address = &g_PadPressed;
+    return (PadPressedView *)address;
 }
 
 extern u8 g_PadRepeatTimer[];

@@ -9,15 +9,15 @@
 
 
 glabel _start
-    /* 526B8 80069EB8 0A80083C */  lui        $t0, %hi(D_800A1CC0)
-    /* 526BC 80069EBC C01C0825 */  addiu      $t0, $t0, %lo(D_800A1CC0)
-    /* 526C0 80069EC0 1E80093C */  lui        $t1, %hi(D_801E0C30)
-    /* 526C4 80069EC4 300C2925 */  addiu      $t1, $t1, %lo(D_801E0C30)
+    /* 526B8 80069EB8 0A80083C */  lui        $t0, %hi(g_BssStart)
+    /* 526BC 80069EBC C01C0825 */  addiu      $t0, $t0, %lo(g_BssStart)
+    /* 526C0 80069EC0 1E80093C */  lui        $t1, %hi(g_BssEnd)
+    /* 526C4 80069EC4 300C2925 */  addiu      $t1, $t1, %lo(g_BssEnd)
     /* 526C8 80069EC8 0980083C */  lui        $t0, %hi(_ramsize)
     /* 526CC 80069ECC 989D088D */  lw         $t0, %lo(_ramsize)($t0)
     /* 526D0 80069ED0 00000000 */  nop
-    /* 526D4 80069ED4 1E800A3C */  lui        $t2, %hi(D_801E0C30)
-    /* 526D8 80069ED8 300C4A25 */  addiu      $t2, $t2, %lo(D_801E0C30)
+    /* 526D4 80069ED4 1E800A3C */  lui        $t2, %hi(g_BssEnd)
+    /* 526D8 80069ED8 300C4A25 */  addiu      $t2, $t2, %lo(g_BssEnd)
     /* 526DC 80069EDC C0500A00 */  sll        $t2, $t2, 3
     /* 526E0 80069EE0 C2500A00 */  srl        $t2, $t2, 3
     /* 526E4 80069EE4 0980093C */  lui        $t1, %hi(_stacksize)
@@ -31,8 +31,8 @@ glabel _start
     /* 52704 80069F04 25504C01 */  or         $t2, $t2, $t4
     /* 52708 80069F08 0980013C */  lui        $at, %hi(_heapbase)
     /* 5270C 80069F0C 9C9D2AAC */  sw         $t2, %lo(_heapbase)($at)
-    /* 52710 80069F10 0A801C3C */  lui        $gp, %hi(D_800A1CC0)
-    /* 52714 80069F14 C01C9C27 */  addiu      $gp, $gp, %lo(D_800A1CC0)
+    /* 52710 80069F10 0A801C3C */  lui        $gp, %hi(g_BssStart)
+    /* 52714 80069F14 C01C9C27 */  addiu      $gp, $gp, %lo(g_BssStart)
     /* 52718 80069F18 EA760008 */  j          main_loop
     /* 5271C 80069F1C 00000000 */   nop
 endlabel _start

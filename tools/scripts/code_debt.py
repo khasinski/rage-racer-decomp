@@ -109,6 +109,20 @@ def address_unions(text: str) -> dict[str, set[str]]:
     return found
 
 
+def count_address_unions(text: str) -> int:
+    """Unions that give one address several types, or a type and an integer.
+
+    They do the work of a cast without looking like one, so every other pattern
+    here is blind to them.
+    """
+    return sum(
+        1
+        for body, _ in UNION.findall(text)
+        if len(POINTER_MEMBER.findall(body)) > 1
+        or (POINTER_MEMBER.search(body) and INTEGER_MEMBER.search(body))
+    )
+
+
 def count_union_address_arithmetic(text: str, unions: dict[str, set[str]]) -> int:
     count = 0
     for name, members in unions.items():
@@ -131,6 +145,7 @@ def count_debt(source_root: Path = SOURCE_ROOT, header_root: Path | None = None)
     totals = {name: 0 for name in PATTERNS}
     totals.update({name: 0 for name in HEADER_PATTERNS})
     totals["union_address_arithmetic"] = 0
+    totals["address_unions"] = 0
     if header_root is None and source_root == SOURCE_ROOT:
         header_root = HEADER_ROOT
     shared_unions: dict[str, set[str]] = {}
@@ -144,12 +159,14 @@ def count_debt(source_root: Path = SOURCE_ROOT, header_root: Path | None = None)
             if name == "register_pins" and "HANDWRITTEN_ASM" in source:
                 continue
             totals[name] += len(pattern.findall(text))
+        totals["address_unions"] += count_address_unions(text)
         totals["union_address_arithmetic"] += count_union_address_arithmetic(
             text, {**shared_unions, **address_unions(text)}
         )
     if header_root is not None:
         for path in sorted(header_root.rglob("*.h")):
             text = strip_comments(path.read_text(errors="ignore"))
+            totals["address_unions"] += count_address_unions(text)
             totals["header_asm_aliases"] += len(
                 PATTERNS["header_asm_aliases"].findall(text)
             )

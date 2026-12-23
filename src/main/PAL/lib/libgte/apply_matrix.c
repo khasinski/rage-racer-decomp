@@ -66,4 +66,4 @@ s16 *ApplyMatrixSV(s32 *matrix, void *vec, s16 *out) {
     asm volatile("move $2,$6");
 }
 
-u32 func_80069724 __attribute__((section(".text"))) = 0;
+u32 g_TextPad80069724 __attribute__((section(".text"))) = 0;

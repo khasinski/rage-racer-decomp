@@ -1,15 +1,15 @@
 # Label metadata for local nonmatching asm regeneration.
 # Format: <output-file> <address> <label>
-D_800630B4.s 0x800630B4 D_800630B4
-D_800630B4.s 0x80063160 D_80063160
-D_800630B4.s 0x80063170 func_80063170
-D_800630B4.s 0x80063180 BiosBuInit
-D_800630B4.s 0x800631A0 OpenEvent
-D_800630B4.s 0x800631B0 CloseEvent
-D_800630B4.s 0x800631C0 TestEvent
-D_800630B4.s 0x800631D0 EnableEvent
-D_800630B4.s 0x800631E0 DisableEvent
-D_800630B4.s 0x80063210 EnterCriticalSection
+_start.s 0x800630B4 _start
+_start.s 0x80063160 g_BootStackTops
+_start.s 0x80063170 func_80063170
+_start.s 0x80063180 BiosBuInit
+_start.s 0x800631A0 OpenEvent
+_start.s 0x800631B0 CloseEvent
+_start.s 0x800631C0 TestEvent
+_start.s 0x800631D0 EnableEvent
+_start.s 0x800631E0 DisableEvent
+_start.s 0x80063210 EnterCriticalSection
 D_80064554.s 0x80064554 D_80064554
 InitKernelInterrupts.s 0x8006E0CC InitKernelInterrupts
 InitKernelInterrupts.s 0x8006E0CC func_8006E0CC
@@ -786,7 +786,7 @@ func_8006402C.s 0x8006408C func_8006408C
 func_8006402C.s 0x8006409C func_8006409C
 func_8006402C.s 0x800640B0 func_800640B0
 MdecUnpackStatus.s 0x80064588 MdecUnpackStatus
-MdecUnpackStatus.s 0x800648C8 D_800648C8
+MdecUnpackStatus.s 0x800648C8 g_MdecSavedState
 func_80064AA8.s 0x80064AA8 func_80064AA8
 func_80064AA8.s 0x80064AEC func_80064AEC
 func_80064AA8.s 0x80064B28 func_80064B28
@@ -901,7 +901,7 @@ func_8006ECDC.s 0x8006EEF0 func_8006EEF0
 func_80069374.s 0x80069374 func_80069374
 func_80069374.s 0x800693BC func_800693BC
 func_80069374.s 0x80069404 func_80069404
-func_80069374.s 0x8006944C func_8006944C
+func_80069374.s 0x8006944C g_TextPad8006944C
 func_80069858.s 0x80069858 func_80069858
 func_80069858.s 0x80069888 func_80069888
 func_80069858.s 0x800698B8 func_800698B8
@@ -928,7 +928,7 @@ func_80069958.s 0x80069A70 func_80069A70
 func_80069958.s 0x80069A78 func_80069A78
 func_80069958.s 0x80069A84 func_80069A84
 func_80069C7C.s 0x80069C7C func_80069C7C
-func_80069C7C.s 0x80069C94 func_80069C94
+func_80069C7C.s 0x80069C94 g_TextPad80069C94
 func_8006F1E0.s 0x8006F1E0 func_8006F1E0
 func_8006F1E0.s 0x8006F28C func_8006F28C
 func_8006F1E0.s 0x8006F304 func_8006F304

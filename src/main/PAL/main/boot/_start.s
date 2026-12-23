@@ -4,10 +4,10 @@
 .set noat
 .section .text, "ax"
 
-.globl D_800630B4
-D_800630B4:
-/* 800630B4 3C02800A */  lui $v0, %hi(D_8009AED8)
-/* 800630B8 2442AED8 */  addiu $v0, $v0, %lo(D_8009AED8)
+.globl _start
+_start:
+/* 800630B4 3C02800A */  lui $v0, %hi(g_BssStart)
+/* 800630B8 2442AED8 */  addiu $v0, $v0, %lo(g_BssStart)
 /* 800630BC 3C03801F */  lui $v1, %hi(main_BSS_END)
 /* 800630C0 24632A10 */  addiu $v1, $v1, %lo(main_BSS_END)
 .L800630C4:
@@ -21,8 +21,8 @@ D_800630B4:
 /* 800630E0 00000000 */  nop
 /* 800630E4 00000000 */  nop
 /* 800630E8 00000000 */  nop
-/* 800630EC 3C048006 */  lui $a0, %hi(D_80063160)
-/* 800630F0 24843160 */  addiu $a0, $a0, %lo(D_80063160)
+/* 800630EC 3C048006 */  lui $a0, %hi(g_BootStackTops)
+/* 800630F0 24843160 */  addiu $a0, $a0, %lo(g_BootStackTops)
 /* 800630F4 00822021 */  addu $a0, $a0, $v0
 /* 800630F8 8C820000 */  lw $v0, 0x0($a0)
 /* 800630FC 3C088000 */  lui $t0, 0x8000
@@ -37,25 +37,25 @@ D_800630B4:
 /* 80063120 00432823 */  subu $a1, $v0, $v1
 /* 80063124 00A42823 */  subu $a1, $a1, $a0
 /* 80063128 00882025 */  or $a0, $a0, $t0
-/* 8006312C 3C01800A */  lui $at, %hi(D_8009AED8)
-/* 80063130 AC3FAED8 */  sw $ra, %lo(D_8009AED8)($at)
-/* 80063134 3C1C800A */  lui $gp, %hi(D_8009AED8)
-/* 80063138 279CAED8 */  addiu $gp, $gp, %lo(D_8009AED8)
+/* 8006312C 3C01800A */  lui $at, %hi(g_BssStart)
+/* 80063130 AC3FAED8 */  sw $ra, %lo(g_BssStart)($at)
+/* 80063134 3C1C800A */  lui $gp, %hi(g_BssStart)
+/* 80063138 279CAED8 */  addiu $gp, $gp, %lo(g_BssStart)
 /* 8006313C 03A0F021 */  addu $fp, $sp, $zero
 /* 80063140 0C018C5C */  jal InitHeap
 /* 80063144 20840004 */  addi $a0, $a0, 0x4
-/* 80063148 3C1F800A */  lui $ra, %hi(D_8009AED8)
-/* 8006314C 8FFFAED8 */  lw $ra, %lo(D_8009AED8)($ra)
+/* 80063148 3C1F800A */  lui $ra, %hi(g_BssStart)
+/* 8006314C 8FFFAED8 */  lw $ra, %lo(g_BssStart)($ra)
 /* 80063150 00000000 */  nop
 /* 80063154 0C005944 */  jal MainLoop
 /* 80063158 00000000 */  nop
 /* 8006315C 0000004D */  break 0, 1
-dlabel D_80063160
+dlabel g_BootStackTops
 /* 80063160 00200000 */  .word 0x00200000
 /* 80063164 00200000 */  .word 0x00200000
 /* 80063168 00200000 */  .word 0x00200000
 /* 8006316C 00200000 */  .word 0x00200000
-enddlabel D_80063160
+enddlabel g_BootStackTops
 .globl InitHeap
 InitHeap:
 /* 80063170 240A00A0 */  addiu $t2, $zero, 0xA0

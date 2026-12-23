@@ -16,45 +16,13 @@ typedef struct RaceRecord {
     s16 unused;
 } RaceRecord;
 
-typedef s32 RaceRecordOffset;
-
-typedef union RaceRecordAddress {
-    RaceRecordOffset recordOffset;
-    s32 value;
-    RaceRecord *pointer;
-    s32 *wordPointer;
-    u16 *halfwordPointer;
-    u8 *bytePointer;
-    volatile u8 *volatileBytePointer;
-} RaceRecordAddress;
-
-static __inline__ s32 *GetRaceRecordWords(RaceRecord *record) {
-    RaceRecordAddress address;
-
-    address.pointer = record;
-    return address.wordPointer;
-}
-
 typedef struct TeamLogoSample {
     u16 clut[2][16];
     u16 canvas[64][16];
 } TeamLogoSample;
 
-typedef s32 TeamLogoSampleOffset;
-
-typedef union TeamLogoSampleAddress {
-    TeamLogoSampleOffset offset;
-    s32 value;
-    void *data;
-    TeamLogoSample *samplePointer;
-    u16 *halfwordPointer;
-} TeamLogoSampleAddress;
-
 static __inline__ TeamLogoSample *GetTeamLogoSample(void *data) {
-    TeamLogoSampleAddress address;
-
-    address.data = data;
-    return address.samplePointer;
+    return (TeamLogoSample *)data;
 }
 
 typedef union TeamLogoPixelWord {
@@ -69,37 +37,8 @@ typedef union TeamLogoCanvas {
     u32 words[64][8];
 } TeamLogoCanvas;
 
-typedef union TeamLogoCanvasAddress {
-    s32 value;
-    u8 *bytePointer;
-    u32 *wordPointer;
-} TeamLogoCanvasAddress;
-
-static __inline__ u8 *GetTeamLogoCanvasBytes(u32 *words) {
-    TeamLogoCanvasAddress address;
-
-    address.wordPointer = words;
-    return address.bytePointer;
-}
-
-typedef union PaintColorAddress {
-    s32 value;
-    u8 *bytes;
-    Rgb *pointer;
-} PaintColorAddress;
-
 typedef s32 TeamLogoCoordinate;
 typedef s32 TeamLogoColorIndex;
-
-typedef union TeamLogoColorSlot {
-    s32 value;
-    u16 low;
-} TeamLogoColorSlot;
-
-typedef union TeamLogoColorAddress {
-    TeamLogoColorIndex *index;
-    TeamLogoColorSlot *slot;
-} TeamLogoColorAddress;
 
 typedef struct TeamLogoClutPos {
     s16 x;

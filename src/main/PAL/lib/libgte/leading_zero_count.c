@@ -7,8 +7,8 @@ s32 Lzc(s32 data) {
     return r;
 }
 
-/* lone-nop alignment padding (func_80069C94) that 8-byte-aligns the next TU */
-const u32 func_80069C94[1] __attribute__((section(".text"))) = { 0 };
+/* lone-nop alignment padding that 8-byte-aligns the next TU */
+const u32 g_TextPad80069C94[1] __attribute__((section(".text"))) = { 0 };
 
 s32 NormalClip(s32 sxy0, s32 sxy1, s32 sxy2) {
     s32 ret;

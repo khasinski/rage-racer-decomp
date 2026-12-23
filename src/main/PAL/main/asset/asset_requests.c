@@ -58,7 +58,7 @@ void LoadBootAssets(void) {
 
             UploadImageAsset(g_AssetLoadCursor);
             StoreImage(&g_TeamLogoClutRect, g_TeamLogoClut);
-            StoreImage(&g_TeamLogoRect.rect, &g_TeamLogoCanvas);
+            StoreImage(&g_TeamLogoRect, &g_TeamLogoCanvas);
             DrawSync(0);
             assetBase = g_AssetLoadCursor;
             g_TeamLogoClut[0] = 0;
@@ -141,8 +141,6 @@ void LoadSelectBgmAssets(void) {
     u8 *secondBlock;
     s32 thirdOffset;
     s32 relOffset;
-    GameSceneAssetAddress firstBlockAddress;
-    GameSceneAssetOffsetAddress offsetAddress;
 
     switch (g_AssetLoadState) {
     case 1:
@@ -150,20 +148,14 @@ void LoadSelectBgmAssets(void) {
         g_AssetLoadState = 2;
     case 2:
         if (LoadAsset(7, g_AssetBase) != 0) {
-            firstBlockAddress.pointer = g_AssetBase;
-            header = firstBlockAddress.header;
+            header = (GameSceneAssetHeader *)g_AssetBase;
             /* The three volatile reads are load-bearing: without them cse
              * folds the header pointer and the three offsets into one
              * addressing pattern and the block costs 19 instructions more. */
-            offsetAddress.pointer = &header->offsets[0];
-            firstOffset = *offsetAddress.volatilePointer;
-            offsetAddress.pointer = &header->offsets[2];
-            thirdOffset = *offsetAddress.volatilePointer;
-            firstBlockAddress.header = header;
-            firstBlockAddress.bytes = GetAssetBytes(header) + firstOffset;
-            g_AssetBlockPtr = firstBlockAddress.pointer;
-            offsetAddress.pointer = &header->offsets[1];
-            relOffset = *offsetAddress.volatilePointer;
+            firstOffset = *(volatile s32 *)&header->offsets[0];
+            thirdOffset = *(volatile s32 *)&header->offsets[2];
+            g_AssetBlockPtr = (u8 *)header + firstOffset;
+            relOffset = *(volatile s32 *)&header->offsets[1];
             g_AssetLoadState = 0;
             secondBlock = GetSceneAssetAddress(header, relOffset);
             header = (GameSceneAssetHeader *)(GetAssetBytes(header) + thirdOffset);

@@ -77,6 +77,8 @@ void *ClearOTagR(u_long *ot, long count) {
 
     {
         u_long mask = 0xFFFFFF;
+        /* MATCHING: `*ot = (u_long)g_OtagTerminator & 0xFFFFFF; return ot;` is the
+         * same code with other registers and the return value moved last. */
         register u_long *ret asm("$2") = ot;
         u_long next;
 

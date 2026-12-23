@@ -748,6 +748,7 @@ void UpdateMemoryCardMenu(void) {
                 break;
             case LOAD_READ: {
                 s32 *slotCursor = &g_McSlotCursor;
+                /* MATCHING: without the pin the slot is read one instruction later. */
                 register s32 value asm("$3");
 
                 g_McActionResult = LoadMemoryCardSaveSlot(*slotCursor, &g_McSaveHeaders[*slotCursor]);

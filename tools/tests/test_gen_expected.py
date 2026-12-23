@@ -254,9 +254,9 @@ class RestoreTextSymbolBoundariesTest(unittest.TestCase):
 
 class RetypeDataInTextTest(unittest.TestCase):
     def test_untyped_block_loses_its_function_type_and_size(self):
-        text = "glabel func_80069C94\n    nop\nendlabel func_80069C94\n"
-        out = retype_data_in_text(text, {"func_80069C94": "STT_NOTYPE"})
-        self.assertIn(".global func_80069C94\nfunc_80069C94:", out)
+        text = "glabel g_TextPad80069C94\n    nop\nendlabel g_TextPad80069C94\n"
+        out = retype_data_in_text(text, {"g_TextPad80069C94": "STT_NOTYPE"})
+        self.assertIn(".global g_TextPad80069C94\ng_TextPad80069C94:", out)
         self.assertNotIn("glabel", out)
         self.assertNotIn("endlabel", out)
 

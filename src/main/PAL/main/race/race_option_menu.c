@@ -23,6 +23,7 @@ void DrawRaceOptionMenu(s32 cursorRow) {
     u8 *ot;
     u8 *cursor;
     POLY_FT4 *first;
+    /* MATCHING: unpinned, `first` and `banner` trade registers. */
     register POLY_FT4 *banner asm("$17");
     s32 frame;
     s32 y;
@@ -60,6 +61,8 @@ void DrawRaceOptionMenu(s32 cursorRow) {
     }
 
 #if defined(VERSION_JAPAN)
+    /* MATCHING: the other branch gives this same code but for g_SceneTimer being
+     * read two instructions later; the pin and the two barriers move it back. */
     {
         register s16 scroll;
         register char *marquee asm("$16");

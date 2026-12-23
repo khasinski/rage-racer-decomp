@@ -105,11 +105,6 @@ typedef struct TrackZone {
 
 typedef char TrackZoneSizeCheck[sizeof(TrackZone) == 0xC ? 1 : -1];
 
-typedef union TrackZoneAddress {
-    s32 value;
-    TrackZone *pointer;
-} TrackZoneAddress;
-
 typedef struct TrackEventOffsets {
     s32 routeScenery;
     s32 raceIntroCamera;
@@ -121,12 +116,6 @@ typedef struct TrackEventOffsets {
 
 typedef char TrackEventOffsetsSizeCheck[
     sizeof(TrackEventOffsets) == 0x18 ? 1 : -1];
-
-typedef union TrackEventOffsetBase {
-    volatile TrackEventOffsets *offsets;
-    u8 *bytes;
-    struct PathSceneryRotationData *pathSceneryRotation;
-} TrackEventOffsetBase;
 
 typedef struct TrackAmbienceZone {
     s32 start;
@@ -168,11 +157,6 @@ typedef struct TrackEventSoundZone {
 typedef char TrackEventSoundZoneSizeCheck[
     sizeof(TrackEventSoundZone) == 0x8 ? 1 : -1];
 
-typedef union TrackEventSoundZoneAddress {
-    s32 value;
-    TrackEventSoundZone *pointer;
-} TrackEventSoundZoneAddress;
-
 typedef struct TrackPointAmbienceZone {
     s32 start;
     s32 end;
@@ -211,13 +195,6 @@ typedef struct TrackRaceCueData {
 typedef char TrackRaceCueDataSizeCheck[
     sizeof(TrackRaceCueData) == 0x28 ? 1 : -1];
 
-typedef union TrackRaceCueAddress {
-    s32 value;
-    u8 *bytePointer;
-    TrackFinishCue *finishPointer;
-    TrackRaceCueData *pointer;
-} TrackRaceCueAddress;
-
 typedef struct TrackEventData {
     s32 trackWalkStart;
     TrackCrestEvent crestEvents[2][8];
@@ -236,13 +213,6 @@ typedef struct TrackEventData {
 
 typedef char TrackEventDataSizeCheck[
     sizeof(TrackEventData) == 0x1CF4 ? 1 : -1];
-
-typedef union TrackEventDataAddress {
-    s32 value;
-    u8 *bytePointer;
-    TrackEventData *pointer;
-    TrackRivalStart *rivalStart;
-} TrackEventDataAddress;
 
 /*
  * One corner's centre of curvature. `GameTrackPoint.arcRef >> 4` indexes this
@@ -263,22 +233,12 @@ typedef struct GameTrackArcCenter {
 typedef char GameTrackArcCenterSizeCheck[
     sizeof(GameTrackArcCenter) == 0xC ? 1 : -1];
 
-typedef s32 TrackPointOffset;
-
-typedef union TrackPointTableAddress {
-    TrackPointOffset pointOffset;
-    s32 value;
-    GameTrackPoint *pointPointer;
-    GameTrackPointHalfwordView *halfwordPointer;
-    GameTrackArcCenter *arcCenterPointer;
-} TrackPointTableAddress;
-
 static inline GameTrackPointHalfwordView *GetTrackPointHalfwordView(
     GameTrackPoint *point) {
-    TrackPointTableAddress address;
+    GameTrackPoint *address;
 
-    address.pointPointer = point;
-    return address.halfwordPointer;
+    address = point;
+    return (GameTrackPointHalfwordView *)address;
 }
 
 typedef struct TrackPointTable {
@@ -340,12 +300,6 @@ typedef struct ShuttlePath {
 
 typedef char ShuttlePathSizeCheck[sizeof(ShuttlePath) == 0x20 ? 1 : -1];
 
-typedef union ShuttlePathPointAddress {
-    s32 value;
-    u8 *bytes;
-    Vec4 *pointer;
-} ShuttlePathPointAddress;
-
 extern ShuttlePath g_ShuttlePathPoints[];
 
 /* State of a shuttling prop: it runs between the two endpoints of its path in
@@ -398,10 +352,6 @@ extern s32 g_CameraCarZ;
 extern s32 g_CourseModelCount;
 extern s16 g_EnvLerpDuration;
 extern GameEnvironmentCue *g_EnvScriptCues;
-typedef union EnvironmentScriptLocation {
-    s32 time;
-    GameEnvironmentCue *pointer;
-} EnvironmentScriptLocation;
 extern s16 g_EnvSpareFrom;
 extern s16 g_EnvSpareLerp;
 extern s16 g_EnvSpareTo;
@@ -425,18 +375,6 @@ extern s32 g_RouteSceneryRotZ;
  * tail, so its component accesses were not member accesses.
  */
 extern s32 g_RouteSceneryX;
-
-typedef union RouteSceneryPositionAddress {
-    s32 *x;
-    Vec4 *position;
-} RouteSceneryPositionAddress;
-
-static inline void SetRouteSceneryPosition(const Vec4 *position) {
-    RouteSceneryPositionAddress address;
-
-    address.x = &g_RouteSceneryX;
-    *address.position = *position;
-}
 
 extern s16 g_ShuttlePathDwellMax[];
 
@@ -580,38 +518,6 @@ typedef struct PathSceneryRotationData {
     s16 firstKey[2];
     PathSceneryRotationKey keys[1];
 } PathSceneryRotationData;
-
-typedef union PathSceneryKeyAddress {
-    s32 value;
-    PathSceneryPositionData *positionData;
-    PathSceneryRotationData *rotationData;
-    PathSceneryPositionKey *positionPointer;
-    PathSceneryRotationKey *rotationPointer;
-} PathSceneryKeyAddress;
-
-static __inline__ PathSceneryPositionKey *GetPathSceneryPositionKey(
-    PathSceneryPositionData *data, s32 index) {
-    PathSceneryKeyAddress address;
-    PathSceneryKeyAddress base;
-
-    address.value = index * sizeof(PathSceneryPositionKey);
-    address.value += sizeof(data->firstKey);
-    base.positionData = data;
-    address.value += base.value;
-    return address.positionPointer;
-}
-
-static __inline__ PathSceneryRotationKey *GetPathSceneryRotationKey(
-    PathSceneryRotationData *data, s32 index) {
-    PathSceneryKeyAddress address;
-    PathSceneryKeyAddress base;
-
-    address.value = index * sizeof(PathSceneryRotationKey);
-    address.value += sizeof(data->firstKey);
-    base.rotationData = data;
-    address.value += base.value;
-    return address.rotationPointer;
-}
 
 extern PathSceneryPositionKey *g_PathSceneryPosKeys;
 

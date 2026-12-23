@@ -16,10 +16,6 @@ typedef struct CourseProgressState {
     s16 retriesRemaining;
 } CourseProgressState;
 
-typedef union CourseProgressByteAddress {
-    s32 value;
-    u8 *pointer;
-} CourseProgressByteAddress;
 extern s32 g_ClassWinCount;
 extern CourseProgressState g_GrandPrixCourseProgress;
 extern CourseProgressState g_ExtraGrandPrixCourseProgress;
@@ -29,24 +25,5 @@ extern TeamLogoCanvas g_TeamLogoCanvas;
 extern s32 g_BestLapTimes[2][4][2];
 extern s32 g_BestTotalTimes[2][4][2];
 extern s32 g_BestSectorTimes[2][4][3];
-
-typedef union SectorTimeTableAddress {
-    s32 value;
-    s32 *pointer;
-    s32 (*table)[4][3];
-    u8 *bytes;
-    GameSaveBlock *saveBlock;
-} SectorTimeTableAddress;
-
-typedef s32 LapTimeOffset;
-
-typedef union LapTimeTableAddress {
-    LapTimeOffset timeOffset;
-    s32 value;
-    s32 *pointer;
-    s32 *wordPointer;
-    s32 (*table)[4][2];
-    u8 *bytes;
-} LapTimeTableAddress;
 
 #endif

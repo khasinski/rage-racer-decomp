@@ -39,20 +39,13 @@ typedef struct TrackCameraTable {
     s32 defaultOffset;
 } TrackCameraTable;
 
-typedef union GameTrackCameraNodeAddress {
-    u32 value;
-    u8 *bytes;
-    GameTrackCameraNode *pointer;
-    TrackCameraTable *table;
-} GameTrackCameraNodeAddress;
-
 static __inline__ GameTrackCameraNode *ResolveTrackCameraOffset(
     TrackCameraTable *table, s32 offset) {
-    GameTrackCameraNodeAddress address;
+    u8 *address;
 
-    address.table = table;
-    address.bytes += offset;
-    return address.pointer;
+    address = (u8 *)table;
+    address += offset;
+    return (GameTrackCameraNode *)address;
 }
 
 extern GameTrackCameraNode *g_TrackCameras;

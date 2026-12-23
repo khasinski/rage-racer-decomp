@@ -7,76 +7,63 @@ void SetFogNear(s32 near, s32 projection) {
 }
 
 
+/* CORDIC in hyperbolic mode. x and y hold every step; step 4 runs twice, which
+ * the hyperbolic iteration needs in order to converge. */
 s32 CordicRotate(s32 value) {
-    s32 data[16];
-    s32 *hi;
-    register s32 *lo asm("$6");
+    s32 x[8];
+    s32 y[8];
     s32 i;
-    s32 offset;
     s32 temp;
-    s32 nextLo;
-    s32 nextHi;
-    s32 loValue;
-    s32 shifted;
-    s32 oldShift;
-    s32 magic;
+    s32 nextX;
+    s32 nextY;
+    s32 lastX;
 
-    magic = 0x5D50AD;
-    i = 1;
-    hi = &data[9];
-    lo = &data[1];
-    lo[0] = value + magic;
-    hi[0] = value - magic;
+    x[1] = value + 0x5D50AD;
+    y[1] = value - 0x5D50AD;
 
-    do {
+    for (i = 1; i < 7; i++) {
         if (i != 4) {
-            temp = lo[8];
-            offset = i << 2;
+            temp = y[i];
             if (temp >= 0) {
-                shifted = temp >> i;
-                loValue = lo[0];
-                lo[1] = loValue - shifted;
-                *(s32 *)((u8 *)hi + offset) = lo[8] - (lo[0] >> i);
+                x[i + 1] = x[i] - (temp >> i);
+                y[i + 1] = y[i] - (x[i] >> i);
             } else {
-                lo[1] = (temp >> i) + lo[0];
-                *(s32 *)((u8 *)hi + offset) = (lo[0] >> i) + lo[8];
+                x[i + 1] = (temp >> i) + x[i];
+                y[i + 1] = (x[i] >> i) + y[i];
             }
         } else {
-            temp = data[12];
+            temp = y[4];
             if (temp >= 0) {
-                nextLo = data[4] - (temp >> 4);
-                oldShift = data[4] >> 4;
-                nextHi = temp - oldShift;
-                data[4] = nextLo;
-                data[12] = nextHi;
-                if (nextHi >= 0) {
-                    data[5] = nextLo - (nextHi >> 4);
-                    data[13] = nextHi - (nextLo >> 4);
+                lastX = x[4];
+                nextX = lastX - (temp >> 4);
+                nextY = temp - (lastX >> 4);
+                x[4] = nextX;
+                y[4] = nextY;
+                if (nextY >= 0) {
+                    x[5] = nextX - (nextY >> 4);
+                    y[5] = nextY - (nextX >> 4);
                 } else {
-                    data[5] = (nextHi >> 4) + nextLo;
-                    data[13] = (nextLo >> 4) + nextHi;
+                    x[5] = (nextY >> 4) + nextX;
+                    y[5] = (nextX >> 4) + nextY;
                 }
             } else {
-                nextLo = (temp >> 4) + data[4];
-                oldShift = data[4] >> 4;
-                nextHi = oldShift + temp;
-                data[4] = nextLo;
-                data[12] = nextHi;
-                if (nextHi >= 0) {
-                    data[5] = nextLo - (nextHi >> 4);
-                    data[13] = nextHi - (nextLo >> 4);
+                lastX = x[4];
+                nextX = (temp >> 4) + lastX;
+                nextY = (lastX >> 4) + temp;
+                x[4] = nextX;
+                y[4] = nextY;
+                if (nextY >= 0) {
+                    x[5] = nextX - (nextY >> 4);
+                    y[5] = nextY - (nextX >> 4);
                 } else {
-                    data[5] = (nextHi >> 4) + nextLo;
-                    data[13] = (nextLo >> 4) + nextHi;
+                    x[5] = (nextY >> 4) + nextX;
+                    y[5] = (nextX >> 4) + nextY;
                 }
             }
         }
+    }
 
-        i++;
-        lo++;
-    } while (i < 7);
-
-    return data[7];
+    return x[7];
 }
 
 s32 SquareRoot12(s32 square) {

@@ -64,16 +64,8 @@ typedef union GameFrameContext {
     volatile u8 volatileBytes[GAME_FRAME_CONTEXT_SIZE];
 } GameFrameContext;
 
-typedef union GameFrameContextAddress {
-    u8 *bytes;
-    GameFrameContext *context;
-} GameFrameContextAddress;
-
 static __inline__ GameFrameContext *GetGameFrameContext(u8 *bytes) {
-    GameFrameContextAddress address;
-
-    address.bytes = bytes;
-    return address.context;
+    return (GameFrameContext *)bytes;
 }
 
 typedef union ScreenOffset {

@@ -54,3 +54,4 @@ g_UnusedRaceInitHalfword = 0x801D12EC;
 /* libetc pad state, in bss that no C file claims. */
 g_PadBuffer = 0x800A4D08;
 g_PadMode = 0x801D0894;
+g_BssEnd = 0x801E0C30;

@@ -13,23 +13,11 @@ typedef struct EffectCueBankHeader {
     s32 volumeScale;
 } EffectCueBankHeader;
 
-typedef union EffectCueBankEntry {
-    EffectCueBankHeader header;
-    EffectCueProgram program;
-} EffectCueBankEntry;
-
 typedef struct EffectCueBank {
     s32 voiceCount;
     s32 volumeScale;
     EffectCueProgram programs[2];
 } EffectCueBank;
-
-typedef union EffectCueBankAddress {
-    s32 value;
-    const u8 *bytes;
-    const EffectCueBank *pointer;
-    const EffectCueBankEntry *entryPointer;
-} EffectCueBankAddress;
 
 typedef struct VabSlotVoice {
     s16 tone;
@@ -53,7 +41,7 @@ typedef struct VabSlotVoice {
 /*
  * The libsnd VAB ids of the loaded banks, one per bank slot.
  * InitSoundWithVab fills it from SsVabOpenHead; every key-on passes an
- * element as the vabId argument of SsUtKeyOnV / func_80078130
+ * element as the vabId argument of SsUtKeyOnV
  * (`g_VabIds[slot]`), and the callers that only ever use the first bank read
  * `g_VabIds[0]`.
  */
@@ -110,10 +98,10 @@ void SetIndexedEffectVoice(s32 index, s32 phase, s32 volume);
 void UpdateIndexedEffectVoice(void);
 /*
  * The two positional-cue setters. `cue` is an index into the shared 7-record
- * table at D_800126D0 (stride 0x18); each cue owns a fixed pair of voices, and a
+ * cue table (stride 0x18); each cue owns a fixed pair of voices, and a
  * call keys that pair on, updates it in place, or keys it off at volume 0.
- * Pitched drives EffectVoice D_801E6D30[4] with a 7.7 note; Stereo drives
- * D_801E6D00[2] with independent volumes.
+ * Pitched drives the four pitched EffectVoices with a 7.7 note; Stereo drives
+ * the two stereo ones with independent volumes.
  */
 void SetPitchedSoundCue(s32 cue, s32 pitch, s32 volume);
 void SetStereoSoundCue(s32 cue, s32 volLeft, s32 volRight);
@@ -144,12 +132,6 @@ typedef struct EngineSoundCurveRow {
     s32 positions[9];
     s32 values[9];
 } EngineSoundCurveRow;
-
-typedef union EngineSoundCurveAddress {
-    s32 value;
-    u8 *bytes;
-    s32 *pointer;
-} EngineSoundCurveAddress;
 
 typedef struct EngineSoundState {
     s32 position;

@@ -1,5 +1,4 @@
 #include "common.h"
-#include "asm_macros.h"
 #include "game/prim.h"
 #include "game/render_internal.h"
 #include "game/memcard.h"

@@ -17,11 +17,7 @@ enum PaintColor {
     PAINT_HALVED_MASK = 0x3DEF
 };
 
-/*
- * g_PaintBlendShade0 / g_PaintBlendShade1 (the two blended shade words this routine emits)
- * MUST keep the raw D_ spelling: they are referenced from the %hi/%lo pairs in
- * the inline asm below, which does not follow asm() labels.
- */
+/* Emits the two shades between a pair of colours, g_PaintBlendShade0 and 1. */
 void BlendPaintColor(u32 color0, u32 color1) {
     u32 a;
     u32 b;
@@ -112,7 +108,7 @@ void ApplyBodyColor1(u32 colour, CarImageData *imageData) {
     volatile u16 *color;
     const u16 *primary;
     const u16 *secondary;
-    CarPaintPaletteAddress paletteAddress;
+    CarPaintPalette *paletteAddress;
     u16 c;
     s32 i;
 
@@ -150,13 +146,13 @@ void ApplyBodyColor1(u32 colour, CarImageData *imageData) {
 
     BlendPaintColorQuarters(s1, s2);
 
-    paletteAddress.entries = base;
-    paletteAddress.palette->gradients.bodyColor1Gradient[0] = s1;
-    paletteAddress.palette->gradients.bodyColor1Gradient[1] = g_PaintBlendShade0;
-    paletteAddress.palette->gradients.bodyColor1Gradient[2] = g_PaintBlendShade1;
+    paletteAddress = (CarPaintPalette *)base;
+    paletteAddress->gradients.bodyColor1Gradient[0] = s1;
+    paletteAddress->gradients.bodyColor1Gradient[1] = g_PaintBlendShade0;
+    paletteAddress->gradients.bodyColor1Gradient[2] = g_PaintBlendShade1;
     c = g_PaintBlendShade2;
-    paletteAddress.palette->gradients.bodyColor1Gradient[4] = s2;
-    paletteAddress.palette->gradients.bodyColor1Gradient[3] = c;
+    paletteAddress->gradients.bodyColor1Gradient[4] = s2;
+    paletteAddress->gradients.bodyColor1Gradient[3] = c;
 }
 
 
@@ -173,7 +169,7 @@ void ApplyBodyColor2(u32 colour, CarImageData *imageData) {
     volatile u16 *color;
     u16 c;
     s32 i;
-    CarPaintPaletteAddress paletteAddress;
+    CarPaintPalette *paletteAddress;
 
     base = imageData->paintPalette.entries;
     s1 = g_BodyColorPrimary[colour];
@@ -206,13 +202,13 @@ void ApplyBodyColor2(u32 colour, CarImageData *imageData) {
 
     BlendPaintColorQuarters(s1, s2);
 
-    paletteAddress.entries = base;
-    paletteAddress.palette->gradients.bodyColor2Gradient[0] = s1;
-    paletteAddress.palette->gradients.bodyColor2Gradient[1] = g_PaintBlendShade0;
-    paletteAddress.palette->gradients.bodyColor2Gradient[2] = g_PaintBlendShade1;
+    paletteAddress = (CarPaintPalette *)base;
+    paletteAddress->gradients.bodyColor2Gradient[0] = s1;
+    paletteAddress->gradients.bodyColor2Gradient[1] = g_PaintBlendShade0;
+    paletteAddress->gradients.bodyColor2Gradient[2] = g_PaintBlendShade1;
     c = g_PaintBlendShade2;
-    paletteAddress.palette->gradients.bodyColor2Gradient[4] = s2;
-    paletteAddress.palette->gradients.bodyColor2Gradient[3] = c;
+    paletteAddress->gradients.bodyColor2Gradient[4] = s2;
+    paletteAddress->gradients.bodyColor2Gradient[3] = c;
 }
 
 

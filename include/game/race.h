@@ -14,14 +14,6 @@ struct GameCarRuntime;
 struct GameRenderSourcePoint;
 struct CarEntry;
 
-typedef union ReplayCarAddress {
-    struct PlayerCarRuntime *player;
-    struct GameCarRuntime *rivals;
-    ReplayCarState *state;
-    struct GameRenderSourcePoint *source;
-    void *runtime;
-} ReplayCarAddress;
-
 /* Grand Prix class index, 0-based; displayed as CLASS(n+1). Also the track
  * tier: course asset index = 0x57 + (course << 1) + (class << 3). OVAL is
  * gated to class >= 2. */
@@ -58,34 +50,13 @@ extern s32 g_GrandPrixRound;
  * (2 - mode). */
 extern s16 g_GrandPrixMode;
 
-/* In-race copy of g_GrandPrixSeries, latched when the grid is built. Outer
- * index of the per-series tables and, because the advanced series runs the
- * courses backwards, also the lap-direction flag. */
-typedef union RaceSeriesValue {
-    s32 series;
-    u16 trackDirection;
-} RaceSeriesValue;
-
-typedef union RaceSeriesAddress {
-    volatile s32 *series;
-    const s32 *stableSeries;
-    RaceSeriesValue *value;
-} RaceSeriesAddress;
-
 extern s32 g_RaceSeries;
 
-static inline u16 ReadRaceTrackDirection(void) {
-    RaceSeriesAddress address;
-
-    address.series = &g_RaceSeries;
-    return address.value->trackDirection;
-}
-
 static inline s32 ReadStableRaceSeries(void) {
-    RaceSeriesAddress address;
+    volatile s32 *address;
 
-    address.series = &g_RaceSeries;
-    return *address.stableSeries;
+    address = &g_RaceSeries;
+    return *((const s32 *)address);
 }
 
 /* Race phase: 0 pre-start (physics frozen), 1 countdown, 2 racing, 4/5
@@ -393,7 +364,7 @@ extern s16 g_RivalCueCooldown0;
 extern s16 g_RivalCueCooldown1;
 extern s16 g_RivalCueCooldown2;
 extern CVec g_TachoFaceColor;
-extern RenderBufferAddress g_TileStripBuffers[2];
+extern TILE *g_TileStripBuffers[2];
 extern u8 g_TileStripStorage[];
 extern s32 g_TimeRecordInsertRow;
 extern u8 g_TimeRecordNameCodes[];

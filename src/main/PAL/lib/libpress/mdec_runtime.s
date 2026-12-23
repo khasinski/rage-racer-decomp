@@ -42,8 +42,8 @@ glabel MdecUnpackStatus
 /* 8006459C 24E739A0 */  addiu $a3, $a3, %lo(g_MdecVlcLongCodeTable)
 /* 800645A0 1480000F */  bnez $a0, .L800645E0
 /* 800645A4 8D090000 */  lw $t1, 0x0($t0)
-/* 800645A8 3C088006 */  lui $t0, %hi(D_800648C8)
-/* 800645AC 250848C8 */  addiu $t0, $t0, %lo(D_800648C8)
+/* 800645A8 3C088006 */  lui $t0, %hi(g_MdecSavedState)
+/* 800645AC 250848C8 */  addiu $t0, $t0, %lo(g_MdecSavedState)
 /* 800645B0 8D040000 */  lw $a0, 0x0($t0)
 /* 800645B4 8D050004 */  lw $a1, 0x4($t0)
 /* 800645B8 8D020008 */  lw $v0, 0x8($t0)
@@ -251,8 +251,8 @@ glabel MdecUnpackStatus
 /* 8006488C 03E00008 */  jr $ra
 /* 80064890 00001020 */  add $v0, $zero, $zero
 .L80064894:
-/* 80064894 3C088006 */  lui $t0, %hi(D_800648C8)
-/* 80064898 250848C8 */  addiu $t0, $t0, %lo(D_800648C8)
+/* 80064894 3C088006 */  lui $t0, %hi(g_MdecSavedState)
+/* 80064898 250848C8 */  addiu $t0, $t0, %lo(g_MdecSavedState)
 /* 8006489C AD040000 */  sw $a0, 0x0($t0)
 /* 800648A0 AD050004 */  sw $a1, 0x4($t0)
 /* 800648A4 AD020008 */  sw $v0, 0x8($t0)
@@ -265,7 +265,7 @@ glabel MdecUnpackStatus
 /* 800648C0 03E00008 */  jr $ra
 /* 800648C4 20020001 */  addi $v0, $zero, 0x1
 endlabel MdecUnpackStatus
-dlabel D_800648C8
+dlabel g_MdecSavedState
 /* 800648C8 00000000 */  nop
 /* 800648CC 00000000 */  nop
 /* 800648D0 00000000 */  nop
@@ -275,4 +275,4 @@ dlabel D_800648C8
 /* 800648E0 00000000 */  nop
 /* 800648E4 00000000 */  nop
 /* 800648E8 00000000 */  nop
-enddlabel D_800648C8
+enddlabel g_MdecSavedState

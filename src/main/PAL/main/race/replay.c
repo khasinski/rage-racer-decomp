@@ -154,16 +154,11 @@ void ApplyReplayFrameAndTilt(s32 subframe, ReplayCarState *playerObj, ReplayCarS
 }
 
 void RecordReplayFrame(void) {
-    ReplayCarAddress player;
-    ReplayCarAddress rivals;
-
     if (g_GrandPrixMode != 0) {
-        player.player = &g_PlayerCar;
-        rivals.rivals = g_Cars;
-        StoreReplayCarFrame(g_ReplayWriteCursor, player.source, rivals.source);
+        StoreReplayCarFrame(g_ReplayWriteCursor, (GameRenderSourcePoint *)&g_PlayerCar,
+                            (GameRenderSourcePoint *)g_Cars);
     } else {
-        player.player = &g_PlayerCar;
-        StoreReplayTimeAttackFrame(g_ReplayWriteCursor, player.source);
+        StoreReplayTimeAttackFrame(g_ReplayWriteCursor, (GameRenderSourcePoint *)&g_PlayerCar);
     }
 
     g_ReplayWriteCursor++;

@@ -11,26 +11,24 @@
 
 
 void SeedReplayCars(void) {
-    ReplayCarAddress primary;
-    ReplayCarAddress secondary;
+    void *secondary;
 
     InitShuttleScenery();
 
-    primary.player = &g_PlayerCar;
-    secondary.rivals = g_Cars;
-    ApplyReplayFrameAndTilt(g_ReplayReadCursor, primary.state, secondary.state);
+    secondary = (void *)g_Cars;
+    ApplyReplayFrameAndTilt(g_ReplayReadCursor, (ReplayCarState *)&g_PlayerCar, (ReplayCarState *)secondary);
 
-    g_PlayerCar.trackPointIndex = FindTrackSegment(primary.runtime, g_PlayerCar.trackPointIndex);
-    SeedCarLapProgress(primary.runtime, 1);
-    AccumulateLapProgress(primary.runtime);
-    ResetCarTrackState(primary.runtime);
+    g_PlayerCar.trackPointIndex = FindTrackSegment((GameCarRuntime *)&g_PlayerCar, g_PlayerCar.trackPointIndex);
+    SeedCarLapProgress((GameCarRuntime *)&g_PlayerCar, 1);
+    AccumulateLapProgress((GameCarRuntime *)&g_PlayerCar);
+    ResetCarTrackState((GameCarRuntime *)&g_PlayerCar);
 
     if (g_GrandPrixMode == 1) {
         g_Cars[0].trackPointIndex =
-            FindTrackSegment(secondary.runtime, g_Cars[0].trackPointIndex);
-        SeedCarLapProgress(secondary.runtime, 1);
-        AccumulateLapProgress(secondary.runtime);
-        ResetCarTrackState(secondary.runtime);
+            FindTrackSegment(secondary, g_Cars[0].trackPointIndex);
+        SeedCarLapProgress(secondary, 1);
+        AccumulateLapProgress(secondary);
+        ResetCarTrackState(secondary);
     }
 }
 

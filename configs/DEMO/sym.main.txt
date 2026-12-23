@@ -2673,17 +2673,18 @@ g_SndKeyOffHigh = 0x801E0C2C; // inferred from 21 reference(s)
 
 // PAL text-unit aliases begin (generated)
 _card_write = 0x8006ABCC; // type:func
-func_80068A2C = 0x8006F7D4; // type:func
+g_TextPad80068A2C = 0x8006F7D4; // type:func
 ScaleMatrixL = 0x8006FEB8; // type:func
-func_8006944C = 0x800701F4; // type:func
-func_80069724 = 0x800704CC; // type:func
-func_80069C94 = 0x80070A3C; // type:func
-func_80069CBC = 0x80070A64; // type:func
+g_TextPad8006944C = 0x800701F4; // type:func
+g_TextPad80069724 = 0x800704CC; // type:func
+g_TextPad80069C94 = 0x80070A3C; // type:func
+g_TextPad80069CBC = 0x80070A64; // type:func
 _patch_gte = 0x80070D50; // type:func
-func_8006A018 = 0x80070DC0; // type:func
+GtePatchHandlerTail = 0x80070DC0; // type:func
 func_8006B330 = 0x800720D8; // type:func
 RestoreKernelRegisters = 0x80075538; // type:func
 func_80075420 = 0x8007C298; // type:func
 func_80076060 = 0x8007CED8; // type:func
 WaitEvent = 0x80081E7C; // type:func
 // PAL text-unit aliases end (generated)
+g_BssStart = 0x800A1CC0;

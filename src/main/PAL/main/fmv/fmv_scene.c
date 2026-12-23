@@ -19,12 +19,10 @@ void BeginFmv(s32 returnScene) {
 
 
 void UpdateFmv(void) {
-    FmvWorkBufferAddress workAddress;
 
     switch (g_FmvState) {
     case FMV_PLAYBACK_START:
-        workAddress.bytes = g_AssetBase;
-        StartFmvPlayback(workAddress.buffers);
+        StartFmvPlayback((FmvWorkBuffers *)g_AssetBase);
         /* fall through */
     case FMV_PLAYBACK_DECODE:
         DecodeFmvFrame();

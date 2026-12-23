@@ -23,7 +23,7 @@
  * 3-lap-equivalent short courses, reduced here to exactly one lap. */
 void EnterRaceScene(void) {
     s32 pad[2];
-    LapTimeTableAddress lapTableRow;
+    s32 lapTableRow;
     PlayerCarRuntime *player;
     s32 mode;
     s32 scene;
@@ -35,9 +35,6 @@ void EnterRaceScene(void) {
     s32 *first;
     s32 scratch;
     s32 *second;
-    SectorTimeTableAddress sectorAddress;
-    SectorTimeTableAddress lastSectorAddress;
-    LapTimeTableAddress lapAddress;
 
     SetupDisplay240(0, 0, 0);
     InitRenderState(5);
@@ -68,33 +65,20 @@ void EnterRaceScene(void) {
     g_SectorEndDistance[0] = trackLength / 3;
     g_SectorEndDistance[1] = g_SectorEndDistance[0] * 2;
     tableOffset = (mode * 12) + (scene * 48);
-    sectorAddress.table = g_BestSectorTimes;
-    sectorAddress.bytes += tableOffset;
-    g_RefSectorTimes.fields.first = sectorAddress.pointer[0];
+    g_RefSectorTimes.fields.first = ((s32 *)((u8 *)g_BestSectorTimes + tableOffset))[0];
     scene *= 32;
-    sectorAddress.table = g_BestSectorTimes;
-    sectorAddress.bytes += tableOffset;
-    g_RefSectorTime1 = sectorAddress.pointer[1];
+    g_RefSectorTime1 = ((s32 *)((u8 *)g_BestSectorTimes + tableOffset))[1];
     mode *= 8;
     do {
         do {
             g_SectorIndex = -2;
         } while (0);
-        /* g_BestLapTimes[g_RaceSeries][g_CourseIndex][g_GrandPrixMode],
-         * which is how the same table is spelled four times elsewhere in
-         * this file. Written indexed here, or with the three offsets folded
-         * together, the schedule around these address calculations changes. */
-        lapAddress.table = g_BestLapTimes;
-        lapAddress.bytes += scene;
-        lapTableRow.bytes = lapAddress.bytes;
-        count = mode + lapTableRow.value;
+        /* The best lap of [g_RaceSeries][g_CourseIndex][g_GrandPrixMode]. */
+        lapTableRow = (s32)g_BestLapTimes + scene;
+        count = mode + lapTableRow;
         scratch = g_GrandPrixMode * 4;
-        scratch += count;
-        lapAddress.value = scratch;
-        entry = lapAddress.pointer;
-        lastSectorAddress.table = g_BestSectorTimes;
-        lastSectorAddress.bytes += tableOffset;
-        g_RefSectorTime2 = lastSectorAddress.pointer[2];
+        entry = (s32 *)(scratch + count);
+        g_RefSectorTime2 = ((s32 *)((u8 *)g_BestSectorTimes + tableOffset))[2];
     } while (0);
     g_RefLapTime = *entry;
     count = (scratch = g_LapCount);

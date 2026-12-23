@@ -58,27 +58,11 @@ typedef union GameSaveHeaderRow {
     u16 halfwords[0x40];
 } GameSaveHeaderRow;
 
-typedef union GameSaveHeaderRowAddress {
-    s32 value;
-    GameSaveHeaderRow *pointer;
-} GameSaveHeaderRowAddress;
-
-typedef union GameSaveHeaderWordAddress {
-    u8 *bytes;
-    volatile u32 *word;
-} GameSaveHeaderWordAddress;
-
 typedef struct GameSaveHeaderClearCursor {
     u8 prefix[0xC];
     u16 reservedHalfword;
     u8 suffix[0x74];
 } GameSaveHeaderClearCursor;
-
-typedef union GameSaveHeaderRowsAddress {
-    u8 *bytes;
-    GameSaveHeaderRow *rows;
-    GameSaveHeaderClearCursor *clearCursors;
-} GameSaveHeaderRowsAddress;
 
 /* One piece of a prompt; `next` picks the x position of the piece after it and
  * is 0 on the last one. The Japanese builds draw prompts as cells of a kanji
@@ -163,14 +147,6 @@ typedef struct GameSaveBlock {
     u8 reserved[0x24];
     u32 checksum;          /* +0xFFC */
 } GameSaveBlock;
-
-typedef union GameSaveBlockAddress {
-    s32 offset;
-    u8 *bytePointer;
-    u16 *halfwordPointer;
-    s32 *wordPointer;
-    GameSaveBlock *pointer;
-} GameSaveBlockAddress;
 
 void AdvanceSaveHeaderCounter(void);
 void ClearSaveHeaderRows(GameSaveHeaderRow *rows);

@@ -140,20 +140,14 @@ void UpdatePlayerCar(PlayerCarRuntime *car) {
             case 0:
             case 5:
             {
-                CarInputAddress acceleratorInput;
-
-                acceleratorInput.pointer = &p->acceleratorInput.value;
-                *acceleratorInput.sampled = (g_NegconAnalogI << 8) / 106;
+                *(volatile s16 *)&p->acceleratorInput.value = (g_NegconAnalogI << 8) / 106;
                 p->brakeInput = (g_NegconAnalogII << 8) / 106;
                 break;
             }
             case 1:
             case 6:
             {
-                CarInputAddress acceleratorInput;
-
-                acceleratorInput.pointer = &p->acceleratorInput.value;
-                *acceleratorInput.sampled = (g_NegconAnalogII << 8) / 106;
+                *(volatile s16 *)&p->acceleratorInput.value = (g_NegconAnalogII << 8) / 106;
                 p->brakeInput = (g_NegconAnalogI << 8) / 106;
                 break;
             }
@@ -162,10 +156,7 @@ void UpdatePlayerCar(PlayerCarRuntime *car) {
                 break;
             case 3:
             {
-                CarInputAddress acceleratorInput;
-
-                acceleratorInput.pointer = &p->acceleratorInput.value;
-                *acceleratorInput.sampled = (g_NegconAnalogII << 8) / 106;
+                *(volatile s16 *)&p->acceleratorInput.value = (g_NegconAnalogII << 8) / 106;
                 p->brakeInput = (g_NegconAnalogL << 8) / 106;
                 break;
             }

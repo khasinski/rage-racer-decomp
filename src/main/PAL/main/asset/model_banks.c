@@ -87,25 +87,25 @@ void RegisterCourseModels(CourseModelAssetHeader *base) {
 }
 
 void InstallTerrainCellData(void *data) {
-    TerrainCellAssetAddress address;
+    u8 *address;
     TerrainCellAssetHeader *header;
     AssetAddress *ptr;
     s32 count;
     s32 i;
 
-    address.data = data;
-    g_TerrainCellGrid = address.grid;
-    address.bytes += TERRAIN_CELL_GRID_SIZE;
-    g_CellVisibilityTable = address.visibilityRows;
-    address.bytes += CELL_VISIBILITY_TABLE_SIZE;
-    header = address.header;
+    address = (u8 *)data;
+    g_TerrainCellGrid = (u16 *)address;
+    address += TERRAIN_CELL_GRID_SIZE;
+    g_CellVisibilityTable = (CellVisibilityRow *)address;
+    address += CELL_VISIBILITY_TABLE_SIZE;
+    header = (TerrainCellAssetHeader *)address;
     ptr = header->cells;
     count = header->cellCount;
     SCRATCH_CELL_TABLE = ptr;
     g_TerrainCellCount = count;
-    SCRATCH_CELL_FACES = address.bytes + header->faces.offset;
+    SCRATCH_CELL_FACES = address + header->faces.offset;
     for (i = 0; i < count; i++) {
-        ptr->pointer = address.bytes + ptr->offset;
+        ptr->pointer = address + ptr->offset;
         ptr++;
     }
 }

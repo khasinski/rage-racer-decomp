@@ -32,4 +32,4 @@ s32 g_AssetLoadState = 0;
 
 Rect g_TeamLogoClutRect = { 16, 480, 16, 1 };
 
-TeamLogoRect g_TeamLogoRect = { { 656, 48, 16, 64 } };
+Rect g_TeamLogoRect = { 656, 48, 16, 64 };

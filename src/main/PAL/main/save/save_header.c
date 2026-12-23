@@ -11,10 +11,9 @@ void ClearSaveHeaderRows(GameSaveHeaderRow *rows) {
     s32 j;
     u8 *ptr2;
     GameSaveHeaderClearCursor *ptr3;
-    GameSaveHeaderRowsAddress rowsAddress;
-    GameSaveHeaderWordAddress clearAddress;
+    GameSaveHeaderClearCursor *rowsAddress;
 
-    rowsAddress.bytes = rowBytes;
+    rowsAddress = (GameSaveHeaderClearCursor *)rowBytes;
 
     do {
         rowBytes[0] = 0;
@@ -26,20 +25,18 @@ void ClearSaveHeaderRows(GameSaveHeaderRow *rows) {
             j--;
         } while (j >= 0);
 
-        clearAddress.bytes = &rowBytes[8];
-        *clearAddress.word = 0;
+        *(volatile u32 *)&rowBytes[8] = 0;
 
         j = 0;
-        ptr3 = rowsAddress.clearCursors;
+        ptr3 = rowsAddress;
         do {
             j++;
         } while ((ptr3->reservedHalfword = 0, j < 0x38));
 
-        clearAddress.bytes = &rowBytes[0x7C];
-        *clearAddress.word = 0;
+        *(volatile u32 *)&rowBytes[0x7C] = 0;
         rowBytes += 0x80;
         i++;
-        rowsAddress.clearCursors++;
+        rowsAddress++;
     } while (i < 3);
 }
 

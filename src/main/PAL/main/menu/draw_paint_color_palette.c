@@ -82,13 +82,11 @@ s32 DrawPaintColorPalette(s32 *counter, s32 step, s32 index) {
         i = 0;
         colorIndex = 1;
         do {
-            PaintColorAddress colorAddress;
+            Rgb *swatch = (Rgb *)((u8 *)colors + i);
 
-            colorAddress.pointer = colors;
-            colorAddress.bytes += i;
             DrawSolidRect(ot, (s16)(xBaseHalf + colorIndex), (s16)(yBase + 0x210), 8,
-                          0x10, colorAddress.pointer->r, colorAddress.pointer->g,
-                          colorAddress.pointer->b, 0xFF);
+                          0x10, swatch->r, swatch->g,
+                          swatch->b, 0xFF);
             i += 3;
             colorIndex += 8;
             xOffset++;

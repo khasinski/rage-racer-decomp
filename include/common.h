@@ -3,7 +3,6 @@
 
 #include "version.h"
 #include "include_asm.h"
-#include "asm_macros.h"
 
 typedef signed char s8;
 typedef unsigned char u8;
@@ -14,11 +13,9 @@ typedef unsigned int u32;
 typedef float f32;
 
 /*
- * Word views. The retail code reads the same storage at two widths or two
+ * Word view. The retail code reads the same storage at two widths or two
  * signednesses all over the tree, and gcc 2.6.3 will not let a plain cast do
- * it: a union member reference is what makes it reload the word. Each of these
- * had been re-invented as a private typedef in a dozen headers and source
- * files under a dozen names; they are all the same device and live here.
+ * it: a union member reference is what makes it reload the word.
  */
 typedef union SplitWord {
     s32 value;
@@ -28,21 +25,18 @@ typedef union SplitWord {
     } half;
 } SplitWord;
 
-typedef union SignedWord {
-    s32 value;
-    u32 unsignedValue;
-} SignedWord;
-
-typedef union SignedHalf {
-    u16 value;
-    s16 signedValue;
-} SignedHalf;
-
-typedef union ShortPointer {
-    s32 value;
-    s16 *pointer;
-} ShortPointer;
-
+/*
+ * What is left of the register pins (`register T x asm("$N")`) and empty
+ * barriers (`asm("")`) in this tree is load-bearing: removing one changes .text.
+ * Those outside the GTE code carry a MATCHING comment saying what goes wrong
+ * without them. If a function can be written so that it needs none, write it
+ * that way; the usual culprits were a variable declared with the wrong width and
+ * one variable standing in for two.
+ *
+ * To compare, use the *instruction stream*, not whole .o files and not raw
+ * objdump text: -g -gcoff embeds line numbers and <LMnnn> annotations, so any
+ * edit that changes the line count reports a false difference.
+ */
 
 /*
  * Reads or writes a struct member without the compiler's "this lives inside a
@@ -53,26 +47,6 @@ typedef union ShortPointer {
  * access is just a load or store at a computed address, and the ordering is
  * restored without a memory clobber. Same address, same width, no barrier.
  */
-/*
- * Register pins -- `register T x asm("$N")` and `asm("" : "=r"(x) : "0"(x))` --
- * and bare `asm("" ::: "memory")` barriers in this tree are load-bearing:
- * removing one changes .text. They are not annotated individually; assume any
- * of them matters and verify with `make check` before deleting.
- *
- * This has been measured exhaustively: every pure barrier and every pin was
- * removed in turn and the object compared against a baseline. Only a handful
- * turned out to be removable, and none hold each other - no function is free
- * when all its pins go at once, and no intra-function pair is removable
- * together.
- * Combinations across functions cannot matter, since register allocation is
- * per function.
- *
- * If you repeat that sweep, compare the *instruction stream*, not whole .o
- * files and not raw objdump text: -g -gcoff embeds line numbers and <LMnnn>
- * annotations, so any edit that changes the line count reports a false
- * difference. Two rounds of this tree's results were wrong for that reason.
- */
-
 #define RAW(x) (*(__typeof__(x) *)((s32)&(x)))
 
 #endif

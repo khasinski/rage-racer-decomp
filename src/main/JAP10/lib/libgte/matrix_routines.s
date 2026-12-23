@@ -537,7 +537,7 @@ glabel TransformCollisionVector
 endlabel TransformCollisionVector
 
 
-glabel func_8006896C
+glabel ScaleMatrixL
     /* 5916C 8006896C 0000888C */  lw         $t0, 0x0($a0)
     /* 59170 80068970 0000AB8C */  lw         $t3, 0x0($a1)
     /* 59174 80068974 FFFF0931 */  andi       $t1, $t0, 0xFFFF
@@ -611,7 +611,7 @@ glabel func_8006896C
     /* 59284 80068A84 034B0900 */  sra        $t1, $t1, 12
     /* 59288 80068A88 0800E003 */  jr         $ra
     /* 5928C 80068A8C 100089AC */   sw        $t1, 0x10($a0)
-endlabel func_8006896C
+endlabel ScaleMatrixL
 
 /* Handwritten function */
 

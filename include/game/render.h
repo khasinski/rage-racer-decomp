@@ -11,16 +11,6 @@
 #include "psyq/gpu.h"
 #include "psyq/gte.h"
 
-typedef union OrderingTableAddress {
-    s32 value;
-    void *pointer;
-} OrderingTableAddress;
-
-typedef union VisibilityMaskAddress {
-    s32 value;
-    u32 *pointer;
-} VisibilityMaskAddress;
-
 /*
  * One entry of a timed draw script. `type` picks the primitive and `time` is
  * when it starts; the two pointers split the description in two, which is what
@@ -163,11 +153,6 @@ extern ScriptedTriangleMotion g_TriangleMotions[];
 extern ScriptedQuadShape g_QuadShapes[];
 extern ScriptedQuadMotion g_QuadMotions[];
 
-typedef union TimedDrawCommandAddress {
-    s32 value;
-    TimedDrawCommand *pointer;
-} TimedDrawCommandAddress;
-
 /* A ready-made SPRT description; BuildSpriteFromDesc expands it into a scratchpad
  * SPRT. g_TachoNeedleSprite is the one instance. */
 typedef struct GameSpriteDesc {
@@ -183,11 +168,6 @@ typedef struct GameSpriteDesc {
     u8 padE[2];
     s32 semiTrans;
 } GameSpriteDesc;
-
-typedef union GameSpriteDescAddress {
-    u8 *bytes;
-    GameSpriteDesc *descriptors;
-} GameSpriteDescAddress;
 
 extern GameSpriteDesc g_TachoNeedleSprite;
 void BuildSpriteFromDesc(SPRT *prim, GameSpriteDesc *src);
@@ -411,7 +391,7 @@ void UpdateEnvironment(void);
  * into the ordering table `ot` with AddPrim. Sprites and textured quads turn a
  * linear CLUT index into VRAM clut coordinates (20 cluts per row, first row at
  * y = 0x1E0). Where an `alpha` argument exists, 0xFF means opaque; anything
- * else enables semi-transparency and appends a blend packet via func_80017390.
+ * else enables semi-transparency and appends a blend packet with QueueDrawModePrim.
  */
 void DrawSprite(
     void *ot,
@@ -865,22 +845,6 @@ extern s32 g_EnvironmentModePrev;
 typedef struct EnvironmentPalette {
     Rgb colors[16];
 } EnvironmentPalette;
-
-typedef union EnvironmentPaletteAddress {
-    s32 value;
-    EnvironmentPalette *palettePointer;
-    Rgb *colorPointer;
-} EnvironmentPaletteAddress;
-
-typedef s32 EnvironmentClutOffset;
-
-typedef union EnvironmentClutAddress {
-    EnvironmentClutOffset clutOffset;
-    s32 value;
-    u8 *bytes;
-    u16 *pointer;
-    s16 *signedPointer;
-} EnvironmentClutAddress;
 
 extern EnvironmentPalette *g_EnvPaletteTable;
 /* The 16 interpolated BGR555 entries uploaded to VRAM at (0xE0, 0x1E6). */

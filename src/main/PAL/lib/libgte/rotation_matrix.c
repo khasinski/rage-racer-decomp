@@ -1,7 +1,7 @@
 #include "common.h"
 #include "psyq/gte.h"
 
-u32 func_80069CBC[3] __attribute__((section(".text"))) = { 0, 0, 0 };
+u32 g_TextPad80069CBC[3] __attribute__((section(".text"))) = { 0, 0, 0 };
 
 /*
  * 3x3 s16 matrix transpose: dst[i][j] = src[j][i].

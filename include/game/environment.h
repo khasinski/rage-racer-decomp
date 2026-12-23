@@ -27,11 +27,6 @@ struct GameEnvironmentCue {
 typedef char GameEnvironmentCueSizeCheck[
     sizeof(struct GameEnvironmentCue) == 0x30 ? 1 : -1];
 
-typedef union GameEnvironmentScriptAddress {
-    u32 *words;
-    struct GameEnvironmentCue *cues;
-} GameEnvironmentScriptAddress;
-
 typedef struct GameEnvColorSlot {
     GameEnvColor cur;
     GameEnvColor from;

@@ -44,7 +44,7 @@ long StGetNext(StRingEventRecord **addr, StRingEventRecord **header) {
         if (g_StEndFrame != 0) {
             entry->state = 0;
         }
-        
+
         entry = (StRingEventRecord *)&g_StRingBase[g_StRingSlot];
     }
     if (entry->state == 2) {

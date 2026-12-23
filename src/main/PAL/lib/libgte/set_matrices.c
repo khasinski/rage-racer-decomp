@@ -11,7 +11,7 @@
  * include/psyq/gte_macros.h; ordinary CPU work (the fixed-point shifts) stays
  * in C. The `.align 4` directives reproduce the 16-byte function alignment the
  * retail object uses from SetBackColor onward (the padding shows up as the
- * zero-word "functions" func_80069A70 / func_80069A84).
+ * zero-word "functions" in front of it).
  */
 
 /* --- SetRotMatrix.s --- */

@@ -7,7 +7,7 @@
 
 void UploadImageBlock(GameImageAssetHeaderWord *asset) {
     GameImageBlock *block;
-    GameImageAssetAddress address;
+    GameImageAssetHeaderWord *address;
     Rect rect;
     s32 flags;
 
@@ -16,20 +16,20 @@ void UploadImageBlock(GameImageAssetHeaderWord *asset) {
     asset++;
 
     if (flags & 8) {
-        address.words = asset;
-        block = address.block;
+        address = asset;
+        block = (GameImageBlock *)address;
         rect.x = block->x;
         rect.y = block->y;
         rect.w = block->w;
         rect.h = block->h;
         LoadImage(&rect, block->pixels);
         DrawSync(0);
-        address.block = block;
-        asset = address.words + (block->size >> 2);
+        address = (GameImageAssetHeaderWord *)block;
+        asset = address + (block->size >> 2);
     }
 
-    address.words = asset;
-    block = address.block;
+    address = asset;
+    block = (GameImageBlock *)address;
     rect.x = block->x;
     rect.y = block->y;
     rect.w = block->w;

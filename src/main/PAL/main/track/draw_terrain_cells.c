@@ -354,6 +354,8 @@ void DrawSkyBackground(void) {
         AddPrim(&scratch->orderingTable[SKY_OT_NEAR], g4);
         cursor = next;
 
+        /* MATCHING: these two only stop GCC from scheduling the divisions of the
+         * upper band into each other. */
         asm("");
         upperX = panelX - rowStepX;
         screenX2 = upperX / 256;

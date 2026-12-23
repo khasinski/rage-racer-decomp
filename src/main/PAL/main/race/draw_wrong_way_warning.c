@@ -12,11 +12,6 @@
  * primitive at this address and bumps it past what it wrote. */
 #define SCRATCH (SCRATCH_PRIM_CURSOR_AS(u8))
 
-typedef union TachometerColorAddress {
-    u8 *components;
-    s32 *packed;
-} TachometerColorAddress;
-
 void DrawWrongWayWarning(void) {
     u8 *cursor;
     SPRT *sprite;
@@ -96,56 +91,34 @@ s32 DrawTachometer(s32 rpm, s32 flash, s32 type, s32 amt) {
         prim->t.r0 = ((96 - amt) * 32 + p->needleColor[0] * amt) / 96;
         prim->t.g0 = ((96 - amt) * 32 + p->needleColor[1] * amt) / 96;
         prim->t.b0 = ((96 - amt) * 32 + p->needleColor[2] * amt) / 96;
-        {
-            GameFrameContextAddress frame;
-            frame.bytes = g_DrawBuffer;
-            clutAddress = &frame.context->layout.raceHud.tachometerFace.clut;
-        }
+        clutAddress = &((GameFrameContext *)g_DrawBuffer)->layout.raceHud.tachometerFace.clut;
         *clutAddress = 0x33A8;
     } else if (type == 2) {
-        TachometerColorAddress packetColor;
-        TachometerColorAddress needleColor;
         s16 *clutAddress;
 
-        {
-            GameFrameContextAddress frame;
-            frame.bytes = g_DrawBuffer;
-            clutAddress = &frame.context->layout.raceHud.tachometerFace.clut;
-        }
+        clutAddress = &((GameFrameContext *)g_DrawBuffer)->layout.raceHud.tachometerFace.clut;
         *clutAddress = 0x33E8;
         g_TachoFaceColor.b = 0x80;
         g_TachoFaceColor.g = 0x80;
         g_TachoFaceColor.r = 0x80;
-        packetColor.components = &prim->t.r0;
-        needleColor.components = p->needleColorAlt;
-        *packetColor.packed = *needleColor.packed;
+        *(s32 *)&prim->t.r0 = *(s32 *)p->needleColorAlt;
     } else {
-        TachometerColorAddress packetColor;
-        TachometerColorAddress needleColor;
         s16 *clutAddress;
         s16 rv = 0x33A8;
 
-        {
-            GameFrameContextAddress frame;
-            frame.bytes = g_DrawBuffer;
-            clutAddress = &frame.context->layout.raceHud.tachometerFace.clut;
-        }
+        clutAddress = &((GameFrameContext *)g_DrawBuffer)->layout.raceHud.tachometerFace.clut;
         *clutAddress = rv;
         g_TachoFaceColor.b = 0x80;
         g_TachoFaceColor.g = 0x80;
         g_TachoFaceColor.r = 0x80;
-        packetColor.components = &prim->t.r0;
-        needleColor.components = p->needleColor;
-        *packetColor.packed = *needleColor.packed;
+        *(s32 *)&prim->t.r0 = *(s32 *)p->needleColor;
     }
 
     prim->t.code = code7;
     AddPrim(g_DrawBuffer + 0xCC, prim);
     prim++;
     {
-        RenderBufferAddress cursor;
-        cursor.polyF4 = prim;
-        SCRATCH = cursor.bytes;
+        SCRATCH = (u8 *)prim;
     }
 
     {
@@ -166,19 +139,13 @@ s32 DrawTachometer(s32 rpm, s32 flash, s32 type, s32 amt) {
     }
 
     {
-        GameFrameContextAddress frame;
-        frame.bytes = g_DrawBuffer;
-        frame.context->layout.raceHud.tachometerFace.t.r0 = g_TachoFaceColor.r;
+        ((GameFrameContext *)g_DrawBuffer)->layout.raceHud.tachometerFace.t.r0 = g_TachoFaceColor.r;
     }
     {
-        GameFrameContextAddress frame;
-        frame.bytes = g_DrawBuffer;
-        frame.context->layout.raceHud.tachometerFace.t.g0 = g_TachoFaceColor.g;
+        ((GameFrameContext *)g_DrawBuffer)->layout.raceHud.tachometerFace.t.g0 = g_TachoFaceColor.g;
     }
     {
-        GameFrameContextAddress frame;
-        frame.bytes = g_DrawBuffer;
-        frame.context->layout.raceHud.tachometerFace.t.b0 = g_TachoFaceColor.b;
+        ((GameFrameContext *)g_DrawBuffer)->layout.raceHud.tachometerFace.t.b0 = g_TachoFaceColor.b;
     }
 
     { u8 *g = g_DrawBuffer; AddPrim(g + 0xCC, g + 0x236CC); }
@@ -204,9 +171,7 @@ s32 DrawTachometer(s32 rpm, s32 flash, s32 type, s32 amt) {
         q++;
         AddPrim(g + 0xCC, tile);
         {
-            RenderBufferAddress cursor;
-            cursor.tile = q;
-            SCRATCH = cursor.bytes;
+            SCRATCH = (u8 *)q;
         }
     }
 }
@@ -241,9 +206,7 @@ void DrawFullscreenFadeTile(s32 color, s32 tpage) {
     packet++;
     AddPrim(ot, prim);
     {
-        RenderBufferAddress cursor;
-        cursor.tile = packet;
-        SCRATCH = QueueDrawModePrim(g_DrawBuffer + 0xCC, cursor.bytes, tpage);
+        SCRATCH = QueueDrawModePrim(g_DrawBuffer + 0xCC, (u8 *)packet, tpage);
     }
 }
 

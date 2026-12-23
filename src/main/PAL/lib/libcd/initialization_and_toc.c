@@ -14,6 +14,7 @@ long CdGetToc2(long maxTracks, u_char *out) {
     u_char *toc = out;
     long oldHandler;
     long firstTrack;
+    /* MATCHING: unpinned, `ptr` and its neighbours rotate registers. */
     register u_char *ptr asm("$17");
     long count;
     long lastTrack;
