@@ -14,7 +14,7 @@ DispEnv *PutDispEnv(DispEnv *env) {
     flags = 0x8000000;
 
     if (g_GpuFuncs.graphDebug >= 2) {
-        g_GpuFuncs.printf(g_FmtGpuPutDispEnv, s0);
+        g_GpuFuncs.printf("PutDispEnv(%08x)...\n", s0);
     }
 
     if ((u_long)(g_GpuFuncs.graphType - 1) < 2) {

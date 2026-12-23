@@ -187,7 +187,7 @@ void UpdateWheelModeScene(void) {
         }
         g_RaceFadeTimer++;
     } else if (g_RacePhase == 4) {
-        DrawText8x8(0x5C, 0x78, &g_TextCongratulations, 0x7811);
+        DrawText8x8(0x5C, 0x78, "CONGRATULATIONS!!", 0x7811);
         DrawFullscreenFadeTile(g_RaceFadeTimer * 2, 0x29);
         g_RaceFadeTimer++;
         if (g_RaceFadeTimer <= 200) {

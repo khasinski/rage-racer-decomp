@@ -50,25 +50,25 @@ CdlFILE *DsSearchFile(CdlFILE *out, char *path) {
     }
     if (n >= 8) {
         if (g_CdDebugLevel > 0) {
-            printf(g_FmtCdPathLevelError, path, n);
+            printf("%s: path level (%d) error\n", path, n);
         }
         return 0;
     }
     if (buf[0] == 0) {
         if (g_CdDebugLevel > 0) {
-            printf(g_FmtCdDirNotFound, path);
+            printf("%s: dir was not found\n", path);
         }
         return 0;
     }
     *b = 0;
     if (CD_cachefile(type) == 0) {
         if (g_CdDebugLevel > 0) {
-            printf(g_MsgCdDiscError);
+            printf("CdSearchFile: disc error\n");
         }
         return 0;
     }
     if (g_CdDebugLevel >= 2) {
-        printf(g_FmtCdSearching, buf);
+        printf("CdSearchFile: searching %s...\n", buf);
     }
     {
         char *base = g_CdFileCache[0].name;
@@ -81,7 +81,7 @@ CdlFILE *DsSearchFile(CdlFILE *out, char *path) {
         }
         if (CD_namecmp(nm, buf)) {
             if (g_CdDebugLevel >= 2) {
-                printf(g_FmtCdFileFound, buf);
+                printf("%s:  found\n", buf);
             }
             *out = *rec;
             return rec;
@@ -90,7 +90,7 @@ CdlFILE *DsSearchFile(CdlFILE *out, char *path) {
         nm += 24;
     }
     if (g_CdDebugLevel > 0) {
-        printf(g_FmtCdFileNotFound, buf);
+        printf("%s: not found\n", buf);
     }
     return 0;
 }

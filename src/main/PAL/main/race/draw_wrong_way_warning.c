@@ -79,9 +79,9 @@ s32 DrawTachometer(s32 rpm, s32 flash, s32 type, s32 amt) {
 
     if (type == 1) {
         if (amt > 96) amt = 96;
-        g_TachoFaceB = -128 - amt;
-        g_TachoFaceG = -128 - amt;
-        g_TachoFaceR = -128 - amt;
+        g_TachoFaceColor.b = -128 - amt;
+        g_TachoFaceColor.g = -128 - amt;
+        g_TachoFaceColor.r = -128 - amt;
         prim->t.r0 = (amt * 32 + p->needleColor[0] * (96 - amt)) / 96;
         prim->t.g0 = (amt * 32 + p->needleColor[1] * (96 - amt)) / 96;
         prim->t.b0 = (amt * 32 + p->needleColor[2] * (96 - amt)) / 96;
@@ -90,9 +90,9 @@ s32 DrawTachometer(s32 rpm, s32 flash, s32 type, s32 amt) {
 
         amt -= 32;
         if (amt < 0) amt = 0;
-        g_TachoFaceB = amt + 32;
-        g_TachoFaceG = amt + 32;
-        g_TachoFaceR = amt + 32;
+        g_TachoFaceColor.b = amt + 32;
+        g_TachoFaceColor.g = amt + 32;
+        g_TachoFaceColor.r = amt + 32;
         prim->t.r0 = ((96 - amt) * 32 + p->needleColor[0] * amt) / 96;
         prim->t.g0 = ((96 - amt) * 32 + p->needleColor[1] * amt) / 96;
         prim->t.b0 = ((96 - amt) * 32 + p->needleColor[2] * amt) / 96;
@@ -113,9 +113,9 @@ s32 DrawTachometer(s32 rpm, s32 flash, s32 type, s32 amt) {
             clutAddress = &frame.context->layout.raceHud.tachometerFace.clut;
         }
         *clutAddress = 0x33E8;
-        g_TachoFaceB = 0x80;
-        g_TachoFaceG = 0x80;
-        g_TachoFaceR = 0x80;
+        g_TachoFaceColor.b = 0x80;
+        g_TachoFaceColor.g = 0x80;
+        g_TachoFaceColor.r = 0x80;
         packetColor.components = &prim->t.r0;
         needleColor.components = p->needleColorAlt;
         *packetColor.packed = *needleColor.packed;
@@ -131,9 +131,9 @@ s32 DrawTachometer(s32 rpm, s32 flash, s32 type, s32 amt) {
             clutAddress = &frame.context->layout.raceHud.tachometerFace.clut;
         }
         *clutAddress = rv;
-        g_TachoFaceB = 0x80;
-        g_TachoFaceG = 0x80;
-        g_TachoFaceR = 0x80;
+        g_TachoFaceColor.b = 0x80;
+        g_TachoFaceColor.g = 0x80;
+        g_TachoFaceColor.r = 0x80;
         packetColor.components = &prim->t.r0;
         needleColor.components = p->needleColor;
         *packetColor.packed = *needleColor.packed;
@@ -168,17 +168,17 @@ s32 DrawTachometer(s32 rpm, s32 flash, s32 type, s32 amt) {
     {
         GameFrameContextAddress frame;
         frame.bytes = g_DrawBuffer;
-        frame.context->layout.raceHud.tachometerFace.t.r0 = g_TachoFaceR;
+        frame.context->layout.raceHud.tachometerFace.t.r0 = g_TachoFaceColor.r;
     }
     {
         GameFrameContextAddress frame;
         frame.bytes = g_DrawBuffer;
-        frame.context->layout.raceHud.tachometerFace.t.g0 = g_TachoFaceG;
+        frame.context->layout.raceHud.tachometerFace.t.g0 = g_TachoFaceColor.g;
     }
     {
         GameFrameContextAddress frame;
         frame.bytes = g_DrawBuffer;
-        frame.context->layout.raceHud.tachometerFace.t.b0 = g_TachoFaceB;
+        frame.context->layout.raceHud.tachometerFace.t.b0 = g_TachoFaceColor.b;
     }
 
     { u8 *g = g_DrawBuffer; AddPrim(g + 0xCC, g + 0x236CC); }

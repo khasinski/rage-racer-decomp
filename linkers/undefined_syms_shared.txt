@@ -1,0 +1,31 @@
+/*
+ * Linker symbols shared by every release.
+ *
+ * The hand-written render/terrain_submission.s loads addresses with plain
+ * lui/ori pairs. The assembler cannot fold those into %hi/%lo, so each half is
+ * a symbol of its own.
+ */
+EmitCoursePolyF4Fog_0x14_hi = (EmitCoursePolyF4Fog + 0x14) >> 16;
+EmitCoursePolyF4Fog_0x14_lo = (EmitCoursePolyF4Fog + 0x14) & 0xFFFF;
+EmitCoursePolyF4_0x10_hi = (EmitCoursePolyF4 + 0x10) >> 16;
+EmitCoursePolyF4_0x10_lo = (EmitCoursePolyF4 + 0x10) & 0xFFFF;
+EmitCoursePolyFT4Fog_hi = (EmitCoursePolyFT4Fog) >> 16;
+EmitCoursePolyFT4Fog_lo = (EmitCoursePolyFT4Fog) & 0xFFFF;
+EmitCoursePolyFT4_0x10_hi = (EmitCoursePolyFT4 + 0x10) >> 16;
+EmitCoursePolyFT4_0x10_lo = (EmitCoursePolyFT4 + 0x10) & 0xFFFF;
+EmitCourseSubdividedFT4Fog_hi = (EmitCourseSubdividedFT4Fog) >> 16;
+EmitCourseSubdividedFT4Fog_lo = (EmitCourseSubdividedFT4Fog) & 0xFFFF;
+EmitCourseSubdividedFT4_0xC_hi = (EmitCourseSubdividedFT4 + 0xC) >> 16;
+EmitCourseSubdividedFT4_0xC_lo = (EmitCourseSubdividedFT4 + 0xC) & 0xFFFF;
+SubmitCourseSubdividedFaces_0x2A8_hi = (SubmitCourseSubdividedFaces + 0x2A8) >> 16;
+SubmitCourseSubdividedFaces_0x2A8_lo = (SubmitCourseSubdividedFaces + 0x2A8) & 0xFFFF;
+SubmitCourseSubdividedFaces_0x350_hi = (SubmitCourseSubdividedFaces + 0x350) >> 16;
+SubmitCourseSubdividedFaces_0x350_lo = (SubmitCourseSubdividedFaces + 0x350) & 0xFFFF;
+g_TerrainFaceHandlers_hi = g_TerrainFaceHandlers >> 16;
+g_TerrainFaceHandlers_lo = g_TerrainFaceHandlers & 0xFFFF;
+g_ModelFaceHandlers_hi = g_ModelFaceHandlers >> 16;
+g_ModelFaceHandlers_lo = g_ModelFaceHandlers & 0xFFFF;
+g_CourseFaceHandlers_hi = g_CourseFaceHandlers >> 16;
+g_CourseFaceHandlers_lo = g_CourseFaceHandlers & 0xFFFF;
+g_CourseFogFaceHandlers_hi = g_CourseFogFaceHandlers >> 16;
+g_CourseFogFaceHandlers_lo = g_CourseFogFaceHandlers & 0xFFFF;

@@ -154,7 +154,7 @@ s32 FormatMemoryCard(s32 port, s32 slot) {
     char device[8];
     s32 status;
 
-    sprintf(device, g_FmtCardDevice, port, slot);
+    sprintf(device, "bu%1d%1d:", port, slot);
     ClearMemoryCardSwEvents();
     BiosFormatDevice(device);
     status = WaitMemoryCardSwEvent();

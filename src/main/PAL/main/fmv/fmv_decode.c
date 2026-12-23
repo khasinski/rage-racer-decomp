@@ -31,7 +31,7 @@ void DecodeFmvFrame(void) {
 #if !defined(VERSION_JAP10)
     while (PresentFmvFrame(&g_FmvDecodeContext) == -1) {
         value = StGetBackloc(streamLoc);
-        printf(g_MsgFmvSector, value);
+        printf("%d ", value);
         sector = value;
         if ((g_StreamSectorCount < sector) || (value < 0)) {
             StartStreamRead(g_StreamLoc);

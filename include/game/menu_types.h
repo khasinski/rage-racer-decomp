@@ -82,10 +82,6 @@ static __inline__ u8 *GetTeamLogoCanvasBytes(u32 *words) {
     return address.bytePointer;
 }
 
-typedef struct PaintColorTable {
-    Rgb colors[18];
-} PaintColorTable;
-
 typedef union PaintColorAddress {
     s32 value;
     u8 *bytes;
@@ -115,18 +111,9 @@ typedef struct TeamLogoTexturePos {
     u16 y;
 } TeamLogoTexturePos;
 
-typedef struct MenuLightBurstBand {
-    u16 values[33];
-} MenuLightBurstBand;
-
 enum MenuPalette {
     MENU_PAINT_COLOR_COUNT = 18
 };
-
-/* 6x6 mask selecting the DESIGN MODE script cells to draw. */
-typedef struct DesignModeCellMask {
-    u8 cells[6][6];
-} DesignModeCellMask;
 
 /* Screen-space output produced while flipping the course card. */
 typedef union MenuProjectedVertex {
@@ -138,11 +125,6 @@ typedef union MenuProjectedVertex {
     } position;
     s16 components[4];
 } MenuProjectedVertex;
-
-/* Texture coordinates for the four glyph cells of a NeGcon setup panel. */
-typedef struct NegconUvTemplate {
-    u8 uv[8];
-} NegconUvTemplate;
 
 typedef struct ClassRecordSprite {
     u8 u1;

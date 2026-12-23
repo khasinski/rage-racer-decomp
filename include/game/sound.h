@@ -182,20 +182,14 @@ extern s32 g_PrizeCountStep; /* +0x20 */
 extern s16 g_SoundSlotTone[][2];
 
 
-/*
- * Indexed effect table in rodata at g_IndexedEffects: three entries, twelve bytes
- * each, selected by SetIndexedEffectVoice (index clamped to 0..2). The old
- * g_IndexedEffectVolumes symbol (g_IndexedEffectBaseVolumes) is g_IndexedEffects + 8, the third word
- * of the same element, which is why both were indexed by the same i * 12.
- * Retail data: { 14, 0, 64 }, { 14, 0, 64 }, { 16, 0, 90 }.
- */
+/* Picked by SetIndexedEffectVoice, which clamps the index to 0..2. */
 typedef struct IndexedEffect {
     s32 tone;
     s32 unused;
     s32 volume;
 } IndexedEffect; /* sizeof 0xC */
 
-extern IndexedEffect g_IndexedEffects[];
+extern const IndexedEffect g_IndexedEffects[3];
 
 typedef struct SoundModeSlot {
     s32 left;
@@ -208,22 +202,7 @@ typedef struct SoundModeEntry {
     SoundModeSlot slots[2];
 } SoundModeEntry;
 
-typedef union SoundModeEntryAddress {
-    s32 value;
-    u8 *bytes;
-    s32 *wordPointer;
-    const SoundModeEntry *pointer;
-} SoundModeEntryAddress;
-
-extern const SoundModeEntry g_SoundModes[];
-
-static __inline__ const SoundModeEntry *GetSoundModeAtByteOffset(s32 byteOffset) {
-    SoundModeEntryAddress address;
-
-    address.pointer = g_SoundModes;
-    address.bytes += byteOffset;
-    return address.pointer;
-}
+extern const SoundModeEntry g_SoundModes[4];
 
 /*
  * Pre-race BGM picker (scene 0xA, left/right on the pad). Per-file types.

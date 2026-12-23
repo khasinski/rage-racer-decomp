@@ -80,11 +80,23 @@ typedef union GameSaveHeaderRowsAddress {
     GameSaveHeaderClearCursor *clearCursors;
 } GameSaveHeaderRowsAddress;
 
+/* One piece of a prompt; `next` picks the x position of the piece after it and
+ * is 0 on the last one. The Japanese builds draw prompts as cells of a kanji
+ * texture, the others as text. */
+#if defined(VERSION_JAPAN)
 typedef struct MemoryCardMessageRow {
-    s32 text;
-    u8 column;
+    u8 u;
+    u8 v;
+    u8 width;
+    u8 next;
+} MemoryCardMessageRow;
+#else
+typedef struct MemoryCardMessageRow {
+    char *text;
+    u8 next;
     u8 reserved[3];
 } MemoryCardMessageRow;
+#endif
 
 
 typedef struct SavedClassRecord {
@@ -251,14 +263,6 @@ extern s32 g_McMenuRowCursor;
 /* Declared identically by 64 translation units before this
  * header carried them. */
 
-extern char g_FmtCardDevice[];
-extern char g_FmtCardWildcard[];
-extern char g_FmtPlayTime[];
-extern char g_FmtSaveChecksum[];
-extern char g_FmtSaveRow[];
-extern char g_FmtSaveRowEmpty[];
-extern char g_FmtSaveRowTail[];
-extern char g_FmtString[];
 extern s32 g_McActionBusy;
 extern s32 g_McActionElapsed;
 extern s32 g_McActionOk;
@@ -273,7 +277,7 @@ extern s32 g_McDrawEnabled;
 extern s32 g_McErrorCountdown;
 extern s32 g_McErrorPending;
 extern s32 g_McErrorTicks;
-extern u8 g_McHelpText[];
+extern const char g_McHelpText[20][2][30];
 extern s32 g_McHwEventError;
 extern s32 g_McHwEventIoe;
 extern s32 g_McHwEventNew;
@@ -283,7 +287,7 @@ extern s32 g_McLastMenuState;
 extern s32 g_McLastSlot;
 extern s16 g_McMessageColumnX[];
 extern MemoryCardMessageRow *g_McMessageRows[];
-extern u8 g_McMessageText[];
+extern const char g_McMessageText[16][30];
 extern s32 g_McNoCardTicks;
 extern s32 g_McPollStatus;
 extern s32 g_McPollTicks;
@@ -292,9 +296,8 @@ extern s32 g_McSaveMode;
 extern s32 g_McSavedLoadPhase;
 extern s32 g_McSettleTicks;
 extern s32 g_McSlotCursor;
-extern char g_McSlotLabelError[];
-extern char g_McSlotLabelNoFile[];
-extern char g_McSlotLabels[];
+extern char g_McSlotLabels[][10];
+extern char g_McMenuRowLabels[][10];
 extern s32 g_McSlotUsedMask;
 extern s32 g_McStateChangeCount;
 extern s32 g_McStatusResult;
@@ -311,11 +314,16 @@ extern s32 g_McSwEventError;
 extern s32 g_McSwEventIoe;
 extern s32 g_McSwEventNew;
 extern s32 g_McSwEventTimeout;
-extern char g_MsgSaveChecksumOk[];
 extern s32 g_SaveElapsedTicks;
-extern char g_SaveFilePath[];
-extern u8 g_SaveNameCharset[];
-extern char g_SaveTitleSjis[];
+extern const char g_SaveFilePath[3][26];
+#if defined(VERSION_PAL)
+#define SAVE_TITLE_SIZE 70
+#elif defined(VERSION_USA)
+#define SAVE_TITLE_SIZE 60
+#else
+#define SAVE_TITLE_SIZE 50
+#endif
+extern const char g_SaveTitleSjis[3][SAVE_TITLE_SIZE];
 
 void BiosBuInit(void);
 void DrawMemoryCardMessage(s32 message);

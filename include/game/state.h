@@ -213,10 +213,7 @@ typedef enum BootLogoState {
 extern BootLogoState g_BootLogoState;
 extern s32 g_BootLogoTimer;
 extern s32 g_FrameCounter;
-extern u8 g_LibcLowerDigits[];
-extern u8 g_LibcNullText[];
 extern s32 g_LibcOutColumn;
-extern u8 g_LibcUpperDigits[];
 extern u16 g_NegconButtonPresets[][8];
 extern u8 g_NegconConfigButtonRows[];
 extern u8 g_NegconConfigLabelRows[];
@@ -284,5 +281,8 @@ extern Matrix g_DefaultLightMatrix;
 extern DVec g_PadCalloutButtonPoints[];
 extern DVec g_PadCalloutLabelPoints[];
 extern DVec g_PadLabelSlots[];
+
+/* The characters a player name is made of, by name code. */
+#define NAME_CHARSET "0123456789 ABCDEFGHIJKLMNOPQRSTUVWXYZ.-!?@"
 
 #endif

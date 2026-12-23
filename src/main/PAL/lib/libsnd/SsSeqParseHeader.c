@@ -49,11 +49,11 @@ long SsSeqParseHeader(short slot, long vabId, u_char *seqBytes) {
     if (seqBytes[0] == 'S' || seqBytes[0] == 'p') {
         s->read_pos = seqBytes + 8;
         if (seqBytes[7] != 1) {
-            printf(g_MsgSeqNotSeqData);
+            printf("This is not SEQ Data.\n");
             return -1;
         }
     } else {
-        printf(g_MsgSeqOldFormat);
+        printf("This is an old SEQ Data Format.\n");
         return 0;
     }
     hi = *s->read_pos++;

@@ -611,7 +611,8 @@ def check_coverage(placement, out_dir, version, readelf):
         for section in SECTIONS:
             want = sections.get(section, (0, 0))[1]
             got = sizes.get(section, 0)
-            if want != got:
+            # A table can end inside a word; the disassembler emits whole ones.
+            if got not in (want, want if section == '.text' else (want + 3) & ~3):
                 problems.append((obj, '%s: base 0x%X, target 0x%X' % (section, want, got)))
     return problems
 
@@ -704,7 +705,7 @@ def main(argv=None):
     prefix = 'build/%s/' % version
     src_lead = 'src/%s/' % basename
     jobs = []
-    for obj in placement:
+    for obj, sections in placement.items():
         if not obj.startswith(prefix):
             continue
         relative = obj[len(prefix):]
@@ -714,6 +715,16 @@ def main(argv=None):
             unit = relative[len(src_lead):].removesuffix('.o')
             unit = unit.removesuffix('.c').removesuffix('.s')
             source = asm_root / ('%s.s' % unit)
+            if not source.exists():
+                # splat writes nothing for a unit without code, so a file of
+                # tables comes from the executable the way raw data does.
+                with (ROOT / obj).open('rb') as handle:
+                    elf = ELFFile(handle)
+                    text = elf.get_section_by_name('.text')
+                    if text is None or not text['sh_size']:
+                        source.parent.mkdir(parents=True, exist_ok=True)
+                        source.write_text(retail_data_source(
+                            elf, sections, retail, linked_symbols, vram_start))
         else:
             source = ROOT / out_dir / relative.removesuffix('.o')
         jobs.append((source, ROOT / out_dir / 'build' / relative,

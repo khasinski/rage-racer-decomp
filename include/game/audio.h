@@ -171,22 +171,18 @@ s32 GetOwnedCarAssetIndex(s32 model);
 /* Declared identically by 62 translation units before this
  * header carried them. */
 
-extern s32 g_SpecialVoiceBits4;
-extern const char g_MsgTooManyVoices[];
 extern s32 g_ActiveSpecialCue;
 extern s32 g_AudioLoadSlot;
 extern s32 g_AudioLoadedSlotMask;
-extern s32 g_CarSoundVolumeScales[];
+extern const s32 g_CarSoundVolumeScales[32];
 extern const EffectCueBank g_EffectCueTable[3];
 extern s32 g_IndexedEffectIndex;
 extern s32 g_IndexedEffectIndexPrev;
 extern s32 g_IndexedEffectPitch;
 extern s32 g_IndexedEffectVolume;
 extern s32 g_LastSpecialCueRequest;
-extern char g_MsgSeqVabOpenHeadError[];
-extern char g_MsgSeqVabTransBodyError[];
-extern char g_MsgVabOpenHeadError[];
-extern char g_MsgVabTransBodyError[];
+extern const char g_MsgVabOpenHeadError[];
+extern const char g_MsgVabTransBodyError[];
 extern s32 g_PanVoiceActive;
 extern s32 g_PanVoiceVolumeL;
 extern s32 g_PanVoiceVolumeR;
@@ -201,8 +197,8 @@ typedef struct SoundCueParams {
     s32 reserved;
 } SoundCueParams;
 
-extern const SoundCueParams g_SoundCueParams[];
-extern const SoundCueParams g_SoundCueParams2[];
+extern const SoundCueParams g_SoundCueParams[30];
+extern const SoundCueParams g_SoundCueParams2[70];
 extern s32 g_SpecialCueVoiceA;
 extern s32 g_SpecialCueVoiceB;
 /* The two hardware voices a cue was last started on, as one record. */
@@ -211,15 +207,11 @@ typedef struct SpecialCueVoices {
     s32 second;
 } SpecialCueVoices;
 #define g_SpecialCueVoices (*(SpecialCueVoices *)&g_SpecialCueVoiceA)
-extern const s32 g_SpecialVoiceBits[];
+extern const s32 g_VoiceBits[24];
 extern s32 g_StereoOutput;
 extern VabSlotVoice g_VabSlotVoices[10];
-/*
- * SPU addresses for the four VAB slots.  Slots 0..2 are loaded with
- * g_VabIds[slot] / g_VabSpuAddress[slot]; slot 3 is the extra bank, which had
- * both of its entries split off under their own names.
- */
-extern s32 g_VabSpuAddress[];
+/* Where the bank of each VAB slot goes in sound RAM; slot 3 is the extra bank. */
+extern const s32 g_VabSpuAddress[4];
 extern s32 g_VabTransferDone;
 
 /* The BIOS exit() stub (linkers/PAL/undefined_syms_manual.txt binds it to

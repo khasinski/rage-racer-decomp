@@ -25,41 +25,41 @@ void DrawMemoryCardSaveRows(s32 flags, GameSaveHeaderRow *rows) {
         if (flags_reg % 2) {
             s32 i;
 
-            sprintf(text, g_FmtSaveRow, row_bit);
+            sprintf(text, "%1d /", row_bit);
             DrawLargeText(0x48, y, text, 0x7F, color, color, width, height);
 
             for (i = 0; i < row.pointer->fields.nameLength; i++) {
-                text_ptr[i] = g_SaveNameCharset[row.pointer->fields.name[i]];
+                text_ptr[i] = NAME_CHARSET[row.pointer->fields.name[i]];
             }
             while (i < 7) {
                 text_ptr[i++] = ' ';
             }
-            sprintf(text + 6, g_FmtSaveRowTail);
+            sprintf(text + 6, " /");
             DrawLargeText(0x68, y, text, 0x7F, color, color, width, height);
             DrawLargeText(0xB0, y, FormatSaveElapsedTime(text, row.pointer->fields.saveCounter), 0x7F, color, color, width, height);
         } else if (flags_reg & 0x10000) {
-            sprintf(text, g_FmtSaveRow, row_bit);
+            sprintf(text, "%1d /", row_bit);
             DrawLargeText(0x48, y, text, 0x7F, color, color, width, height);
-            DrawLargeText(0x88, y, g_McSlotLabelError, 0x7F, color, color, width, height);
+            DrawLargeText(0x88, y, g_McSlotLabels[3], 0x7F, color, color, width, height);
         } else if (g_McFreeBlocks == 0) {
             if (g_McMenuPage == 0) {
-                sprintf(text, g_FmtSaveRowEmpty, row_bit);
+                sprintf(text, "%1d /        /", row_bit);
                 DrawLargeText(0x48, y, text, 0x7F, color, color, width, height);
             } else if (g_McMenuRowCursor == 0) {
-                sprintf(text, g_FmtSaveRowEmpty, row_bit);
+                sprintf(text, "%1d /        /", row_bit);
                 DrawLargeText(0x48, y, text, 0x7F, color, color, width, height);
             } else {
-                sprintf(text, g_FmtSaveRow, row_bit);
+                sprintf(text, "%1d /", row_bit);
                 DrawLargeText(0x48, y, text, 0x7F, color, color, width, height);
-                DrawLargeText(0x90, y, g_McSlotLabelNoFile, 0x7F, color, color, width, height);
+                DrawLargeText(0x90, y, g_McSlotLabels[1], 0x7F, color, color, width, height);
             }
         } else if (g_McMenuPage == 0) {
-            sprintf(text, g_FmtSaveRowEmpty, row_bit);
+            sprintf(text, "%1d /        /", row_bit);
             DrawLargeText(0x48, y, text, 0x7F, color, color, width, height);
         } else {
-            sprintf(text, g_FmtSaveRow, row_bit);
+            sprintf(text, "%1d /", row_bit);
             DrawLargeText(0x48, y, text, 0x7F, color, color, width, height);
-            DrawLargeText(0x90, y, g_McSlotLabels + (g_McMenuRowCursor * 10), 0x7F, color, color, width, height);
+            DrawLargeText(0x90, y, g_McSlotLabels[g_McMenuRowCursor], 0x7F, color, color, width, height);
         }
 
         row_bit++;

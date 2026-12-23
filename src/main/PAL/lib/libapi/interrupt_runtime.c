@@ -148,10 +148,10 @@ void intrDMADispatcher(void) {
     }
 
     if (((*g_DmaIrqControl & 0xFF000000) == 0x80000000) || ((*g_DmaIrqControl & 0x8000) != 0)) {
-        fmt = g_MsgDmaBusError;
+        fmt = "DMA bus error: code=%08x\n";
         printf(fmt, *g_DmaIrqControl);
         for (i = 0; i < 7; i++) {
-            printf(g_FmtDmaMadr, i, g_DmaChannelRegs[i * 4]);
+            printf("MADR[%d]=%08x\n", i, g_DmaChannelRegs[i * 4]);
         }
     }
 }

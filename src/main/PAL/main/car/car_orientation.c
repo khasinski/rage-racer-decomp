@@ -29,7 +29,7 @@ void InitPlayerCar(PlayerCarRuntime *car) {
     s32 j;
 
     eventData = g_TrackEventData;
-    printf(g_MsgInitCar);
+    printf("init_car\n");
     value = g_GrandPrixSeries;
     g_RacePhase = 2;
     g_RaceSeries = value & 1;
@@ -59,7 +59,7 @@ void InitPlayerCar(PlayerCarRuntime *car) {
     car->progressA = 0;
     car->progressB = 0;
     car->trackProgress = 0;
-    printf(g_MsgHTbl);
+    printf("h_tbl\n");
     car->trackPointIndex = eventData->rivalStarts[ReadStableRaceSeries()][0].trackPointIndex;
     car->x = eventData->rivalStarts[ReadStableRaceSeries()][0].x;
     car->z = eventData->rivalStarts[ReadStableRaceSeries()][0].z;
@@ -128,7 +128,7 @@ void InitPlayerCar(PlayerCarRuntime *car) {
     car->drive.shiftRpmDelta = 0;
     g_ShiftTargetRpm = 0;
     drive = &car->drive;
-    printf(g_MsgInit0);
+    printf("init0\n");
     if (g_CarSpec->topGear < 6) {
         if (g_CarSpec->topGear <= 0) {
             g_CarSpec->topGear = 6;
@@ -137,7 +137,7 @@ void InitPlayerCar(PlayerCarRuntime *car) {
         g_CarSpec->topGear = 6;
     }
     drive->speedScale = (g_CarSpec->tachometer.speedScale * 0x490) / 160;
-    printf(g_MsgInit1);
+    printf("init1\n");
     j = 0;
     for (i = 0; i < 16; i++) {
         g_GearTorqueCurve[0].values[i] = g_CarSpec->torqueCurve[i] / 20;
@@ -153,8 +153,8 @@ void InitPlayerCar(PlayerCarRuntime *car) {
     revLimitPtr = &g_CarSpec->revLimit;
     g_PeakToRevLimitRpmHalf = ((*revLimitPtr) - ((s16)peakRpm)) / 2;
     g_PeakOutputRpm = peakRpm;
-    printf(g_MsgInit1b);
-    printf(g_FmtDecimalLine, g_CarSpec->topGear);
+    printf("init1b\n");
+    printf("%d\n", g_CarSpec->topGear);
     for (j = 0; j < 6; j++) {
         scaledGearRatio = (g_CarSpec->gearRatio[j + 1] * 0x490) / 160;
         g_CarSpec->gearLoad[j + 1] = (((scaledGearRatio * 6) / 100) << 17) / 10000;
@@ -169,7 +169,7 @@ void InitPlayerCar(PlayerCarRuntime *car) {
     if (g_CarSpec->baseSteeringGrip < 2) {
         g_CarSpec->baseSteeringGrip = 1;
     }
-    printf(g_MsgInit2);
+    printf("init2\n");
     /* For every 1000 rpm, the first curve sample at or above it. */
     for (j = 0; j < 10; j++) {
         for (i = 0; i < 16; i++) {
@@ -185,10 +185,10 @@ void InitPlayerCar(PlayerCarRuntime *car) {
             }
         }
     }
-    printf(g_MsgInit4);
+    printf("init4\n");
     drive->launchEnergyThreshold = g_LaunchEnergyThresholds[drive->launchThresholdIndex % 5] * 0xE;
     drive->steeringGripResponse = g_CarSpec->steeringGripResponse;
-    printf(g_MsgInit5);
+    printf("init5\n");
     car->shiftState = 0;
     drive->brakeLatch = 0;
     drive->acceleratorLatch = 0;
@@ -207,9 +207,9 @@ void InitPlayerCar(PlayerCarRuntime *car) {
     g_GripLossTimer = 0;
     g_WrongWayTimer = 0;
     g_PlayerAutoSteer = 0;
-    printf(g_MsgInit6);
-    printf(g_FmtLongLine, car->progressA);
-    printf(g_MsgInitOk);
+    printf("init6\n");
+    printf("%ld\n", car->progressA);
+    printf("init_ok\n");
 }
 
 /*

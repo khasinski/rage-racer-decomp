@@ -15,21 +15,21 @@
 
 void DrawStaticScenery(s32 shifted) {
     Matrix rotation;
-    Vec4 position;
+    SceneryPlacement position;
 
-    position = g_StaticSceneryPos[0];
+    position = g_StaticScenery[0];
     if (shifted != 0) {
         position.z += 0x5000;
     }
     if (g_VisibleCellMask[(position.z + 0x400) / 0x800] & (1 << (position.x + 0x400) / 0x800)) {
-        BuildRotMatrixY(&rotation, g_StaticSceneryYaw);
+        BuildRotMatrixY(&rotation, g_StaticScenery[0].yaw);
         MulMatrix2(SCRATCH_VIEW_MATRIX_GTE, &rotation);
         if (g_IsEnvironmentMode4 != 0) {
-            SetGteObjectMatrix(SCRATCH_OBJECT_MATRIX_WORK, &position, &rotation);
+            SetGteObjectMatrix(SCRATCH_OBJECT_MATRIX_WORK, (Vec4 *)&position, &rotation);
             SCRATCH_ENV_MODE4 = 0;
             SubmitCourseModel(SCRATCHPAD, g_CourseModelCount > 0x3A ? 0x3A : 1);
         } else {
-            SetGteObjectMatrix(SCRATCH_OBJECT_MATRIX_WORK, &position, &rotation);
+            SetGteObjectMatrix(SCRATCH_OBJECT_MATRIX_WORK, (Vec4 *)&position, &rotation);
             SCRATCH_ENV_MODE4 = 0;
             SubmitCourseModel2(SCRATCHPAD, g_CourseModelCount > 0x39 ? 0x39 : 1);
         }
@@ -41,14 +41,14 @@ void DrawHighClassScenery(void) {
     Vec4 unused;
     
 
-    BuildRotMatrixY(&rotation, g_StaticSceneryPos[1].w);
+    BuildRotMatrixY(&rotation, g_StaticScenery[1].yaw);
     MulMatrix2(SCRATCH_VIEW_MATRIX_GTE, &rotation);
     if (g_IsEnvironmentMode4 != 0) {
-        SetGteObjectMatrix(SCRATCH_OBJECT_MATRIX_WORK, &g_StaticSceneryPos[1], &rotation);
+        SetGteObjectMatrix(SCRATCH_OBJECT_MATRIX_WORK, (Vec4 *)&g_StaticScenery[1], &rotation);
         SCRATCH_ENV_MODE4 = 0x10000;
         SubmitCourseModel(SCRATCHPAD, g_CourseModelCount > 0x3F ? 0x3F : 1);
     } else {
-        SetGteObjectMatrix(SCRATCH_OBJECT_MATRIX_WORK, &g_StaticSceneryPos[1], &rotation);
+        SetGteObjectMatrix(SCRATCH_OBJECT_MATRIX_WORK, (Vec4 *)&g_StaticScenery[1], &rotation);
         SCRATCH_ENV_MODE4 = 0;
         SubmitCourseModel2(SCRATCHPAD, g_CourseModelCount > 0x3F ? 0x3F : 1);
     }

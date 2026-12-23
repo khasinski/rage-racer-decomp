@@ -466,20 +466,11 @@ s32 GetCarAssetIndex(s32 model, s32 grade);
 
 extern u32 g_StreamSectorLimit;
 extern s32 g_TerrainCellCount;
-extern u32 g_CarImageRect;
+extern Rect g_CarImageRect;
 struct CarImageData;
 extern struct CarImageData *g_CarImageSlots[];
 extern CarModelAsset *g_CarModelSlots[];
 extern ModelBankHeader *g_ModelBanks[];
-extern char g_MsgFileNotFound[];
-extern char g_MsgFileReadError[];
-extern char g_MsgNowLoading[];
-extern char g_MsgNowSearching[];
-extern char g_MsgReadBytes[];
-extern char g_MsgReadSectors[];
-extern char g_MsgSearchOk[];
-extern char g_PathRageBin[];
-extern char g_PathRageStr[];
 
 void InstallResourceData(void *data);
 void LoadCarModel(s32);

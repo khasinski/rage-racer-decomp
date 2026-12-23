@@ -4,5 +4,5 @@
 
 
 void DumpClut(long clut) {
-    GPU_printf(g_FmtGpuClut, (clut & 0x3F) << 4, (clut & 0xFFFF) >> 6);
+    GPU_printf("clut: (%d,%d)\n", (clut & 0x3F) << 4, (clut & 0xFFFF) >> 6);
 }

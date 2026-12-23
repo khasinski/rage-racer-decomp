@@ -204,6 +204,24 @@ class RegionalCoverageManifestTest(unittest.TestCase):
                     sorted(path for path in sources
                            if not (ROOT / "src/main" / f"{path}.c").is_file()), [])
 
+    def test_only_padding_is_left_as_raw_data(self):
+        for version in ("PAL", "USA", "JAP10", "JAP11", "DEMO"):
+            exe = ROOT / "assets" / version / "main.exe"
+            if not exe.is_file():
+                continue
+            with self.subTest(version=version):
+                document = yaml.safe_load(
+                    (ROOT / "configs" / version / "main.yaml").read_text()
+                )
+                main = next(segment for segment in document["segments"]
+                            if isinstance(segment, dict) and segment.get("name") == "main")
+                subsegments = main["subsegments"]
+                image = exe.read_bytes()
+                for sub, following in zip(subsegments, subsegments[1:]):
+                    if isinstance(sub, list) and len(sub) >= 3 and sub[1] in ("data", "rodata"):
+                        end = following["start"] if isinstance(following, dict) else following[0]
+                        self.assertFalse(any(image[sub[0]:end]), f"{sub[2]} holds data")
+
     def test_sources_do_not_include_other_c_files(self):
         offenders = []
         for version in ("PAL", "USA", "JAP10", "JAP11"):

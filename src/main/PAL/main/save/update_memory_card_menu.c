@@ -6,1036 +6,971 @@
 #include "psyq/gpu.h"
 #include "game/audio.h"
 
+/* What PollMemoryCardStatus reports. g_McMenuState and g_McMenuSelection hold the same values. */
+enum {
+    CARD_ERROR = -3,
+    CARD_UNFORMATTED = -2,
+    CARD_MISSING = -1,
+    CARD_BUSY = 0,
+    CARD_READY = 1,
+    CARD_CHANGED = 2,
+    CARD_NO_ANSWER = 3
+};
+
+/* Values of g_McMenuSubState. The game only ever writes it. */
+enum {
+    REPORT_READING = 1,
+    REPORT_READY = 2,
+    REPORT_SAVING = 5,
+    REPORT_SAVED = 6,
+    REPORT_LOADING = 7,
+    REPORT_LOADED = 8,
+    REPORT_NO_CARD = 0xA,
+    REPORT_UNFORMATTED = 0xB,
+    REPORT_NO_SAVES = 0xC,
+    REPORT_NO_VALID_SAVES = 0xE,
+    REPORT_LOAD_FAILED = 0xF,
+    REPORT_SAVE_FAILED = 0x10,
+    REPORT_CARD_ERROR = 0x11,
+    REPORT_FORMAT_FAILED = 0x12
+};
+
+/* g_McMenuPage */
+enum {
+    PAGE_MENU,
+    PAGE_SLOTS
+};
+
+/* g_McActionState while the card is ready: choosing a slot, then saving or loading. */
+enum {
+    SLOT_CHOOSE = 0,
+
+    SAVE_CONFIRM_OVERWRITE = 0xA,
+    SAVE_BEGIN = 0xB,
+    SAVE_DELAY = 0xC,
+    SAVE_WRITE = 0xD,
+    SAVE_WRITTEN = 0xF,
+    SAVE_REFRESH = 0x10,
+    SAVE_SETTLE_BEGIN = 0x11,
+    SAVE_SETTLE_DELAY = 0x12,
+    SAVE_SETTLE = 0x13,
+    SAVE_SHOW_RESULT = 0x14,
+    SAVE_RESULT_DELAY = 0x15,
+    SAVE_CARD_FULL = 0x19,
+
+    LOAD_BEGIN = 0x1E,
+    LOAD_BEGIN_DELAY = 0x1F,
+    LOAD_SHOW_ACCESSING = 0x20,
+    LOAD_DELAY = 0x21,
+    LOAD_READ = 0x22,
+    LOAD_SETTLE_BEGIN = 0x23,
+    LOAD_SETTLE_DELAY = 0x24,
+    LOAD_SETTLE = 0x25,
+    LOAD_SHOW_RESULT = 0x26,
+    LOAD_RESULT_DELAY = 0x27,
+    LOAD_NO_FILE = 0x28
+};
+
+/* g_McActionState while a new card is read. */
+enum {
+    CHECK_BEGIN = 0,
+    CHECK_WAIT_READY = 1,
+    CHECK_DELAY_BEGIN = 2,
+    CHECK_DELAY = 3,
+    CHECK_READ_HEADERS = 5,
+    CHECK_SETTLE_BEGIN = 6,
+    CHECK_SETTLE = 7,
+    CHECK_FINISH_DELAY = 8,
+    CHECK_DONE = 9
+};
+
+/* g_McActionState while no card is inserted. */
+enum {
+    NO_CARD_CLEAR = 0,
+    NO_CARD_DELAY = 1,
+    NO_CARD_MENU = 3
+};
+
+/* g_McActionState while the card is unformatted. */
+enum {
+    FORMAT_NEW_CARD = 0,
+    FORMAT_CONFIRM = 1,
+    FORMAT_BEGIN = 2,
+    FORMAT_DELAY = 3,
+    FORMAT_RUN = 5,
+    FORMAT_SHOW_RESULT = 7,
+    FORMAT_WAIT_EXIT = 8,
+    FORMAT_FAILED = 0xA
+};
+
+static inline void ClearPendingCardError(void) {
+    if (g_McErrorPending != 0) {
+        g_McErrorPending = 0;
+        g_McErrorCountdown = 3;
+    }
+}
+
+/* A card error has to be reported three times before the menu gives up on the card. */
+static inline void CountCardError(void) {
+    g_McErrorPending = 1;
+    if (g_McCardStatus == CARD_ERROR) {
+        if (--g_McErrorCountdown == 0) {
+            g_McMenuState = CARD_ERROR;
+        }
+    }
+}
+
+static inline void ConfirmOverwrite(void) {
+    g_McMenuPhase = MC_PROMPT_OVERWRITE_ASK + g_McSlotCursor * 2 + g_McConfirmChoice;
+    SetMenuBinaryChoiceVertical(&g_McConfirmChoice);
+    if (g_McConfirmChoice != 0 && PollMenuConfirmInput()) {
+        g_McActionState = SAVE_BEGIN;
+    } else if (g_McConfirmChoice == 0 && PollMenuConfirmInput()) {
+        g_McActionState = SLOT_CHOOSE;
+    } else if (PollMenuBackInput()) {
+        g_McActionState = SLOT_CHOOSE;
+    }
+}
+
+static inline void WriteSelectedSlot(void) {
+    g_McMenuSubState = REPORT_SAVING;
+    g_McActionResult = WriteMemoryCardSaveSlot(g_McSlotCursor, &g_McSaveHeaders[g_McSlotCursor]);
+    if (g_McActionResult != 0) {
+        g_McActionOk = 1;
+        g_McMenuSubState = REPORT_SAVED;
+    } else {
+        g_McActionOk = 0;
+        g_McMenuSubState = REPORT_SAVE_FAILED;
+    }
+    g_McSavedLoadPhase = GameMenuLoadPhase;
+    g_McActionState = SAVE_WRITTEN;
+}
+
+static inline void RefreshSlotsAfterSave(void) {
+    if (g_McActionResult != 0) {
+        g_McSlotUsedMask = RefreshMemoryCardSaveStatus(0, g_McSaveHeaders);
+        if (g_McSlotUsedMask != 0) {
+            if ((g_McSlotUsedMask & 0xFFFF) == 0) {
+                g_McMenuSubState = REPORT_NO_VALID_SAVES;
+            }
+        } else {
+            g_McMenuSubState = REPORT_NO_SAVES;
+        }
+        g_McSavedLoadPhase = GameMenuLoadPhase;
+    }
+    g_McActionState = SAVE_SETTLE_BEGIN;
+}
+
+static inline void ReadSaveHeaders(void) {
+    g_McSlotUsedMask = RefreshMemoryCardSaveStatus(1, g_McSaveHeaders);
+    if (g_McSlotUsedMask != 0) {
+        if (g_McSlotUsedMask & 7) {
+            g_McMenuSubState = REPORT_READY;
+        } else {
+            g_McMenuSubState = REPORT_NO_VALID_SAVES;
+        }
+    } else {
+        g_McMenuSubState = REPORT_NO_SAVES;
+    }
+    g_McSavedLoadPhase = GameMenuLoadPhase;
+    g_McActionState = CHECK_SETTLE_BEGIN;
+}
+
+static inline void WaitForStableCard(s32 fadeBusy) {
+    g_McActionBusy = 0;
+    g_McActionElapsed++;
+    if ((g_PadPressed & PAD_CANCEL) && g_McActionElapsed > 120) {
+        g_McCardOkFrames = 0;
+        g_McActionElapsed = 0;
+        if (!fadeBusy) {
+            PlaySoundCue(3);
+            StartMenuExitFade();
+        }
+    }
+    if (g_McCardStatus == CARD_READY) {
+        g_McCardOkFrames++;
+        if (g_McCardOkFrames >= 2) {
+            g_McCardOkFrames = 0;
+            g_McActionElapsed = 0;
+            g_McActionState = CHECK_DELAY_BEGIN;
+        }
+    }
+}
+
+static inline void UpdateChangedCard(s32 fadeBusy) {
+    g_McMenuSubState = REPORT_READING;
+    g_McMenuPhase = MC_PROMPT_ACCESSING;
+    switch (g_McActionState) {
+    case CHECK_BEGIN:
+        if ((u32)g_SceneTimer > 30) {
+            g_McCardOkFrames = 0;
+            g_McActionElapsed = 0;
+            g_McActionState = CHECK_WAIT_READY;
+        }
+        break;
+    case CHECK_WAIT_READY:
+        WaitForStableCard(fadeBusy);
+        break;
+    case CHECK_DELAY_BEGIN:
+        g_McActionBusy = 1;
+        g_McActionTimer = 5;
+        g_McActionState = CHECK_DELAY;
+        break;
+    case CHECK_DELAY:
+        if (--g_McActionTimer == 0) {
+            g_McActionState = CHECK_READ_HEADERS;
+        }
+        break;
+    case CHECK_READ_HEADERS:
+        ReadSaveHeaders();
+        break;
+    case CHECK_SETTLE_BEGIN:
+        g_McActionTimer = 5;
+        g_McActionState = CHECK_SETTLE;
+        break;
+    case CHECK_SETTLE:
+        if (--g_McActionTimer == 0) {
+            g_McActionTimer = 5;
+            g_McActionBusy = 0;
+            g_McActionState = CHECK_FINISH_DELAY;
+        }
+        break;
+    case CHECK_FINISH_DELAY:
+        if (--g_McActionTimer == 0) {
+            g_McActionState = CHECK_DONE;
+        }
+        break;
+    case CHECK_DONE:
+        if (g_McMenuSelection == CARD_READY) {
+            g_McMenuState = g_McMenuSelection;
+        }
+        break;
+    }
+    switch (g_McMenuSelection) {
+    case CARD_NO_ANSWER:
+        g_McLastMenuState = g_McMenuState;
+        /* fallthrough */
+    case CARD_UNFORMATTED:
+    case CARD_MISSING:
+        g_McMenuState = g_McMenuSelection;
+        break;
+    case CARD_CHANGED:
+        ClearPendingCardError();
+        break;
+    case CARD_READY:
+        break;
+    case CARD_ERROR:
+    case CARD_BUSY:
+    default:
+        CountCardError();
+        break;
+    }
+    if (g_McMenuState != CARD_CHANGED) {
+        g_McMenuSubState = REPORT_READING;
+        g_McMenuPhase = MC_PROMPT_ACCESSING;
+        g_McActionState = 0;
+        g_McActionResult = 0;
+        g_McConfirmChoice = 0;
+    }
+}
+
+static inline void UpdateNoAnswer(s32 fadeBusy) {
+    g_McMenuPhase = MC_PROMPT_ACCESSING;
+    g_McActionBusy = 0;
+    if ((g_PadPressed & PAD_CANCEL) && !fadeBusy) {
+        PlaySoundCue(3);
+        StartMenuExitFade();
+    }
+    switch (g_McMenuSelection) {
+    case CARD_READY:
+        if (g_McCardStatus == CARD_READY) {
+            if (g_McLastMenuState != CARD_CHANGED) {
+                g_McMenuState = CARD_CHANGED;
+            } else {
+                g_McMenuState = CARD_READY;
+            }
+        }
+        break;
+    case CARD_CHANGED:
+        g_McMenuState = CARD_CHANGED;
+        break;
+    case CARD_MISSING:
+    case CARD_UNFORMATTED:
+        g_McMenuState = g_McMenuSelection;
+        break;
+    case CARD_NO_ANSWER:
+        break;
+    case CARD_ERROR:
+    default:
+        if (g_McCardStatus == CARD_ERROR) {
+            if (g_McErrorTicks++ >= 4) {
+                g_McMenuState = CARD_ERROR;
+            }
+        }
+        break;
+    }
+    if (g_McMenuState != CARD_NO_ANSWER) {
+        g_McErrorTicks = 0;
+    }
+}
+
+static inline void PollCardStatus(void) {
+    if (g_McActionBusy == 0 || g_McErrorPending != 0) {
+        s32 status = PollMemoryCardStatus(0, 0);
+
+        g_McCardStatus = status;
+        switch (status) {
+        case CARD_BUSY:
+            if (g_McNoCardTicks++ >= 6) {
+                g_McMenuSelection = CARD_NO_ANSWER;
+            }
+            break;
+        case CARD_READY:
+            g_McMenuSelection = g_McCardStatus;
+            g_McNoCardTicks = 0;
+            g_McMenuSubState = REPORT_READY;
+            break;
+        case CARD_CHANGED:
+            g_McMenuSelection = g_McCardStatus;
+            g_McNoCardTicks = 0;
+            g_McMenuSubState = REPORT_READING;
+            break;
+        case CARD_MISSING:
+            g_McMenuSelection = g_McCardStatus;
+            g_McNoCardTicks = 0;
+            g_McMenuSubState = REPORT_NO_CARD;
+            break;
+        case CARD_UNFORMATTED:
+            g_McMenuSelection = g_McCardStatus;
+            g_McNoCardTicks = 0;
+            g_McMenuSubState = REPORT_UNFORMATTED;
+            break;
+        case CARD_ERROR:
+            g_McMenuSelection = g_McCardStatus;
+            g_McNoCardTicks = 0;
+            g_McMenuSubState = REPORT_CARD_ERROR;
+            break;
+        default:
+            g_McMenuSelection = g_McCardStatus;
+            g_McNoCardTicks = 0;
+            g_McMenuSubState = REPORT_CARD_ERROR;
+            break;
+        }
+    }
+}
+
+static inline void ConfirmFormat(void) {
+    g_McMenuPhase = MC_PROMPT_FORMAT_ASK + g_McConfirmChoice;
+    SetMenuBinaryChoiceVertical(&g_McConfirmChoice);
+    if (g_McConfirmChoice != 0 && PollMenuConfirmInput()) {
+        g_McActionState = FORMAT_BEGIN;
+    } else if ((g_McConfirmChoice == 0 && PollMenuConfirmInput()) || PollMenuBackInput()) {
+        g_McMenuPage = PAGE_MENU;
+        g_McActionState = 0;
+    }
+}
+
+static inline void ShowNewCard(void) {
+    if (g_McSaveMode != 0) {
+        g_McMenuPhase = MC_PROMPT_NO_DATA;
+        if (PollMenuConfirmInput() || PollMenuBackInput()) {
+            g_McMenuPage = PAGE_MENU;
+            g_McActionState = 0;
+        }
+    } else {
+        g_McMenuPhase = MC_PROMPT_NEW_CARD;
+        if (PollMenuConfirmInput()) {
+            g_McActionState = FORMAT_CONFIRM;
+        } else if (PollMenuBackInput()) {
+            g_McMenuPage = PAGE_MENU;
+            g_McActionState = 0;
+        }
+    }
+}
+
+static inline void WaitForFormatExit(s32 fadeBusy) {
+    g_McMenuPhase = MC_PROMPT_FORMAT_OK;
+    if (g_PadPressed & PAD_CANCEL) {
+        g_McActionBusy = 0;
+        g_McActionState = 0;
+        g_McActionResult = 0;
+        g_McConfirmChoice = 0;
+        g_McActionTimer = 0;
+        if (!fadeBusy) {
+            PlaySoundCue(3);
+            StartMenuExitFade();
+        }
+    }
+}
+
+static inline void UpdateFailedCard(s32 fadeBusy) {
+    g_McMenuSubState = REPORT_CARD_ERROR;
+    g_McMenuPhase = MC_PROMPT_CARD_ERROR;
+    if ((g_PadPressed & PAD_CANCEL) && !fadeBusy) {
+        PlaySoundCue(3);
+        g_McActionBusy = 0;
+        StartMenuExitFade();
+    }
+    if (g_McMenuSelection != CARD_ERROR) {
+        if (g_McMenuSelection == CARD_NO_ANSWER) {
+            g_McLastMenuState = g_McMenuState;
+        }
+        g_McMenuState = g_McMenuSelection;
+        g_McStateChangeCount++;
+        ClearPendingCardError();
+    }
+}
+
+/* Follows what the card reported last. */
+static inline void FinishReadyCard(void) {
+    switch (g_McMenuSelection) {
+    case CARD_NO_ANSWER:
+        g_McLastMenuState = g_McMenuState;
+        /* fallthrough */
+    case CARD_UNFORMATTED:
+    case CARD_MISSING:
+    case CARD_CHANGED:
+        g_McMenuState = g_McMenuSelection;
+        break;
+    case CARD_READY:
+        ClearPendingCardError();
+        break;
+    case CARD_ERROR:
+    default:
+        CountCardError();
+        break;
+    }
+    if (g_McMenuState != CARD_READY) {
+        g_McActionState = 0;
+        g_McActionResult = 0;
+        g_McConfirmChoice = 0;
+        g_McActionBusy = 0;
+    }
+}
+
+/* Follows what the card reported last. */
+static inline void FinishMissingCard(void) {
+    switch (g_McMenuSelection) {
+    case CARD_READY:
+    case CARD_CHANGED:
+        g_McMenuState = CARD_CHANGED;
+        /* fallthrough */
+    case CARD_MISSING:
+        ClearPendingCardError();
+        break;
+    case CARD_UNFORMATTED:
+        g_McMenuState = CARD_UNFORMATTED;
+        break;
+    case CARD_NO_ANSWER:
+        break;
+    case CARD_ERROR:
+    case CARD_BUSY:
+    default:
+        CountCardError();
+        break;
+    }
+    if (g_McMenuState != CARD_MISSING) {
+        g_McActionState = 0;
+    }
+}
+
+/* Follows what the card reported last. */
+static inline void FinishUnformattedCard(void) {
+    switch (g_McMenuSelection) {
+    case CARD_READY:
+    case CARD_CHANGED:
+        g_McMenuState = CARD_CHANGED;
+        break;
+    case CARD_NO_ANSWER:
+        g_McLastMenuState = g_McMenuState;
+        g_McMenuState = CARD_NO_ANSWER;
+        break;
+    case CARD_MISSING:
+        g_McMenuState = CARD_MISSING;
+        break;
+    case CARD_UNFORMATTED:
+        ClearPendingCardError();
+        break;
+    case CARD_ERROR:
+    default:
+        CountCardError();
+        break;
+    }
+    if (g_McMenuState != CARD_UNFORMATTED) {
+        g_McActionState = 0;
+        g_McActionBusy = 0;
+        g_McActionResult = 0;
+        g_McConfirmChoice = 0;
+    }
+}
+
+static inline void ResetMemoryCardMenu(void) {
+    g_McSlotUsedMask = 0;
+    ClearSaveHeaderRows(g_McSaveHeaders);
+    g_McLastMenuState = CARD_MISSING;
+    g_McMenuPhase = MC_PROMPT_NONE;
+    g_McMenuSelection = CARD_NO_ANSWER;
+    g_McMenuState = CARD_NO_ANSWER;
+    g_McActionState = 0;
+    g_McActionResult = 0;
+    g_McConfirmChoice = 0;
+    g_McStateChangeCount = 0;
+    g_McActionTimer = 0;
+    g_McActionBusy = 0;
+    g_McDrawEnabled = 1;
+}
+
 void UpdateMemoryCardMenu(void) {
     s32 fadeBusy = 0;
-    s32 two = 2;
-    u32 fadeTime;
-    s32 code;
-    s32 tmp;
-    u16 pad;
-    s32 wtmp;
-    s32 mst;
-    s32 mcue;
-    s32 mslot;
 
-    if (g_SceneTimer == two) {
+    if (g_SceneTimer == 2) {
         SetDispMask(1);
     }
 
-    fadeTime = g_SceneTimer;
-    if (fadeTime >= 6) {
-        s32 step = g_McFadeStep;
-        if (step < 0) {
-            g_McFadeLevel = g_McFadeLevel + g_McFadeStep;
+    if ((u32)g_SceneTimer >= 6) {
+        if (g_McFadeStep < 0) {
+            g_McFadeLevel += g_McFadeStep;
+            if (g_McFadeLevel <= 0) {
+                g_McFadeStep = 0;
+                g_McFadeLevel = 0;
+            }
             fadeBusy = 1;
-            if (g_McFadeLevel > 0) goto fade_update_done;
-            g_McFadeStep = 0;
-            g_McFadeLevel = 0;
-
-        } else if (step > 0) {
+        } else if (g_McFadeStep > 0) {
             g_McActionBusy = 1;
-            g_McFadeLevel = g_McFadeLevel + g_McFadeStep;
+            g_McFadeLevel += g_McFadeStep;
+            if (g_McFadeLevel >= 0xFF) {
+                g_McFadeStep = 0;
+                g_McFadeLevel = 0;
+                g_McActionBusy = 0;
+                g_SceneId = 2;
+            }
             fadeBusy = 1;
-            if (g_McFadeLevel < 0xFF) goto fade_update_done;
-            g_McFadeStep = 0;
-            g_McFadeLevel = 0;
-            g_McActionBusy = 0;
-            g_SceneId = two;
-        } else {
-            goto fade_update_done;
         }
-        fadeBusy = 1;
     }
-fade_update_done:
     DrawMenuFadeOverlay(g_McFadeLevel);
 
-    {
-    u32 cur = g_SceneTimer;
-    if (cur < 5) {
-        s32 ns = cur + 1;
-        g_SceneTimer = ns;
+    if ((u32)g_SceneTimer < 5) {
+        g_SceneTimer++;
         g_McMenuPhase = MC_PROMPT_ACCESSING;
-        if (!(ns != 3)) {
-        g_McSlotUsedMask = 0;
-        ClearSaveHeaderRows(g_McSaveHeaders);
-        g_McLastMenuState = -1;
-        g_McMenuPhase = MC_PROMPT_NONE;
-        g_McMenuSelection = ns;
-        g_McMenuState = ns;
-        g_McActionState = 0;
-        g_McActionResult = 0;
-        g_McConfirmChoice = 0;
-        g_McStateChangeCount = 0;
-        g_McActionTimer = 0;
-        g_McActionBusy = 0;
-        g_McDrawEnabled = 1;
+        if (g_SceneTimer == 3) {
+            ResetMemoryCardMenu();
         }
-        goto menu_state_update_done;
+        goto draw;
     }
+    g_SceneTimer++;
 
-    /* state >= 5: active-menu entry */
-    {
-        s32 nx = cur + 1;
-        g_SceneTimer = nx;
-    }
-    }
-    if (!(g_McActionBusy == 0)) {
-    if (g_McErrorPending == 0) goto L_sw2;
+    PollCardStatus();
 
-    }
-    {
-        s32 st = PollMemoryCardStatus(0, 0);
-        s32 c;
-        s32 sd;
-        g_McCardStatus = st;
-        switch (st) {
-        case 0: {
-            s32 b = g_McNoCardTicks;
-            g_McNoCardTicks = b + 1;
-            if (b >= 6) {
-                g_McMenuSelection = 3;
-            }
-            goto L_sw2;
-        }
-        case 1: sd = g_McCardStatus; c = 2; break;
-        case 2: sd = g_McCardStatus; c = 1; break;
-        case -1: sd = g_McCardStatus; c = 0xA; break;
-        case -2: sd = g_McCardStatus; c = 0xB; break;
-        case -3: sd = g_McCardStatus; c = 0x11; break;
-        default: sd = g_McCardStatus; c = 0x11; break;
-        }
-        g_McNoCardTicks = 0;
-        g_McMenuSubState = c;
-        g_McMenuSelection = sd;
-    }
-
-L_sw2:
     switch (g_McMenuState) {
-
-    case 3:
-    {
-    u16 lpad = g_PadPressed;
-    g_McMenuPhase = MC_PROMPT_ACCESSING;
-    g_McActionBusy = 0;
-    if ((lpad & 0x90) && !fadeBusy) {
-        PlaySoundCue(3);
-        StartMenuExitFade();
-    }
-    }
-    switch (g_McMenuSelection) {
-    case 1:
-    {
-        s32 cardStatus = g_McCardStatus;
-        if (cardStatus == 1) {
-            if (g_McLastMenuState != 2) {
-                g_McMenuState = 2;
-            } else {
-                g_McMenuState = cardStatus;
-            }
-        }
-        break;
-    }
-    case 2:
-        g_McMenuState = 2;
-        break;
-    case -1:
-    case -2:
-        g_McMenuState = g_McMenuSelection;
-        break;
-    case 3:
-        break;
-    case -3:
-    default:
-    {
-        s32 cardStatus = g_McCardStatus;
-        if (cardStatus == -3) {
-            s32 r = g_McErrorTicks;
-            g_McErrorTicks = r + 1;
-            if (r >= 4) {
-                g_McMenuState = cardStatus;
-            }
-        }
-    }
-    }
-    if (g_McMenuState != 3) {
-        g_McErrorTicks = 0;
-    }
-    break;
-
-    case 1:
-    switch (g_McMenuPage) {
-    case 0:
-    {
-        s32 *p = &g_McMenuRowCursor;
-        g_McMenuPhase = MC_PROMPT_NONE;
-        AdjustMenuSelectionHorizontal(p, 0, g_McMenuRowCount - 1);
-        pad = g_PadPressed;
-        if (!((pad & 0x860) == 0)) {
-        if (*p < g_McMenuRowCount - 1) {
-            PlaySoundCue(2);
-            g_McMenuPage = 1;
-            g_McActionState = 0;
-            g_McActionResult = 0;
-            g_McSlotCursor = g_McLastSlot;
-            g_McSaveMode = *p;
-            break;
-        }
-        if (fadeBusy) break;
-        PlaySoundCue(2);
-        } else {
-        if ((pad & 0x90) == 0 || fadeBusy) break;
-        PlaySoundCue(3);
-        }
-        g_McActionBusy = 0;
-        StartMenuExitFade();
-    }
-    break;
-
-    case 1:
-    switch (g_McActionState) {
-    case 0x00: {
-        s32 *s0 = &g_McSlotCursor;
-        s32 a0;
-        s32 nv;
-        AdjustMenuSelectionHorizontal(s0, 0, 2);
-        if (!(g_McSaveMode == 0)) {
-        a0 = g_McSlotUsedMask;
-        if (!((a0 % 8) == 0)) {
-        g_McMenuPhase = MC_PROMPT_SELECT_LOAD;
-        if ((g_PadPressed & PAD_CONFIRM) == 0) goto slot_prompt_done;
-        if (!(((a0 >> *s0) & 1) == 0)) {
-        PlaySoundCue(2);
-        g_McConfirmChoice = 0;
-        nv = 0x1E;
-        } else {
-        PlaySoundCue(5);
-        nv = 0x28;
-        }
-        goto L_b475;
-        }
-        g_McMenuPhase = MC_PROMPT_NO_DATA;
-        if ((g_PadPressed & PAD_CONFIRM) == 0) goto slot_prompt_done;
-        } else {
-        if (g_McFreeBlocks != 0) goto L_b448;
-        a0 = g_McSlotUsedMask;
-        if (!((a0 % 8) == 0)) {
-        g_McMenuPhase = MC_PROMPT_SELECT_SAVE;
-        if ((g_PadPressed & PAD_CONFIRM) == 0) goto slot_prompt_done;
-        if (!(((a0 >> *s0) & 1) == 0)) {
-        PlaySoundCue(2);
-        g_McConfirmChoice = 0;
-        nv = 0xA;
-        } else {
-        PlaySoundCue(2);
-        nv = 0x19;
-        }
-        goto L_b475;
-        }
-        g_McMenuPhase = MC_PROMPT_CARD_FULL;
-        if ((g_PadPressed & PAD_CONFIRM) == 0) goto L_b439;
-        }
-        PlaySoundCue(5);
-        g_McMenuPage = 0;
-        goto slot_prompt_done;
-    L_b439:
-        if (!((PollMenuBackInput() & 0xFFFF) == 0)) {
-        g_McMenuPage = 0;
-        goto slot_prompt_done;
-    L_b448:
-        g_McMenuPhase = MC_PROMPT_SELECT_SAVE;
-        if (!((g_PadPressed & PAD_CONFIRM) == 0)) {
-        if (!(((g_McSlotUsedMask >> *s0) & 1) == 0)) {
-        PlaySoundCue(2);
-        g_McConfirmChoice_v = 0;
-        nv = 0xA;
-        } else {
-        PlaySoundCue(2);
-        g_McActionTimer = 0x1E;
-        nv = 0xB;
-        }
-    L_b475:
-        g_McActionState = nv;
-        }
-        }
-slot_prompt_done:
-        if ((PollMenuBackInput() & 0xFFFF) == 0) break;
-        g_McMenuPage = 0;
-        break;
-    }
-
-    case 0x0A: {
-        s32 *p = &g_McConfirmChoice;
-        s32 hi = g_McSlotCursor * 2;
-        s32 lo = g_McConfirmChoice + 9;
-        g_McMenuPhase = hi + lo;
-        SetMenuBinaryChoiceVertical(p);
-        if (!(g_McConfirmChoice == 0)) {
-        if (!((PollMenuConfirmInput() & 0xFFFF) == 0)) {
-        g_McActionState = 0xB;
-        break;
-        }
-        if (g_McConfirmChoice != 0) {
-            if ((PollMenuBackInput() & 0xFFFF) == 0) break;
-            g_McActionState = 0;
-            break;
-        }
-        }
-        if ((PollMenuConfirmInput() & 0xFFFF) != 0) {
-            g_McActionState = 0;
-            break;
-        }
-        if ((PollMenuBackInput() & 0xFFFF) == 0) break;
-        g_McActionState = 0;
-        break;
-    }
-
-    case 0x0B:
-        g_McMenuPhase = MC_PROMPT_ACCESSING;
-        g_McActionTimer = 0xA;
-        g_McActionState = 0xC;
+    case CARD_NO_ANSWER:
+        UpdateNoAnswer(fadeBusy);
         break;
 
-    case 0x0C: {
-        s32 t = g_McActionTimer;
-        g_McActionBusy = 1;
-        g_McActionTimer = t - 1;
-        if (g_McActionTimer != 0) break;
-        g_McActionState = 0xD;
-        break;
-    }
+    case CARD_READY:
+        switch (g_McMenuPage) {
+        case PAGE_MENU: {
+            s32 *rowCursor = &g_McMenuRowCursor;
 
-    case 0x0D: {
-        s32 a0 = g_McSlotCursor;
-        s32 x;
-        s32 dp;
-        g_McMenuSubState = 5;
-        x = WriteMemoryCardSaveSlot(a0, &g_McSaveHeaders[a0]);
-        g_McActionResult = x;
-        if (!(x == 0)) {
-        g_McActionOk = 1;
-        x = 6;
-        } else {
-        x = 0x10;
-        g_McActionOk = 0;
-        }
-        g_McMenuSubState = x;
-        dp = GameMenuLoadPhase;
-        g_McActionState = 0xF;
-        g_McSavedLoadPhase = dp;
-        break;
-    }
-
-    case 0x0F:
-        g_McActionState = 0x10;
-        break;
-
-    case 0x10: {
-        s32 nv;
-        if (g_McActionResult != 0) {
-        {
-            s32 r = RefreshMemoryCardSaveStatus(0, g_McSaveHeaders);
-            g_McSlotUsedMask = r;
-            if (!(r == 0)) {
-                if ((r & 0xFFFF) == 0) {
-                    nv = 0xE;
-                    g_McMenuSubState = nv;
+            g_McMenuPhase = MC_PROMPT_NONE;
+            AdjustMenuSelectionHorizontal(rowCursor, 0, g_McMenuRowCount - 1);
+            if (g_PadPressed & PAD_CONFIRM) {
+                if (*rowCursor < g_McMenuRowCount - 1) {
+                    PlaySoundCue(2);
+                    g_McMenuPage = PAGE_SLOTS;
+                    g_McActionState = SLOT_CHOOSE;
+                    g_McActionResult = 0;
+                    g_McSlotCursor = g_McLastSlot;
+                    g_McSaveMode = *rowCursor;
+                } else if (!fadeBusy) {
+                    PlaySoundCue(2);
+                    g_McActionBusy = 0;
+                    StartMenuExitFade();
                 }
-            } else {
-                nv = 0xC;
-                g_McMenuSubState = nv;
+            } else if ((g_PadPressed & PAD_CANCEL) && !fadeBusy) {
+                PlaySoundCue(3);
+                g_McActionBusy = 0;
+                StartMenuExitFade();
             }
+            break;
         }
-        g_McSavedLoadPhase = GameMenuLoadPhase;
-        }
-        nv = 0x11;
-        g_McActionState = nv;
-        break;
-    }
 
-    case 0x11:
-        g_McActionTimer = 5;
-        g_McActionState = 0x12;
-        break;
+        case PAGE_SLOTS:
+            switch (g_McActionState) {
+            case SLOT_CHOOSE: {
+                s32 *slotCursor = &g_McSlotCursor;
 
-    case 0x12: {
-        s32 t = g_McActionTimer;
-        g_McActionTimer = t - 1;
-        if (g_McActionTimer != 0) break;
-        g_McSettleTicks = 0;
-        g_McActionState = 0x13;
-        break;
-    }
-
-    case 0x13: {
-        s32 t;
-        if (PollMemoryCardStatus(0, 0) != 1) break;
-        t = g_McSettleTicks + 1;
-        g_McSettleTicks = t;
-        if (t < 4) break;
-        g_McActionState = 0x14;
-        break;
-    }
-
-    case 0x14: {
-        s32 x = g_McActionOk;
-        if (x != 0) {
-            x = 0x12;
-        } else {
-            x = 0x10;
-        }
-        g_McMenuPhase = x;
-        g_McActionTimer = 0x3C;
-        g_McActionBusy = 0;
-        g_McActionState = 0x15;
-        break;
-    }
-
-    case 0x15: {
-        s32 t = g_McActionTimer;
-        s32 cm1;
-        g_McActionTimer = t - 1;
-        if (g_McActionTimer != 0) break;
-        cm1 = g_McMenuRowCount;
-        g_McMenuPage = 0;
-        g_McActionState = 0;
-        cm1 = cm1 - 1;
-        g_McMenuRowCursor = cm1;
-        break;
-    }
-
-    case 0x19:
-        g_McMenuPhase = MC_PROMPT_CARD_FULL;
-        if (!((PollMenuConfirmInput() & 0xFFFF) != 0)) {
-        if ((PollMenuBackInput() & 0xFFFF) == 0) break;
-        }
-        g_McMenuPage = 0;
-        g_McActionState = 0;
-        break;
-
-    case 0x1E:
-        g_McMenuSubState = 7;
-        g_McActionTimer = 5;
-        g_McActionState = 0x1F;
-        break;
-
-    case 0x1F: {
-        s32 t = g_McActionTimer;
-        g_McActionTimer = t - 1;
-        if (g_McActionTimer != 0) break;
-        g_McActionState = 0x20;
-        break;
-    }
-
-    {
-        register s32 stateValue asm("$3");
-
-    case 0x20: {
-        tmp = 0xF;
-        stateValue = 1;
-        g_McMenuPhase = tmp;
-        g_McActionTimer = tmp;
-        g_McActionBusy = stateValue;
-        g_McActionState = 0x21;
-        break;
-    }
-
-    case 0x21: {
-        s32 t = g_McActionTimer;
-        g_McActionTimer = t - 1;
-        if (g_McActionTimer != 0) break;
-        g_McActionState = 0x22;
-        break;
-    }
-
-    case 0x22: {
-        s32 *s0 = &g_McSlotCursor;
-        s32 a0 = *s0;
-        s32 dp;
-        g_McActionResult = LoadMemoryCardSaveSlot(a0, &g_McSaveHeaders[a0]);
-        if (!(g_McActionResult == 0)) {
-        stateValue = *s0;
-        g_McActionOk = 1;
-        g_McMenuSubState = 8;
-        g_McLastSlot = stateValue;
-        } else {
-        g_McActionOk = 1;
-        g_McMenuSubState = 0xF;
-        }
-        dp = GameMenuLoadPhase;
-        g_McActionTimer = 0x3C;
-        g_McActionState = 0x23;
-        g_McSavedLoadPhase = dp;
-        break;
-    }
-    }
-
-    case 0x23:
-        g_McActionTimer = 5;
-        g_McActionState = 0x24;
-        break;
-
-    case 0x24: {
-        s32 t = g_McActionTimer;
-        g_McActionTimer = t - 1;
-        if (g_McActionTimer != 0) break;
-        g_McSettleTicks = 0;
-        g_McActionState = 0x25;
-        break;
-    }
-
-    case 0x25: {
-        s32 t;
-        if (PollMemoryCardStatus(0, 0) != 1) break;
-        t = g_McSettleTicks + 1;
-        g_McSettleTicks = t;
-        if (t < 4) break;
-        g_McActionState = 0x26;
-        break;
-    }
-
-    case 0x26: {
-        s32 x = g_McActionOk;
-        if (x != 0) {
-            x = 0x11;
-        } else {
-            x = 0x10;
-        }
-        g_McMenuPhase = x;
-        g_McActionTimer = 0x3C;
-        g_McActionBusy = 0;
-        g_McActionState = 0x27;
-        break;
-    }
-
-    case 0x27: {
-        s32 t = g_McActionTimer;
-        s32 cm1;
-        g_McActionTimer = t - 1;
-        if (g_McActionTimer != 0) break;
-        cm1 = g_McMenuRowCount;
-        g_McMenuPage = 0;
-        g_McActionState = 0;
-        cm1 = cm1 - 1;
-        g_McMenuRowCursor = cm1;
-        break;
-    }
-
-    case 0x28:
-        g_McMenuPhase = MC_PROMPT_NO_FILE;
-        if (!((PollMenuConfirmInput() & 0xFFFF) != 0)) {
-        if ((PollMenuBackInput() & 0xFFFF) == 0) break;
-        }
-        g_McMenuPage = 0;
-        g_McActionState = 0;
-        break;
-
-        {
-            s32 cm1 = g_McMenuRowCount;
-            g_McMenuPage = 0;
-            g_McSlotCursor = 0;
-            g_McActionState = 0;
-            g_McActionBusy = 0;
-            g_McActionResult = 0;
-            g_McConfirmChoice = 0;
-            g_McActionTimer = 0;
-            cm1 = cm1 - 1;
-            g_McMenuRowCursor = cm1;
-        }
-        break;
-
-    default:
-    }
-    break;
-
-    default:
-        {
-            s32 cm1 = g_McMenuRowCount;
-            g_McMenuPage = 0;
-            g_McSlotCursor = 0;
-            g_McActionState = 0;
-            g_McActionBusy = 0;
-            g_McActionResult = 0;
-            g_McConfirmChoice = 0;
-            g_McActionTimer = 0;
-            cm1 = cm1 - 1;
-            g_McMenuRowCursor = cm1;
-        }
-    }
-    switch (g_McMenuSelection) {
-    case 3:
-        g_McLastMenuState = g_McMenuState;
-        /* fallthrough */
-    case -2:
-    case -1:
-    case 2:
-        g_McMenuState = g_McMenuSelection;
-        break;
-    case 1:
-        if (g_McErrorPending != 0) {
-            g_McErrorPending = 0;
-            g_McErrorCountdown = 3;
-        }
-        break;
-    case -3:
-    default:
-        {
-            s32 sd = g_McCardStatus;
-            g_McErrorPending = 1;
-            if (sd == -3) {
-                s32 r = g_McErrorCountdown - 1;
-                g_McErrorCountdown = r;
-                if (r == 0) {
-                    g_McMenuState = sd;
-                }
-            }
-        }
-    }
-    if (!(g_McMenuState == 1)) {
-    g_McActionState = 0;
-    g_McActionResult = 0;
-    g_McConfirmChoice = 0;
-    g_McActionBusy = 0;
-    }
-    break;
-
-    case 2:
-    g_McMenuSubState = 1;
-    g_McMenuPhase = MC_PROMPT_ACCESSING;
-    switch (g_McActionState) {
-    case 0:
-        {
-            u32 sceneFrame = g_SceneTimer;
-            if (sceneFrame < 0x1F) break;
-            wtmp = 1;
-            g_McCardOkFrames = 0;
-            g_McActionElapsed = 0;
-            g_McActionState = wtmp;
-        }
-        break;
-    case 1:
-        g_McActionBusy = 0;
-        {
-            s32 t = g_McActionElapsed + 1;
-            g_McActionElapsed = t;
-            if (!((g_PadPressed & PAD_CANCEL) == 0)) {
-            if (!(t < 0x79)) {
-        g_McCardOkFrames = 0;
-        g_McActionElapsed = 0;
-        if (!(fadeBusy != 0)) {
-        PlaySoundCue(3);
-        StartMenuExitFade();
-        }
-            }
-            }
-        }
-        if (g_McCardStatus != 1) break;
-        g_McCardOkFrames += 1;
-        if (g_McCardOkFrames < 2) break;
-        wtmp = 2;
-        g_McCardOkFrames = 0;
-        g_McActionElapsed = 0;
-        g_McActionState = wtmp;
-        break;
-    case 2:
-        g_McActionBusy = 1;
-        g_McActionTimer = 5;
-        g_McActionState = 3;
-        break;
-    case 3:
-        {
-            s32 t = g_McActionTimer;
-            g_McActionTimer = t - 1;
-            if (g_McActionTimer != 0) break;
-        }
-        g_McActionState = 5;
-        break;
-    case 5:
-        {
-            s32 x = RefreshMemoryCardSaveStatus(1, g_McSaveHeaders);
-            s32 w;
-            g_McSlotUsedMask = x;
-            if (!(x == 0)) {
-                x = x & 7;
-                if (x != 0) {
-                    x = 2;
+                AdjustMenuSelectionHorizontal(slotCursor, 0, 2);
+                if (g_McSaveMode != 0) {
+                    if (g_McSlotUsedMask % 8 != 0) {
+                        g_McMenuPhase = MC_PROMPT_SELECT_LOAD;
+                        if (g_PadPressed & PAD_CONFIRM) {
+                            if ((g_McSlotUsedMask >> *slotCursor) & 1) {
+                                PlaySoundCue(2);
+                                g_McConfirmChoice = 0;
+                                g_McActionState = LOAD_BEGIN;
+                            } else {
+                                PlaySoundCue(5);
+                                g_McActionState = LOAD_NO_FILE;
+                            }
+                        }
+                    } else {
+                        g_McMenuPhase = MC_PROMPT_NO_DATA;
+                        if (g_PadPressed & PAD_CONFIRM) {
+                            PlaySoundCue(5);
+                            g_McMenuPage = PAGE_MENU;
+                        }
+                    }
+                } else if (g_McFreeBlocks == 0) {
+                    if (g_McSlotUsedMask % 8 != 0) {
+                        g_McMenuPhase = MC_PROMPT_SELECT_SAVE;
+                        if (g_PadPressed & PAD_CONFIRM) {
+                            if ((g_McSlotUsedMask >> *slotCursor) & 1) {
+                                PlaySoundCue(2);
+                                g_McConfirmChoice = 0;
+                                g_McActionState = SAVE_CONFIRM_OVERWRITE;
+                            } else {
+                                PlaySoundCue(2);
+                                g_McActionState = SAVE_CARD_FULL;
+                            }
+                        }
+                    } else {
+                        g_McMenuPhase = MC_PROMPT_CARD_FULL;
+                        if (g_PadPressed & PAD_CONFIRM) {
+                            PlaySoundCue(5);
+                            g_McMenuPage = PAGE_MENU;
+                        } else if (PollMenuBackInput()) {
+                            g_McMenuPage = PAGE_MENU;
+                        }
+                    }
                 } else {
-                    x = 0xE;
+                    g_McMenuPhase = MC_PROMPT_SELECT_SAVE;
+                    if (g_PadPressed & PAD_CONFIRM) {
+                        if ((g_McSlotUsedMask >> *slotCursor) & 1) {
+                            PlaySoundCue(2);
+                            g_McConfirmChoice = 0;
+                            g_McActionState = SAVE_CONFIRM_OVERWRITE;
+                        } else {
+                            PlaySoundCue(2);
+                            g_McActionTimer = 0x1E;
+                            g_McActionState = SAVE_BEGIN;
+                        }
+                    }
                 }
-            } else {
-                x = 0xC;
+                if (PollMenuBackInput()) {
+                    g_McMenuPage = PAGE_MENU;
+                }
+                break;
             }
-            g_McMenuSubState = x;
-            w = GameMenuLoadPhase;
-            g_McActionState = 6;
-            g_McSavedLoadPhase = w;
-        }
-        break;
-    case 6:
-        g_McActionTimer = 5;
-        g_McActionState = 7;
-        break;
-    case 7:
-        {
-            s32 t = g_McActionTimer;
-            g_McActionTimer = t - 1;
-            if (g_McActionTimer != 0) break;
-        }
-        g_McActionTimer = 5;
-        g_McActionBusy = 0;
-        g_McActionState = 8;
-        break;
-    case 8:
-        {
-            s32 t = g_McActionTimer;
-            g_McActionTimer = t - 1;
-            if (g_McActionTimer != 0) break;
-        }
-        g_McActionState = 9;
-        break;
-    case 9:
-        if (g_McMenuSelection != 1) break;
-        g_McMenuState = g_McMenuSelection;
-        break;
-    default:
-    }
 
-    switch (g_McMenuSelection) {
-    case 3:
-        g_McLastMenuState = g_McMenuState;
-        /* fallthrough */
-    case -2:
-    case -1:
-        g_McMenuState = g_McMenuSelection;
-        break;
-    case 2:
-        if (g_McErrorPending != 0) {
-            g_McErrorPending = 0;
-            g_McErrorCountdown = 3;
-        }
-        break;
-    case 1:
-        break;
-    case -3:
-    case 0:
-    default:
-    {
-        s32 cardStatus = g_McCardStatus;
-        g_McErrorPending = 1;
-        if (cardStatus == -3) {
-            s32 t = g_McErrorCountdown;
-            g_McErrorCountdown = t - 1;
-            if (g_McErrorCountdown == 0) {
-                g_McMenuState = cardStatus;
+            case SAVE_CONFIRM_OVERWRITE:
+                ConfirmOverwrite();
+                break;
+            case SAVE_BEGIN:
+                g_McMenuPhase = MC_PROMPT_ACCESSING;
+                g_McActionTimer = 10;
+                g_McActionState = SAVE_DELAY;
+                break;
+            case SAVE_DELAY:
+                g_McActionBusy = 1;
+                if (--g_McActionTimer == 0) {
+                    g_McActionState = SAVE_WRITE;
+                }
+                break;
+            case SAVE_WRITE:
+                WriteSelectedSlot();
+                break;
+            case SAVE_WRITTEN:
+                g_McActionState = SAVE_REFRESH;
+                break;
+            case SAVE_REFRESH:
+                RefreshSlotsAfterSave();
+                break;
+            case SAVE_SETTLE_BEGIN:
+                g_McActionTimer = 5;
+                g_McActionState = SAVE_SETTLE_DELAY;
+                break;
+            case SAVE_SETTLE_DELAY:
+                if (--g_McActionTimer == 0) {
+                    g_McSettleTicks = 0;
+                    g_McActionState = SAVE_SETTLE;
+                }
+                break;
+            case SAVE_SETTLE:
+                if (PollMemoryCardStatus(0, 0) == CARD_READY && ++g_McSettleTicks >= 4) {
+                    g_McActionState = SAVE_SHOW_RESULT;
+                }
+                break;
+            case SAVE_SHOW_RESULT:
+                if (g_McActionOk != 0) {
+                    g_McMenuPhase = MC_PROMPT_SAVE_OK;
+                } else {
+                    g_McMenuPhase = MC_PROMPT_CARD_ERROR;
+                }
+                g_McActionTimer = 60;
+                g_McActionBusy = 0;
+                g_McActionState = SAVE_RESULT_DELAY;
+                break;
+            case SAVE_RESULT_DELAY:
+                if (--g_McActionTimer == 0) {
+                    g_McMenuPage = PAGE_MENU;
+                    g_McActionState = SLOT_CHOOSE;
+                    g_McMenuRowCursor = g_McMenuRowCount - 1;
+                }
+                break;
+            case SAVE_CARD_FULL:
+                g_McMenuPhase = MC_PROMPT_CARD_FULL;
+                if (PollMenuConfirmInput() || PollMenuBackInput()) {
+                    g_McMenuPage = PAGE_MENU;
+                    g_McActionState = SLOT_CHOOSE;
+                }
+                break;
+
+            case LOAD_BEGIN:
+                g_McMenuSubState = REPORT_LOADING;
+                g_McActionTimer = 5;
+                g_McActionState = LOAD_BEGIN_DELAY;
+                break;
+            case LOAD_BEGIN_DELAY:
+                if (--g_McActionTimer == 0) {
+                    g_McActionState = LOAD_SHOW_ACCESSING;
+                }
+                break;
+            case LOAD_SHOW_ACCESSING:
+                g_McMenuPhase = MC_PROMPT_ACCESSING;
+                g_McActionBusy = 1;
+                g_McActionTimer = 15;
+                g_McActionState = LOAD_DELAY;
+                break;
+            case LOAD_DELAY:
+                if (--g_McActionTimer == 0) {
+                    g_McActionState = LOAD_READ;
+                }
+                break;
+            case LOAD_READ: {
+                s32 *slotCursor = &g_McSlotCursor;
+                register s32 value asm("$3");
+
+                g_McActionResult = LoadMemoryCardSaveSlot(*slotCursor, &g_McSaveHeaders[*slotCursor]);
+                if (g_McActionResult != 0) {
+                    value = *slotCursor;
+                    g_McActionOk = 1;
+                    g_McMenuSubState = REPORT_LOADED;
+                    g_McLastSlot = value;
+                } else {
+                    g_McActionOk = 1;
+                    g_McMenuSubState = REPORT_LOAD_FAILED;
+                }
+                g_McActionTimer = 60;
+                value = GameMenuLoadPhase;
+                g_McSavedLoadPhase = value;
+                g_McActionState = LOAD_SETTLE_BEGIN;
+                break;
             }
-        }
-    }
-    }
+            case LOAD_SETTLE_BEGIN:
+                g_McActionTimer = 5;
+                g_McActionState = LOAD_SETTLE_DELAY;
+                break;
+            case LOAD_SETTLE_DELAY:
+                if (--g_McActionTimer == 0) {
+                    g_McSettleTicks = 0;
+                    g_McActionState = LOAD_SETTLE;
+                }
+                break;
+            case LOAD_SETTLE:
+                if (PollMemoryCardStatus(0, 0) == CARD_READY && ++g_McSettleTicks >= 4) {
+                    g_McActionState = LOAD_SHOW_RESULT;
+                }
+                break;
+            case LOAD_SHOW_RESULT:
+                if (g_McActionOk != 0) {
+                    g_McMenuPhase = MC_PROMPT_LOAD_OK;
+                } else {
+                    g_McMenuPhase = MC_PROMPT_CARD_ERROR;
+                }
+                g_McActionTimer = 60;
+                g_McActionBusy = 0;
+                g_McActionState = LOAD_RESULT_DELAY;
+                break;
+            case LOAD_RESULT_DELAY:
+                if (--g_McActionTimer == 0) {
+                    g_McMenuPage = PAGE_MENU;
+                    g_McActionState = SLOT_CHOOSE;
+                    g_McMenuRowCursor = g_McMenuRowCount - 1;
+                }
+                break;
+            case LOAD_NO_FILE:
+                g_McMenuPhase = MC_PROMPT_NO_FILE;
+                if (PollMenuConfirmInput() || PollMenuBackInput()) {
+                    g_McMenuPage = PAGE_MENU;
+                    g_McActionState = SLOT_CHOOSE;
+                }
+                break;
+            }
+            break;
 
-    if (g_McMenuState == 2) break;
-    g_McMenuSubState = 1;
-    g_McMenuPhase = MC_PROMPT_ACCESSING;
-    g_McActionState = 0;
-    g_McActionResult = 0;
-    g_McConfirmChoice = 0;
-    break;
-    case -1:
-    g_McMenuSubState = 0xA;
-    g_McMenuPhase = MC_PROMPT_NO_CARD;
-    g_McActionBusy = 0;
-    mst = g_McActionState;
-    switch (mst) {
-    case 0:
-    g_McActionTimer = 5;
-    g_McSlotUsedMask = 0;
-    ClearSaveHeaderRows(g_McSaveHeaders);
-    g_McLastSlot = 0;
-    g_McActionState = 1;
-    break;
-
-    case 1:
-    g_McActionTimer -= 1;
-    if (!(g_McActionTimer != 0)) {
-    g_McActionState = 3;
-    }
-    break;
-
-    case 3:
-    {
-        s32 mph = g_McMenuPage;
-        if (!(mph == 0)) {
-        if (mph == 1) goto L_b1280;
-        break;
-        }
-    }
-
-    {
-        s32 *mp = &g_McMenuRowCursor;
-        AdjustMenuSelectionHorizontal(mp, 0, g_McMenuRowCount - 1);
-        if (!(PollMenuConfirmInput() == 0)) {
-        if (!(*mp != g_McMenuRowCount - 1)) {
-    if (fadeBusy != 0) break;
-    g_McActionState = 0;
-    PlaySoundCue(2);
-    StartMenuExitFade();
-    break;
-        }
-
-    PlaySoundCue(5);
-    break;
-        }
-    }
-
-    if (!((g_PadPressed & PAD_CANCEL) == 0)) {
-    if (!(fadeBusy != 0)) {
-    g_McActionState = 0;
-    PlaySoundCue(3);
-    StartMenuExitFade();
-    break;
-
-L_b1280:
-    if (!((g_PadPressed & PAD_CANCEL) == 0)) {
-    if (!(fadeBusy != 0)) {
-    PlaySoundCue(3);
-    StartMenuExitFade();
-    /* fall through */
-    }
-    }
-    }
-    }
-
-    break;
-
-    default:
-    break;
-    }
-    switch (g_McMenuSelection) {
-    case 1:
-    case 2:
-        g_McMenuState = 2;
-        /* fall through */
-    case -1:
-        if (g_McErrorPending == 0) break;
-        g_McErrorPending = 0;
-        g_McErrorCountdown = 3;
-        break;
-    case -2:
-        g_McMenuState = -2;
-        break;
-    default:
-    case -3:
-    case 0:
-        mslot = g_McCardStatus;
-        g_McErrorPending = 1;
-        if (mslot != -3) break;
-        g_McErrorCountdown -= 1;
-        if (g_McErrorCountdown != 0) break;
-        g_McMenuState = mslot;
-        /* fall through */
-    case 3:
-        ;
-    }
-
-    if (!(g_McMenuState == -1)) {
-    g_McActionState = 0;
-    }
-    break;
-    case -2:
-    switch (g_McMenuPage) {
-    case 0:
-    {
-        s32 *p = &g_McMenuRowCursor;
-        g_McMenuSubState = 0xB;
-        g_McMenuPhase = MC_PROMPT_NONE;
-        AdjustMenuSelectionHorizontal(p, 0, g_McMenuRowCount - 1);
-        pad = g_PadPressed;
-        if (!((pad & 0x860) == 0)) {
-        if (!(*p != 0)) {
-        PlaySoundCue(2);
-        g_McMenuPage = 1;
-        g_McConfirmChoice = 0;
-        g_McSaveMode = *p;
-        break;
-        }
-        if (!(*p != g_McMenuRowCount - 1)) {
-        if (fadeBusy) break;
-        PlaySoundCue(2);
-    g_McActionBusy = 0;
-    StartMenuExitFade();
-    break;
-        }
-        PlaySoundCue(5);
-        g_McMenuPage = 1;
-        g_McSaveMode = *p;
-        break;
-        }
-        if ((pad & 0x90) == 0 || fadeBusy) break;
-        PlaySoundCue(3);
-    }
-
-    g_McActionBusy = 0;
-    StartMenuExitFade();
-    break;
-
-    case 1:
-    switch (g_McActionState) {
-    case 0:
-        if (!(g_McSaveMode == 0)) {
-        g_McMenuPhase = MC_PROMPT_NO_DATA;
-    L1447:
-        { u16 p = PollMenuConfirmInput(); if (!(p)) {
-    L_b1452:
-        { u16 q = PollMenuBackInput(); if (q == 0) break; }
-        } }
-        g_McMenuPage = 0;
-        g_McActionState = 0;
-        break;
-        }
-        g_McMenuPhase = MC_PROMPT_NEW_CARD;
-        { u16 p = PollMenuConfirmInput(); if (p == 0) goto L_b1452; }
-        g_McActionState = 1;
-        break;
-    case 1:
-        g_McMenuPhase = g_McConfirmChoice + 7;
-        SetMenuBinaryChoiceVertical(&g_McConfirmChoice);
-        if (g_McConfirmChoice == 0) goto L1447;
-        { u16 p = PollMenuConfirmInput();
-        if (p != 0) {
-        g_McActionState = 2;
-        break;
-        } }
-        if (g_McConfirmChoice == 0) goto L1447;
-        goto L_b1452;
-    case 2:
-        g_McActionBusy = 1;
-        g_McActionTimer = 0x14;
-        g_McActionState = 3;
-        break;
-    case 3:
-        g_McActionTimer -= 1;
-        if (g_McActionTimer == 0) {
-            g_McActionState = 5;
-        }
-        break;
-    case 5:
-        g_McActionResult = FormatMemoryCard(0, 0);
-        if (g_McActionResult == 1) {
-            g_McActionState = 7;
-            g_McActionTimer = 0x3C;
-        } else {
-            g_McActionState = 0xA;
-        }
-        break;
-    case 7:
-        g_McMenuPhase = MC_PROMPT_FORMAT_OK;
-        g_McActionTimer -= 1;
-        if (g_McActionTimer == 0) {
+        default:
+            g_McMenuPage = PAGE_MENU;
+            g_McSlotCursor = 0;
+            g_McActionState = SLOT_CHOOSE;
             g_McActionBusy = 0;
-            g_McActionState = 8;
+            g_McActionResult = 0;
+            g_McConfirmChoice = 0;
+            g_McActionTimer = 0;
+            g_McMenuRowCursor = g_McMenuRowCount - 1;
+            break;
         }
+        FinishReadyCard();
         break;
-    case 8:
-        {
-        u16 lpad = g_PadPressed;
-        g_McMenuPhase = MC_PROMPT_FORMAT_OK;
-        if ((lpad & 0x90) == 0) break;
-        }
-        g_McActionBusy = 0;
-        g_McActionState = 0;
-        g_McActionResult = 0;
-        g_McConfirmChoice = 0;
-        g_McActionTimer = 0;
-        if (fadeBusy) break;
-        PlaySoundCue(3);
-        StartMenuExitFade();
-        break;
-    case 0xA:
-        g_McMenuSubState = 0x12;
-        g_McMenuPhase = MC_PROMPT_CARD_ERROR;
-        g_McActionBusy = 0;
-        { u16 p = PollMenuConfirmInput(); if (!(p)) {
-        { u16 q = PollMenuBackInput(); if (q == 0) break; }
-        } }
-        g_McActionState = 0;
-    default:
-    }
-    break;
 
-    default:
-    break;
-    }
-    switch (g_McMenuSelection) {
-    case 1:
-    case 2:
-        g_McMenuState = 2;
+    case CARD_CHANGED:
+        UpdateChangedCard(fadeBusy);
         break;
-    case 3:
-        g_McLastMenuState = g_McMenuState;
-        g_McMenuState = 3;
-        break;
-    case -1:
-        g_McMenuState = -1;
-        break;
-    case -2:
-        if (g_McErrorPending != 0) {
-            g_McErrorPending = 0;
-            g_McErrorCountdown = 3;
-        }
-        break;
-    case -3:
-    default:
-        {
-            s32 sd = g_McCardStatus;
-            g_McErrorPending = 1;
-            if (sd == -3) {
-                s32 r = g_McErrorCountdown - 1;
-                g_McErrorCountdown = r;
-                if (r == 0) {
-                    g_McMenuState = sd;
-                }
+
+    case CARD_MISSING:
+        g_McMenuSubState = REPORT_NO_CARD;
+        g_McMenuPhase = MC_PROMPT_NO_CARD;
+        g_McActionBusy = 0;
+        switch (g_McActionState) {
+        case NO_CARD_CLEAR:
+            g_McActionTimer = 5;
+            g_McSlotUsedMask = 0;
+            ClearSaveHeaderRows(g_McSaveHeaders);
+            g_McLastSlot = 0;
+            g_McActionState = NO_CARD_DELAY;
+            break;
+        case NO_CARD_DELAY:
+            if (--g_McActionTimer == 0) {
+                g_McActionState = NO_CARD_MENU;
             }
-        }
-    }
+            break;
+        case NO_CARD_MENU:
+            switch (g_McMenuPage) {
+            case PAGE_MENU: {
+                s32 *rowCursor = &g_McMenuRowCursor;
 
-    if (!(g_McMenuState == -2)) {
-    g_McActionState = 0;
-    g_McActionBusy = 0;
-    g_McActionResult = 0;
-    g_McConfirmChoice = 0;
-    break;
-    case -3:
+                AdjustMenuSelectionHorizontal(rowCursor, 0, g_McMenuRowCount - 1);
+                if (PollMenuConfirmInput()) {
+                    if (*rowCursor == g_McMenuRowCount - 1) {
+                        if (!fadeBusy) {
+                            g_McActionState = 0;
+                            PlaySoundCue(2);
+                            StartMenuExitFade();
+                        }
+                    } else {
+                        PlaySoundCue(5);
+                    }
+                } else if ((g_PadPressed & PAD_CANCEL) && !fadeBusy) {
+                    g_McActionState = 0;
+                    PlaySoundCue(3);
+                    StartMenuExitFade();
+                }
+                break;
+            }
+            case PAGE_SLOTS:
+                if ((g_PadPressed & PAD_CANCEL) && !fadeBusy) {
+                    PlaySoundCue(3);
+                    StartMenuExitFade();
+                }
+                break;
+            }
+            break;
+        }
+        FinishMissingCard();
+        break;
+
+    case CARD_UNFORMATTED:
+        switch (g_McMenuPage) {
+        case PAGE_MENU: {
+            s32 *rowCursor = &g_McMenuRowCursor;
+
+            g_McMenuSubState = REPORT_UNFORMATTED;
+            g_McMenuPhase = MC_PROMPT_NONE;
+            AdjustMenuSelectionHorizontal(rowCursor, 0, g_McMenuRowCount - 1);
+            if (g_PadPressed & PAD_CONFIRM) {
+                if (*rowCursor == 0) {
+                    PlaySoundCue(2);
+                    g_McMenuPage = PAGE_SLOTS;
+                    g_McConfirmChoice = 0;
+                    g_McSaveMode = *rowCursor;
+                } else if (*rowCursor == g_McMenuRowCount - 1) {
+                    if (!fadeBusy) {
+                        PlaySoundCue(2);
+                        g_McActionBusy = 0;
+                        StartMenuExitFade();
+                    }
+                } else {
+                    PlaySoundCue(5);
+                    g_McMenuPage = PAGE_SLOTS;
+                    g_McSaveMode = *rowCursor;
+                }
+            } else if ((g_PadPressed & PAD_CANCEL) && !fadeBusy) {
+                PlaySoundCue(3);
+                g_McActionBusy = 0;
+                StartMenuExitFade();
+            }
+            break;
+        }
+        case PAGE_SLOTS:
+            switch (g_McActionState) {
+            case FORMAT_NEW_CARD:
+                ShowNewCard();
+                break;
+            case FORMAT_CONFIRM:
+                ConfirmFormat();
+                break;
+            case FORMAT_BEGIN:
+                g_McActionBusy = 1;
+                g_McActionTimer = 20;
+                g_McActionState = FORMAT_DELAY;
+                break;
+            case FORMAT_DELAY:
+                if (--g_McActionTimer == 0) {
+                    g_McActionState = FORMAT_RUN;
+                }
+                break;
+            case FORMAT_RUN:
+                g_McActionResult = FormatMemoryCard(0, 0);
+                if (g_McActionResult == 1) {
+                    g_McActionState = FORMAT_SHOW_RESULT;
+                    g_McActionTimer = 60;
+                } else {
+                    g_McActionState = FORMAT_FAILED;
+                }
+                break;
+            case FORMAT_SHOW_RESULT:
+                g_McMenuPhase = MC_PROMPT_FORMAT_OK;
+                if (--g_McActionTimer == 0) {
+                    g_McActionBusy = 0;
+                    g_McActionState = FORMAT_WAIT_EXIT;
+                }
+                break;
+            case FORMAT_WAIT_EXIT:
+                WaitForFormatExit(fadeBusy);
+                break;
+            case FORMAT_FAILED:
+                g_McMenuSubState = REPORT_FORMAT_FAILED;
+                g_McMenuPhase = MC_PROMPT_CARD_ERROR;
+                g_McActionBusy = 0;
+                if (PollMenuConfirmInput() || PollMenuBackInput()) {
+                    g_McActionState = 0;
+                }
+                break;
+            }
+            break;
+        }
+        FinishUnformattedCard();
+        break;
+
+    case CARD_ERROR:
     default:
-    g_McMenuSubState = 0x11;
-    {
-    u16 lpad = g_PadPressed;
-    g_McMenuPhase = MC_PROMPT_CARD_ERROR;
-    if ((lpad & 0x90) && !fadeBusy) {
-        PlaySoundCue(3);
-        g_McActionBusy = 0;
-        StartMenuExitFade();
-    }
-    }
-    {
-        s32 sel = g_McMenuSelection;
-        s32 three = 3;
-        if (sel == -3) break;
-        if (sel == three) {
-            g_McLastMenuState = g_McMenuState;
-        }
-        tmp = g_McStateChangeCount;
-        g_McMenuState = sel;
-        g_McStateChangeCount = tmp + 1;
-        if (g_McErrorPending != 0) {
-            g_McErrorPending = 0;
-            g_McErrorCountdown = three;
-        }
+        UpdateFailedCard(fadeBusy);
+        break;
     }
 
-    }
-    }
-menu_state_update_done:
+draw:
     if (g_McDrawEnabled != 0) {
         DrawMemoryCardScreen(g_McMenuPage, g_McFromLoadMenu, g_McMenuRowCursor, g_McSlotCursor);
-        if (g_McMenuPhase != 0) {
+        if (g_McMenuPhase != MC_PROMPT_NONE) {
             DrawMemoryCardMessage(g_McMenuPhase - 1);
         }
         DrawMemoryCardSaveRows(g_McSlotUsedMask, g_McSaveHeaders);

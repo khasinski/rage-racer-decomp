@@ -191,7 +191,7 @@ void DrawResultScreen(void) {
     u8 *next;
 
     (void)pad;
-    DrawProportionalText(0xDC, 0x1C, g_TextResult, 0x7812);
+    DrawProportionalText(0xDC, 0x1C, "RESULT", 0x7812);
 
     if (g_GrandPrixMode != 0) {
         y = 0x3C;
@@ -267,11 +267,11 @@ void DrawGrandprixIntro(void) {
         current = g_GrandPrixClass;
         classNumber = current + 1;
         name = g_GrandPrixNames[g_GrandPrixSeries ? current + 6 : current];
-        sprintf(text, g_FmtClassGrandPrix, classNumber, name);
+        sprintf(text, "CLASS%d %s GRANDPRIX", classNumber, name);
     }
     DrawText8x8Trans(0x10, 0x34, text, 0x78CC);
 
-    sprintf(text, g_FmtRoundIn, g_GrandPrixRound);
+    sprintf(text, "ROUND%d IN", g_GrandPrixRound);
     DrawText8x8Trans(0x10, 0x3C, text, 0x78CC);
 
     {
@@ -313,7 +313,7 @@ void DrawGrandprixIntro(void) {
         *scratch = next;
     }
 
-    DrawProportionalText(0x10, 0x50, g_CaptionRanking, 0x7812);
+    DrawProportionalText(0x10, 0x50, "hai", 0x7812);
 }
 
 void DrawRaceTimePanel(s32 slideY) {
@@ -321,13 +321,11 @@ void DrawRaceTimePanel(s32 slideY) {
     s32 i;
     s32 x;
     s32 y;
-    s32 column;
-    s32 *times;
-    PlayerCarRuntime *car;
+    s32 firstRow;
     char text[16];
     s32 color;
 
-    DrawProportionalText(0x10, slideY + 0x80, g_CaptionTotalTime, 0x7812);
+    DrawProportionalText(0x10, slideY + 0x80, "hegi", 0x7812);
 
     text[0] = 0x54;
     text[1] = 0x2F;
@@ -339,7 +337,7 @@ void DrawRaceTimePanel(s32 slideY) {
     }
     DrawProportionalText(0x14, slideY + 0x90, text, color);
 
-    DrawProportionalText(0x10, slideY + 0xA4, g_CaptionLapTime, 0x7812);
+    DrawProportionalText(0x10, slideY + 0xA4, "hfgi", 0x7812);
 
     count = 6;
     if (g_CourseIndex != 3) {
@@ -348,8 +346,8 @@ void DrawRaceTimePanel(s32 slideY) {
     for (i = 0; i < count; i++) {
         x = i < 3 ? 0x14 : 0xB0;
         text[0] = i + 0x31;
-        column = 0xB0;
-        y = i % 3 * 0xC + (slideY + column);
+        firstRow = 0xB0;
+        y = i % 3 * 0xC + (slideY + firstRow);
         FormatLapTime(&text[2], g_PlayerCar.lapTimes.table.milliseconds[i]);
         color = 0x7812;
         if (g_PlayerCar.drive.hudLapHighlightRow == i) {

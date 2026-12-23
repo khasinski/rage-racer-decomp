@@ -4,6 +4,7 @@
 #include "common.h"
 
 #include "game/menu_types.h"
+#include "game/render.h"
 #include "game/scratchpad.h"
 #include "game/state.h"
 #include "game/vector.h"
@@ -333,9 +334,9 @@ extern s32 g_TeamLogoGuideMode;
 extern s32 g_TeamLogoBrushSize;
 extern s32 g_TeamLogoPaletteMode;
 extern s32 g_TeamLogoColorChannel;
-extern u8 g_MenuDialogPanelUpperScript;
-extern u8 g_MenuDialogPanelLowerScript;
-extern u8 g_MenuRow1MarkerScript;
+extern TimedDrawCommand g_MenuDialogPanelUpperScript[];
+extern TimedDrawCommand g_MenuDialogPanelLowerScript[];
+extern TimedDrawCommand g_MenuRow1MarkerScript[];
 extern s32 g_ClassChangeApplied;
 extern s32 g_CarSpecGraphStep;
 extern s32 g_MenuAltPanelStep;
@@ -384,7 +385,7 @@ typedef enum FrontendState {
 
 extern FrontendState g_FrontendState;
 extern s32 g_MainMenuSlide;
-extern u8 g_MenuBlankCaption;
+extern const char g_MenuBlankCaption[];
 extern s32 g_MenuConfirmTimer;
 extern s32 g_MenuCourseModelIndex;
 extern s32 g_MenuHintBarProgress;
@@ -413,8 +414,8 @@ extern s32 g_TitleAttractTimer;
 extern s32 g_TitleExitTimer;
 extern s32 g_TitlePulse;
 extern s32 g_TrackWalkStart;
-extern u8 g_UiChromeScript;
-extern u8 g_UiChromeScript2;
+extern TimedDrawCommand g_UiChromeScript[];
+extern TimedDrawCommand g_UiChromeScript2[];
 
 void BuildStartingGrid(void);
 void ClearTeamNameTexture(void);
@@ -435,32 +436,13 @@ void UploadTeamLogoClut(void);
 /* Declared identically by 178 translation units before this
  * header carried them. */
 
-extern char g_MsgInsertController[];
-extern char g_MsgControllerError[];
-extern char g_MsgNegconUntwistedLine1[];
-extern char g_MsgNegconUntwistedLine2[];
-extern char g_MsgNegconSteerPlay[];
-extern char g_MsgNegconMaxTwist[];
-extern char g_FmtRound[];
-extern char g_CaptionPrizeMoney2[];
-extern char g_FmtPrize1st[];
-extern char g_FmtPrize2nd[];
-extern char g_FmtPrize3rd[];
-extern char g_CaptionBestTotalTime[];
-extern char g_CaptionBestLapTime[];
-extern char g_FmtBgmNumber[];
-extern const char g_MsgOrdinalSt[4];
-extern const char g_MsgOrdinalNd[4];
-extern const char g_MsgOrdinalRd[4];
-extern const char g_MsgOrdinalTh[8];
 /* "%d": the only format string the menu code passes to sprintf. */
-extern u8 g_FormatDecimal[];
 extern s32 g_AttractCycleCount;
 extern u8 g_TeamNameFontGlyphs[];
-extern u8 g_TeamNameBlankTile;
+extern u8 g_TeamNameBlankTile[];
 extern s32 g_TeamLogoZoomSpan;
-extern u16 g_TeamLogoFadedClutRect;
-extern s32 g_TeamLogoBlankClut;
+extern Rect g_TeamLogoFadedClutRect;
+extern u16 g_TeamLogoBlankClut[];
 extern s32 g_TeamLogoPanelStep;
 extern s32 g_TeamLogoEditorStep;
 extern s32 g_TeamLogoDpadRepeatTimer;
@@ -475,41 +457,41 @@ extern s32 g_MenuAltPanelProgressA;
 extern s32 g_MenuAltPanelProgressB;
 extern s32 g_CourseCardFace;
 extern volatile s32 g_TimeAttackPlateProgress;
-extern u8 g_CourseSelectGpScript;
-extern u8 g_CourseSelectTimeAttackScript;
-extern u8 g_RankingPanelScript;
-extern u8 g_CarSelectMenuScriptGp;
-extern u8 g_CarSelectMenuScriptTimeAttack;
-extern u8 g_CustomizeMenuScriptGp;
-extern u8 g_CustomizeMenuScriptTimeAttack;
-extern u8 g_DesignModeScript;
-extern u8 g_TeamLogoScreenScript;
-extern u8 g_LogoSampleScreenScript;
-extern u32 g_TeamNameScreenScript;
-extern u8 g_PaintColorScreenScript;
-extern u8 g_CarShopScreenScript;
-extern u8 g_EngineerShopScreenScript;
-extern u8 g_UiEmptyScript[];
-extern u8 g_CourseSelectSavePromptScript;
-extern u8 g_MenuRow0MarkerScript;
-extern u8 g_RankingMenuScript;
-extern u8 g_CourseSelectSavePromptBanner;
-extern u8 g_TransmissionUnavailableScript;
-extern u8 g_TeamLogoScreenScript2;
-extern u8 g_CarShopUnavailableScript;
-extern u8 g_EngineerShopUnavailableScript;
-extern u8 g_EngineerShopNoFundsScript;
-extern u8 g_CarShopNoFundsScript;
-extern u8 g_DesignModeDeniedScript;
-extern u8 g_CarShopBuyPromptScript2;
-extern u8 g_CarShopBuyPromptScript1;
-extern u8 g_CarShopBuyPromptScript3;
-extern u8 g_CarShopBuyPromptScript4;
-extern u8 g_EngineerShopTuneUpPromptScript;
+extern TimedDrawCommand g_CourseSelectGpScript[];
+extern TimedDrawCommand g_CourseSelectTimeAttackScript[];
+extern TimedDrawCommand g_RankingPanelScript[];
+extern TimedDrawCommand g_CarSelectMenuScriptGp[];
+extern TimedDrawCommand g_CarSelectMenuScriptTimeAttack[];
+extern TimedDrawCommand g_CustomizeMenuScriptGp[];
+extern TimedDrawCommand g_CustomizeMenuScriptTimeAttack[];
+extern TimedDrawCommand g_DesignModeScript[];
+extern TimedDrawCommand g_TeamLogoScreenScript[];
+extern TimedDrawCommand g_LogoSampleScreenScript[];
+extern TimedDrawCommand g_TeamNameScreenScript[];
+extern TimedDrawCommand g_PaintColorScreenScript[];
+extern TimedDrawCommand g_CarShopScreenScript[];
+extern TimedDrawCommand g_EngineerShopScreenScript[];
+extern TimedDrawCommand g_UiEmptyScript[];
+extern TimedDrawCommand g_CourseSelectSavePromptScript[];
+extern TimedDrawCommand g_MenuRow0MarkerScript[];
+extern TimedDrawCommand g_RankingMenuScript[];
+extern TimedDrawCommand g_CourseSelectSavePromptBanner[];
+extern TimedDrawCommand g_TransmissionUnavailableScript[];
+extern TimedDrawCommand g_TeamLogoScreenScript2[];
+extern TimedDrawCommand g_CarShopUnavailableScript[];
+extern TimedDrawCommand g_EngineerShopUnavailableScript[];
+extern TimedDrawCommand g_EngineerShopNoFundsScript[];
+extern TimedDrawCommand g_CarShopNoFundsScript[];
+extern TimedDrawCommand g_DesignModeDeniedScript[];
+extern TimedDrawCommand g_CarShopBuyPromptScript2[];
+extern TimedDrawCommand g_CarShopBuyPromptScript1[];
+extern TimedDrawCommand g_CarShopBuyPromptScript3[];
+extern TimedDrawCommand g_CarShopBuyPromptScript4[];
+extern TimedDrawCommand g_EngineerShopTuneUpPromptScript[];
 extern s32 g_CarTuneUpPriceTable[];
-extern s32 g_CarManufacturerNames[];
+extern char *g_CarManufacturerNames[];
 /* The eight PS / rpm / kgm captions DrawEngineSpecLabel picks between. */
-extern s32 g_EngineSpecLabels[];
+extern char *g_EngineSpecLabels[];
 extern s32 g_LogoSampleCharIndex;
 extern s32 g_LogoSampleBackIndex;
 extern s32 g_LogoSampleSavedIndex;
@@ -567,7 +549,7 @@ extern s32 g_CarSpecGraphProgress;
 extern s32 g_ClassRecordMenuCursor;
 extern s32 g_ExtraGrandPrixSaveMaxClass;
 extern u8 g_LastValidPadType;
-extern u8 g_MenuHintBarScript;
+extern TimedDrawCommand g_MenuHintBarScript[];
 extern u8 g_NegconAxisI;
 extern u8 g_NegconAxisII;
 extern u8 g_NegconAxisL;
@@ -628,9 +610,6 @@ void UpdateTitleAttract(void);
 /* Declared identically by 15 translation units before this
  * header carried them. */
 
-extern SVec g_CourseCardVerts[];
-extern Vec4 g_MenuCarPivotOffset;
-extern Vec4 g_TeamNameCharScale;
 extern Matrix g_TrackColorMatrix;
 extern Matrix g_TrackLightMatrix;
 extern DVec g_ClassRecordCellPoints[];

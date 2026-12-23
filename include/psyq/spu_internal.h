@@ -12,9 +12,7 @@ extern volatile SpuRegisterMap *g_SpuRegBase;
 extern SpuRevAttrState g_SpuRevAttr;
 extern long g_SpuRevState;
 extern long g_SpuRevWorkAreaStartAddr[];
-extern u_char g_SpuTimeoutFmt[];
-extern u_char g_SpuTimeoutMsgDmaf[];
-extern u_char g_SpuTimeoutMsgWrdy[];
+extern const char g_SpuTimeoutFmt[];
 extern u_short g_SpuTransferStartAddr;
 extern long g_SpuWaitCount;
 

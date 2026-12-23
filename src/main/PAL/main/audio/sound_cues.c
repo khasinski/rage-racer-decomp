@@ -131,7 +131,7 @@ void UpdateEffectVoiceStates(void) {
 
 /* `note` is what every caller passes as the MIDI note, always 0x3C. */
 s32 StartSoundCueVoice(s32 cue, s32 note, s32 volL, s32 volR) {
-    const s32 *voiceBits = g_SpecialVoiceBits;
+    const s32 *voiceBits = &g_VoiceBits[18];
     s32 busy[6];
     s32 vab;
     s32 program;
@@ -198,7 +198,7 @@ s32 StartSoundCueVoice(s32 cue, s32 note, s32 volL, s32 volR) {
     }
 
     if (result < 0) {
-        printf(g_MsgTooManyVoices);
+        printf("Too many voice\n");
         return -1;
     }
     return result;
@@ -236,7 +236,7 @@ s32 StartSpecialCueVoice(s32 cue, s32 volumeLeft, s32 volumeRight) {
     volumeRight = volume * volumeRight / 128 * g_SoundScale.scale / 128;
 
     /* Cues 0x3D and 0x2B may cut off the one that is still playing. */
-    if (SpuGetKeyStatus(g_SpecialVoiceBits4) == 0 || cue == 0x3D || cue == 0x2B) {
+    if (SpuGetKeyStatus(g_VoiceBits[22]) == 0 || cue == 0x3D || cue == 0x2B) {
         result = (s16)SsUtKeyOnV(0x16, g_VabIds[vab], (s16)program, (s16)tone,
                                  0x3C, 0, (s16)volumeLeft, (s16)volumeRight);
         g_SpecialCueVoices.first = result;

@@ -15,7 +15,7 @@ void intrDispatch(void) {
 
     state = g_IntrState;
     if (state[0] == 0) {
-        printf(g_MsgUnexpectedInterrupt, *g_IrqStatus);
+        printf("unexpected interrupt(%04x)\n", *g_IrqStatus);
         ReturnFromException();
     }
     g_IntrInDispatch = 1;
@@ -46,7 +46,7 @@ void intrDispatch(void) {
         c = g_IntrStuckCount;
         g_IntrStuckCount = c + 1;
         if (c >= 0x801) {
-            printf(g_MsgIntrTimeout, *g_IrqStatus, *g_IrqMask);
+            printf("intr timeout(%04x:%04x)\n", *g_IrqStatus, *g_IrqMask);
             g_IntrStuckCount = 0;
             *g_IrqStatus = 0;
         }

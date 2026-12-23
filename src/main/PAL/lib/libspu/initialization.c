@@ -54,7 +54,7 @@ void SpuStart(void) {
     if (g_SpuIsStarted == 0) {
         g_SpuIsStarted = 1;
         EnterCriticalSection();
-        D_8009A710 = 0;
+        g_UnusedSpuStartWord = 0;
         _SpuDataCallback(_spu_transferCallback);
         temp = OpenEvent(0xF0000009, 0x20, 0x2000, 0);
         g_SpuTransferEvent = temp;

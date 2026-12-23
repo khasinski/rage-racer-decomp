@@ -119,8 +119,8 @@ long SpuVmSeKeyOff(short seq_sep, short vab_id, short program, u_short note);
 void SpuVmRebuildVoiceTable(void);
 void SpuVmNoiseKeyOn(u_char voice);
 void SpuVmScaleVabVolume(long vabId, long value);
-/* LibRef47 14-103/14-104. func_80076B30 (6 args, void) and func_80076C1C
- * (3 args) cannot be these; they are left raw. */
+/* LibRef47 14-103/14-104. KeyOnSoundEffect (6 args, void) and KeyOffSoundEffect
+ * (3 args) are not these. */
 short SsUtKeyOn(short vabId, short prog, short tone, short note, short fine, short volL, short volR);
 long SsUtKeyOff(long voice, long vabId, long prog, long tone, long note);
 void SpuVmSeqKeyOff(long seq_sep);
@@ -165,7 +165,6 @@ extern u_long g_SndVoiceSilenceHistory[];
 /* Declared identically by 24 translation units before this
  * header carried them. */
 
-extern char g_MsgSeqTableFull[];
 extern u_char g_SndCurrentNote;
 extern u_char g_SndCurrentProg;
 extern u_char g_SndCurrentToneCenter;
@@ -186,7 +185,7 @@ void SpuVmInit(u_char voices);
 long SsSeqIndexChannel(long seq_sep, short vab_id, u_char program, short volume, long pan);
 long SsSeqParseHeader(short slot, long vabId, u_char *data);
 void SsSeqSetPortamento(short seq, short sep, u_char value);
-void func_80076C50(void);
+void EmptySoundStub(void);
 void ContDataEntry(short seq, short sep, u_char value);
 void _SsSndCrescendo(short seq, short sep);
 void _SsSndDecrescendo(short seq, short sep);

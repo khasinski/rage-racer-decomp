@@ -18,7 +18,7 @@ void SpuVmInit(u_char voices) {
     volatile u_short *spu;
 
     _spu_setTransferCompletionFlag(0);
-    D_801E4B5C = 0;
+    g_UnusedVmInitWord = 0;
     g_SndDamper = 0;
     SpuInitMalloc(0x20, g_SpuMallocArea);
 

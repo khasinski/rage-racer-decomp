@@ -89,18 +89,16 @@ s32 DrawMenuAltPanel(s32 stepA, s32 stepB) {
 }
 
 void FlipCourseCard(s32 *target, s32 *spin, s32 *pendingGrade) {
-    SVec verts[4];
+    SVec corner0 = { -32, 0, 0 };
+    SVec corner1 = { 32, 0, 0 };
+    SVec corner2 = { -32, 80, 0 };
+    SVec corner3 = { 32, 80, 0 };
     MenuProjectedVertex projected[4];
     Matrix mtx;
     u32 *ot;
     s32 angle;
     s32 grade;
     s32 clut;
-
-    verts[0] = g_CourseCardVerts[0];
-    verts[1] = g_CourseCardVerts[1];
-    verts[2] = g_CourseCardVerts[2];
-    verts[3] = g_CourseCardVerts[3];
 
     ot = SCRATCH_OT_BASE_AS(u32) + 1;
 
@@ -140,10 +138,10 @@ void FlipCourseCard(s32 *target, s32 *spin, s32 *pendingGrade) {
     }
 
     BuildRotMatrixY(&mtx, angle);
-    ApplyMatrixSV(&mtx, &verts[0], projected[0].components);
-    ApplyMatrixSV(&mtx, &verts[1], projected[1].components);
-    ApplyMatrixSV(&mtx, &verts[2], projected[2].components);
-    ApplyMatrixSV(&mtx, &verts[3], projected[3].components);
+    ApplyMatrixSV(&mtx, &corner0, projected[0].components);
+    ApplyMatrixSV(&mtx, &corner1, projected[1].components);
+    ApplyMatrixSV(&mtx, &corner2, projected[2].components);
+    ApplyMatrixSV(&mtx, &corner3, projected[3].components);
 
     {
         s16 x0;

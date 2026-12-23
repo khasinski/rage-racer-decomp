@@ -17,7 +17,7 @@ void ResetGraph(s32 mode) {
     maskedMode = mode & 7;
     if ((maskedMode == 0) || (maskedMode == 3)) {
         graphState = &g_GraphType;
-        printf(g_FmtGpuResetGraphTrace, g_GpuJumpTable, graphState);
+        printf("ResetGraph:jtb=%08x,env=%08x\n", g_GpuJumpTable, graphState);
         MemFill(graphState, 0, 0x80);
         KernelCallbackSlot3();
         GPU_cw((void *)((u32)g_GpuFuncs & 0xFFFFFF));
@@ -30,18 +30,18 @@ void ResetGraph(s32 mode) {
             s32 st1;
 
             g_GraphQueue = 1;
-            v = *(u16 *)&g_VramWidthTable[st0 * 4];
+            v = *(u16 *)&g_VramWidthTable[st0];
             st1 = *(volatile u8 *)graphState;
             fillValue = -1;
             g_VramWidth = v;
-            g_VramHeight = *(u16 *)&g_VramHeightTable[st1 * 4];
+            g_VramHeight = *(u16 *)&g_VramHeightTable[st1];
         }
         MemFill(clearEnv, fillValue, 0x5C);
         MemFill(graphState + 0x6C, -1, 0x14);
         graphType = *(volatile u8 *)graphState;
     } else {
         if (g_GraphDebug >= 2) {
-            GPU_printf(g_FmtGpuResetGraph, mode);
+            GPU_printf("ResetGraph(%d)...\n", mode);
         }
         g_GpuFuncs->resetGraph(1);
     }
@@ -58,7 +58,7 @@ s32 SetGraphReverse(s32 mode) {
     s32 command;
 
     if (g_GraphDebug >= 2) {
-        GPU_printf(g_FmtGpuSetGraphReverse, newValue);
+        GPU_printf("SetGraphReverse(%d)...\n", newValue);
     }
 
     callbacks = g_GpuFuncs;
@@ -100,7 +100,7 @@ s32 SetGraphDebug(u8 level) {
         a1 = *ptr;
         a2 = g_GraphType;
         a3 = g_GraphReverse;
-        fmt = g_FmtGpuSetGraphDebug;
+        fmt = "SetGraphDebug:level:%d,type:%d reverse:%d\n";
         func(fmt, a1, a2, a3);
     }
     return old;

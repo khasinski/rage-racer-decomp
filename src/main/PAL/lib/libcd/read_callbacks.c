@@ -16,7 +16,7 @@ void CdReadDataReadyCallback(u_char intr, long result) {
             if (g_CdReadSectorWords == 0x200) {
                 CdGetSector2(buf, 3);
                 if (CdPosToInt_Local(buf) != g_CdReadExpectedSector) {
-                    puts(&g_MsgCdReadSectorError);
+                    puts("CdRead: sector error\n");
                     *p = -1;
                 }
             }
@@ -64,7 +64,7 @@ long CdReadRetry(long mode) {
     CdReadyCallback(0);
     if (CdStatus() & 0x10) {
         if ((VSync(-1) & 0x3F) == 0) {
-            puts(&g_MsgCdReadShellOpen);
+            puts("CdRead: Shell open...\n");
         }
         CdControlF(1, 0);
         {
@@ -75,7 +75,7 @@ long CdReadRetry(long mode) {
         return g_CdReadRemaining;
     }
     if (mode != 0) {
-        puts(&g_MsgCdReadRetry);
+        puts("CdRead: retry...\n");
         CdControl(9, 0, 0);
         if (CdControl(2, CdLastPos(), 0) == 0) {
             long value = -1;

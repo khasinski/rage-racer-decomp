@@ -3,17 +3,14 @@
 #include "common.h"
 #include "psyq/snd.h"
 
-/* Empty two-word stub. Was misnamed SsUtKeyOnV, which is the eight
- * argument function at SsUtKeyOnV in sdk/SsUtKeyOnV.c. */
 /*
  * Keys a sound effect on through the SE pseudo-sequence (seq_sep 0x21),
  * converting the caller's left/right volume pair into the volume + pan pair
  * SpuVmSeKeyOn wants: the louder side becomes the volume, and the quieter side
- * its share of the 0..0x7F pan sweep. Left as func_ because the libsnd entry
- * point it corresponds to takes a different argument list; see the note on
- * func_80076C50 below.
+ * its share of the 0..0x7F pan sweep. The name is ours: the library's own for
+ * this argument list is not known.
  */
-void func_80076B30(short vabId, short prog, u_short note, long fine, u_short voll, u_short volr) {
+void KeyOnSoundEffect(short vabId, short prog, u_short note, long fine, u_short voll, u_short volr) {
     u_short volume;
     u_short pan;
 
@@ -32,9 +29,9 @@ void func_80076B30(short vabId, short prog, u_short note, long fine, u_short vol
 }
 
 /* The matching key-off on the same SE pseudo-sequence. */
-void func_80076C1C(long voice, long volLeft, long volRight) {
+void KeyOffSoundEffect(long voice, long volLeft, long volRight) {
     SpuVmSeKeyOff(0x21, (short)voice, (short)volLeft, (u_short)volRight);
 }
 
-void func_80076C50(void) {
+void EmptySoundStub(void) {
 }

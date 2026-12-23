@@ -18,9 +18,9 @@ glabel RotMatrix
     /* 59D8C 8006958C FF0FEF31 */   andi      $t7, $t7, 0xFFF
   .L80069590:
     /* 59D90 80069590 80C00F00 */  sll        $t8, $t7, 2
-    /* 59D94 80069594 0980193C */  lui        $t9, %hi(D_80094654)
+    /* 59D94 80069594 0980193C */  lui        $t9, %hi(g_RCosSinTable)
     /* 59D98 80069598 21C83803 */  addu       $t9, $t9, $t8
-    /* 59D9C 8006959C 5446398F */  lw         $t9, %lo(D_80094654)($t9)
+    /* 59D9C 8006959C 5446398F */  lw         $t9, %lo(g_RCosSinTable)($t9)
     /* 59DA0 800695A0 00000000 */  nop
     /* 59DA4 800695A4 00C41900 */  sll        $t8, $t9, 16
     /* 59DA8 800695A8 03C41800 */  sra        $t8, $t8, 16
@@ -29,9 +29,9 @@ glabel RotMatrix
     /* 59DB4 800695B4 03441900 */   sra       $t0, $t9, 16
   .L800695B8:
     /* 59DB8 800695B8 80C01900 */  sll        $t8, $t9, 2
-    /* 59DBC 800695BC 0980193C */  lui        $t9, %hi(D_80094654)
+    /* 59DBC 800695BC 0980193C */  lui        $t9, %hi(g_RCosSinTable)
     /* 59DC0 800695C0 21C83803 */  addu       $t9, $t9, $t8
-    /* 59DC4 800695C4 5446398F */  lw         $t9, %lo(D_80094654)($t9)
+    /* 59DC4 800695C4 5446398F */  lw         $t9, %lo(g_RCosSinTable)($t9)
     /* 59DC8 800695C8 00000000 */  nop
     /* 59DCC 800695CC 00C41900 */  sll        $t8, $t9, 16
     /* 59DD0 800695D0 035C1800 */  sra        $t3, $t8, 16
@@ -46,9 +46,9 @@ glabel RotMatrix
     /* 59DF0 800695F0 FF0FEF31 */   andi      $t7, $t7, 0xFFF
   .L800695F4:
     /* 59DF4 800695F4 80C00F00 */  sll        $t8, $t7, 2
-    /* 59DF8 800695F8 0980193C */  lui        $t9, %hi(D_80094654)
+    /* 59DF8 800695F8 0980193C */  lui        $t9, %hi(g_RCosSinTable)
     /* 59DFC 800695FC 21C83803 */  addu       $t9, $t9, $t8
-    /* 59E00 80069600 5446398F */  lw         $t9, %lo(D_80094654)($t9)
+    /* 59E00 80069600 5446398F */  lw         $t9, %lo(g_RCosSinTable)($t9)
     /* 59E04 80069604 00000000 */  nop
     /* 59E08 80069608 00641900 */  sll        $t4, $t9, 16
     /* 59E0C 8006960C 03640C00 */  sra        $t4, $t4, 16
@@ -57,9 +57,9 @@ glabel RotMatrix
     /* 59E18 80069618 034C1900 */   sra       $t1, $t9, 16
   .L8006961C:
     /* 59E1C 8006961C 80C01900 */  sll        $t8, $t9, 2
-    /* 59E20 80069620 0980193C */  lui        $t9, %hi(D_80094654)
+    /* 59E20 80069620 0980193C */  lui        $t9, %hi(g_RCosSinTable)
     /* 59E24 80069624 21C83803 */  addu       $t9, $t9, $t8
-    /* 59E28 80069628 5446398F */  lw         $t9, %lo(D_80094654)($t9)
+    /* 59E28 80069628 5446398F */  lw         $t9, %lo(g_RCosSinTable)($t9)
     /* 59E2C 8006962C 00000000 */  nop
     /* 59E30 80069630 00741900 */  sll        $t6, $t9, 16
     /* 59E34 80069634 03740E00 */  sra        $t6, $t6, 16
@@ -84,9 +84,9 @@ glabel RotMatrix
     /* 59E7C 8006967C FF0FEF31 */   andi      $t7, $t7, 0xFFF
   .L80069680:
     /* 59E80 80069680 80C00F00 */  sll        $t8, $t7, 2
-    /* 59E84 80069684 0980193C */  lui        $t9, %hi(D_80094654)
+    /* 59E84 80069684 0980193C */  lui        $t9, %hi(g_RCosSinTable)
     /* 59E88 80069688 21C83803 */  addu       $t9, $t9, $t8
-    /* 59E8C 8006968C 5446398F */  lw         $t9, %lo(D_80094654)($t9)
+    /* 59E8C 8006968C 5446398F */  lw         $t9, %lo(g_RCosSinTable)($t9)
     /* 59E90 80069690 00000000 */  nop
     /* 59E94 80069694 00C41900 */  sll        $t8, $t9, 16
     /* 59E98 80069698 03C41800 */  sra        $t8, $t8, 16
@@ -98,9 +98,9 @@ glabel RotMatrix
     /* 59EAC 800696AC 03730F00 */  sra        $t6, $t7, 12
     /* 59EB0 800696B0 1000AEA4 */  sh         $t6, 0x10($a1)
     /* 59EB4 800696B4 80C01900 */  sll        $t8, $t9, 2
-    /* 59EB8 800696B8 0980193C */  lui        $t9, %hi(D_80094654)
+    /* 59EB8 800696B8 0980193C */  lui        $t9, %hi(g_RCosSinTable)
     /* 59EBC 800696BC 21C83803 */  addu       $t9, $t9, $t8
-    /* 59EC0 800696C0 5446398F */  lw         $t9, %lo(D_80094654)($t9)
+    /* 59EC0 800696C0 5446398F */  lw         $t9, %lo(g_RCosSinTable)($t9)
     /* 59EC4 800696C4 00000000 */  nop
     /* 59EC8 800696C8 00C41900 */  sll        $t8, $t9, 16
     /* 59ECC 800696CC 036C1800 */  sra        $t5, $t8, 16
@@ -185,35 +185,35 @@ endlabel RotMatrix
     /* 5A000 80069800 00000000 */  nop
 
 
-glabel func_80069804
-    /* 5A004 80069804 0A80013C */  lui        $at, %hi(D_8009A584)
-    /* 5A008 80069808 84A53FAC */  sw         $ra, %lo(D_8009A584)($at)
+glabel _patch_gte
+    /* 5A004 80069804 0A80013C */  lui        $at, %hi(g_GtePatchSavedRa)
+    /* 5A008 80069808 84A53FAC */  sw         $ra, %lo(g_GtePatchSavedRa)($at)
     /* 5A00C 8006980C 9B8A010C */  jal        EnterCriticalSection
     /* 5A010 80069810 00000000 */   nop
     /* 5A014 80069814 B0000A24 */  addiu      $t2, $zero, 0xB0
     /* 5A018 80069818 09F84001 */  jalr       $t2
     /* 5A01C 8006981C 56000924 */   addiu     $t1, $zero, 0x56
-    /* 5A020 80069820 07800A3C */  lui        $t2, %hi(D_8006986C)
-    /* 5A024 80069824 0780093C */  lui        $t1, %hi(func_800698A4)
+    /* 5A020 80069820 07800A3C */  lui        $t2, %hi(g_GtePatchCode)
+    /* 5A024 80069824 0780093C */  lui        $t1, %hi(FlushCache)
     /* 5A028 80069828 1800428C */  lw         $v0, 0x18($v0)
-    /* 5A02C 8006982C 6C984A25 */  addiu      $t2, $t2, %lo(D_8006986C)
-    /* 5A030 80069830 A4982925 */  addiu      $t1, $t1, %lo(func_800698A4)
+    /* 5A02C 8006982C 6C984A25 */  addiu      $t2, $t2, %lo(g_GtePatchCode)
+    /* 5A030 80069830 A4982925 */  addiu      $t1, $t1, %lo(FlushCache)
   .L80069834:
     /* 5A034 80069834 0000438D */  lw         $v1, 0x0($t2)
     /* 5A038 80069838 04004A25 */  addiu      $t2, $t2, 0x4
     /* 5A03C 8006983C 04004224 */  addiu      $v0, $v0, 0x4
     /* 5A040 80069840 FCFF4915 */  bne        $t2, $t1, .L80069834
     /* 5A044 80069844 FCFF43AC */   sw        $v1, -0x4($v0)
-    /* 5A048 80069848 29A6010C */  jal        func_800698A4
+    /* 5A048 80069848 29A6010C */  jal        FlushCache
     /* 5A04C 8006984C 00000000 */   nop
     /* 5A050 80069850 9F8A010C */  jal        ExitCriticalSection
     /* 5A054 80069854 00000000 */   nop
-    /* 5A058 80069858 0A801F3C */  lui        $ra, %hi(D_8009A584)
-    /* 5A05C 8006985C 84A5FF8F */  lw         $ra, %lo(D_8009A584)($ra)
+    /* 5A058 80069858 0A801F3C */  lui        $ra, %hi(g_GtePatchSavedRa)
+    /* 5A05C 8006985C 84A5FF8F */  lw         $ra, %lo(g_GtePatchSavedRa)($ra)
     /* 5A060 80069860 00000000 */  nop
     /* 5A064 80069864 0800E003 */  jr         $ra
     /* 5A068 80069868 00000000 */   nop
-endlabel func_80069804
-  alabel D_8006986C
+endlabel _patch_gte
+  alabel g_GtePatchCode
     /* 5A06C 8006986C 00000000 */  nop
     /* 5A070 80069870 00000000 */  nop

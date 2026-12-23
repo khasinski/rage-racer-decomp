@@ -63,10 +63,10 @@ dlabel g_BootStackTops
 enddlabel g_BootStackTops
 
 
-.global func_800629CC
-.type func_800629CC, @function
-func_800629CC:
-.size func_800629CC, 12
+.global InitHeap
+.type InitHeap, @function
+InitHeap:
+.size InitHeap, 12
     /* 531CC 800629CC A0000A24 */ .word 0x240A00A0
     /* 531D0 800629D0 08004001 */ .word 0x01400008
     /* 531D4 800629D4 39000924 */ .word 0x24090039

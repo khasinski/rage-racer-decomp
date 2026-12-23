@@ -13,7 +13,7 @@ long SsSeqOpen(u_char *seqData, long vabId) {
 
     used = g_SndSeqOpenMask;
     if (used == -1) {
-        printf(g_MsgSeqTableFull);
+        printf("Can't Open Sequence data any more\n\n");
         return -1;
     }
 

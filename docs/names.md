@@ -2570,7 +2570,7 @@ stubs with no caller and nothing to name them from.
   name is claimed** — neither string self-names, and `_status` is definitely
   wrong because section 16 already pinned that to driver slot +0x38.
   `Gpu_*` is this project's established prefix for exactly this situation.
-* **`Gte_PatchExceptionHandler` (func_80069FA8)** — called only from `InitGeom`
+* **`Gte_PatchExceptionHandler` (_patch_gte)** — called only from `InitGeom`
   (func_80068928, itself named this pass). It `EnterCriticalSection`s, fetches
   the C0 table with B0(56h), overwrites the BIOS `ExceptionHandler` entry with
   14 words of hand-written code that saves only `at`/`v0`/`v1`/`ra` into the TCB
@@ -4526,12 +4526,12 @@ Two corrections this pass produced:
 
 ### libcd (`sdk/CD_*.c`, `sdk/Cd*.c`, `sdk/cd_read.c`)
 
-Six 32-entry tables indexed by the `CdlCOM` code drive the whole command layer,
-and their contents identify them: `g_CdCommandNeedsSetloc` (send CdlSetloc
-first), `g_CdCommandParamCount` (3 for CdlSetloc, 2 for CdlSetfilter, 1 for
-CdlSetmode/CdlGetTD), `g_CdCommandHasComplete` (an INT2 is still owed),
-`g_CdCommandClearsReady`, `g_CdCommandAckHasStatus` (0 exactly at CdlGetlocL and
-CdlGetlocP, which return position data rather than a status byte), plus the
+The tables indexed by the `CdlCOM` code drive the whole command layer, and their
+contents identify them: `g_CdCommandNeedsSetloc` (send CdlSetloc first) in sys.c
+and the four rows of `g_CdCommandTable` in bios.c: has complete (an INT2 is still
+owed), clears ready, ack has status (0 exactly at CdlGetlocL and CdlGetlocP,
+which return position data rather than a status byte) and parameter count (3 for
+CdlSetloc, 2 for CdlSetfilter, 1 for CdlSetmode/CdlGetTD), plus the
 `g_CdCommandNames` / `g_CdIntrNames` string tables behind CdComstr/CdIntstr.
 State: `g_CdSyncCallback` / `g_CdReadyCallback`, the `g_Cd*Status` /
 `g_Cd*Result` triples for INT1/2/3/4/5, `g_CdDebugLevel` (CdSetDebug),
@@ -4550,7 +4550,7 @@ watchdog stamps, expected sector, and the two saved libcd callbacks). libds adds
 
 - Every symbol in the `%hi`/`%lo` and `LA_ORDERED` set: renaming one compiles
   clean and fails only at link.
-- `D_8009A710`, `g_SpuInTransfer`, `g_SpuIrqCallback` (libspu), `g_SndTickHalfRate` (libsnd):
+- `g_UnusedSpuStartWord`, `g_SpuInTransfer`, `g_SpuIrqCallback` (libspu), `g_SndTickHalfRate` (libsnd):
   written zero and never read anywhere in the image. `g_SpuIrqCallback` is shaped like
   `SpuSetIRQCallback`'s slot but this build has no call site to prove it.
 - The field aliases inside `g_SndVoiceState`, `g_SndCurrentAttr`,

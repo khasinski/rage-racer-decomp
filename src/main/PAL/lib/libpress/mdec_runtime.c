@@ -23,7 +23,7 @@ void MDEC_reset(long mode) {
         *g_MdecCtrlReg = 0x60000000;
         break;
     default:
-        printf(g_FmtMdecBadOption, mode);
+        printf("MDEC_rest:bad option(%d)\n", mode);
         break;
     }
 }
@@ -53,7 +53,7 @@ long MDEC_in_sync(void) {
     if (*g_MdecCtrlReg & 0x20000000) {
         do {
             if (--timeout == -1) {
-                MDEC_timeout(g_MsgMdecInSync);
+                MDEC_timeout("MDEC_in_sync");
                 return -1;
             }
         } while (*g_MdecCtrlReg & 0x20000000);
@@ -68,7 +68,7 @@ long MDEC_out_sync(void) {
     if (*g_MdecOutDmaChcr & 0x01000000) {
         do {
             if (--timeout == -1) {
-                MDEC_timeout(g_MsgMdecOutSync);
+                MDEC_timeout("MDEC_out_sync");
                 return -1;
             }
         } while (*g_MdecOutDmaChcr & 0x01000000);
@@ -80,8 +80,8 @@ static __inline__ void PrintMdecState(void) {
     u_long status;
 
     status = *g_MdecCtrlReg;
-    printf(g_FmtMdecTimeoutDma, (*g_MdecInDmaChcr >> 24) & 1, (*g_MdecOutDmaChcr >> 24) & 1, *g_MdecInDmaMadr, *g_MdecOutDmaMadr);
-    printf(g_FmtMdecTimeoutStatus,
+    printf("\t DMA=(%d,%d), ADDR=(0x%08x->0x%08x)\n", (*g_MdecInDmaChcr >> 24) & 1, (*g_MdecOutDmaChcr >> 24) & 1, *g_MdecInDmaMadr, *g_MdecOutDmaMadr);
+    printf("\t FIFO=(%d,%d),BUSY=%d,DREQ=(%d,%d),RGB24=%d,STP=%d\n",
                   (~status >> 31) & 1,
                   (status >> 30) & 1,
                   (status >> 29) & 1,
@@ -94,7 +94,7 @@ static __inline__ void PrintMdecState(void) {
 long MDEC_timeout(u_char *name) {
     register long ret;
 
-    printf(g_FmtMdecTimeout, name);
+    printf("%s timeout:\n", name);
     PrintMdecState();
 
     *g_MdecCtrlReg = 0x80000000;

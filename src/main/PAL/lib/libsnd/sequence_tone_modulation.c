@@ -2,7 +2,7 @@
 
 #include "psyq/snd_internal.h"
 
-void func_8006F90C(seq, sep, value)
+void SetSequenceToneVibrato(seq, sep, value)
     short seq;
     short sep;
     u_char value;
@@ -22,7 +22,7 @@ void func_8006F90C(seq, sep, value)
     state->delta_value = SsSeqReadDeltaTime(seq, sep);
 }
 
-void func_8006FA44(seq, sep, value)
+void SetSequenceTonePortamento(seq, sep, value)
     short seq;
     short sep;
     u_char value;

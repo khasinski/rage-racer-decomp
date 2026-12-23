@@ -236,11 +236,11 @@ decimal:
             work.spec.header.flags |= LIBC_PRECISION | LIBC_LONG;
 
         case 'X':
-            digits = g_LibcUpperDigits;
+            digits = "0123456789ABCDEF";
             goto hexadecimal;
 
         case 'x':
-            digits = g_LibcLowerDigits;
+            digits = "0123456789abcdef";
 
 hexadecimal:
             if (work.spec.header.flags & LIBC_LONG) {

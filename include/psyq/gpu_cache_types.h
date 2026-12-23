@@ -1,6 +1,7 @@
 #ifndef RAGE_PC_PSYQ_GPU_CACHE_TYPES_H
 #define RAGE_PC_PSYQ_GPU_CACHE_TYPES_H
 
+#include <sys/types.h>
 #include "common.h"
 
 typedef struct GpuDisplayEnvironmentCache {

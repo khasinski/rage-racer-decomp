@@ -499,15 +499,27 @@ void UpdateTeamLogoCanvas(void) {
 }
 
 
-void RestoreTeamLogoClut(void) { LoadImage(&g_TeamLogoClutRect, &g_TeamLogoBlankClut); }
+void RestoreTeamLogoClut(void) { LoadImage(&g_TeamLogoClutRect, g_TeamLogoBlankClut); }
 
 void UploadTeamLogoClut(void) { LoadImage(&g_TeamLogoClutRect, g_TeamLogoClut); }
 
 
 void DrawMenuLightBurst(s32 step) {
     void *ot = SCRATCH_OT_BASE_AS(u32) + 0x2BF;
-    MenuLightBurstBand bandX = g_MenuLightBurstBandX;
-    MenuLightBurstBand bandY = g_MenuLightBurstBandY;
+    u16 bandX[33] = {
+        48, 48, 48, 48, 48, 47, 47, 46,
+        46, 45, 44, 43, 42, 41, 39, 38,
+        37, 35, 33, 32, 30, 28, 26, 24,
+        22, 19, 17, 14, 12,  9,  6,  4,
+         0,
+    };
+    u16 bandY[33] = {
+        170, 170, 171, 172, 174, 177, 180, 184,
+        189, 194, 200, 206, 213, 221, 229, 238,
+        247, 257, 268, 279, 291, 303, 316, 330,
+        344, 359, 374, 390, 407, 424, 442, 460,
+        479,
+    };
 
     if (step == 0) {
         g_MenuLightBurstLevel = 0;
@@ -534,8 +546,8 @@ void DrawMenuLightBurst(s32 step) {
         }
 
         for (i = 0; i < 33; i++) {
-            shade = (((bandY.values[i] - 0xAA) << 7) / 309 + 22) * g_MenuLightBurstLevel / 512U;
-            DrawSolidRect(ot, (s16)bandX.values[i], (s16)bandY.values[i], (s16)((0xA0 - bandX.values[i]) * 2), 2, shade, shade, shade, 0x60);
+            shade = (((bandY[i] - 0xAA) << 7) / 309 + 22) * g_MenuLightBurstLevel / 512U;
+            DrawSolidRect(ot, (s16)bandX[i], (s16)bandY[i], (s16)((0xA0 - bandX[i]) * 2), 2, shade, shade, shade, 0x60);
         }
 
         quad = SCRATCH_PRIM_CURSOR_AS(POLY_G4);
@@ -563,3 +575,9 @@ void DrawMenuLightBurst(s32 step) {
         }
     }
 }
+
+/* Drawn by DrawRankingTable. */
+const char g_MsgOrdinalSt[] = "ST";
+const char g_MsgOrdinalNd[] = "ND";
+const char g_MsgOrdinalRd[] = "RD";
+const char g_MsgOrdinalTh[] = "TH";

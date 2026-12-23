@@ -71,15 +71,15 @@ void DrawMinuteSecondTime(s32 x, s32 y, s32 ticks, s32 color) {
     min = tmp;
     tmp = sec - min * 60;
     if (min < 10) {
-        g_ClockTextBuffer = ' ';
+        g_ClockTextBuffer[0] = ' ';
     } else {
-        g_ClockTextBuffer = min / 10 + '0';
+        g_ClockTextBuffer[0] = min / 10 + '0';
     }
     tens = min / 10;
-    p = g_ClockTextMinUnits;
+    p = &g_ClockTextBuffer[1];
     tens2 = tmp / 10;
     *p = min - tens * 10 + '0';
-    g_ClockTextSecTens = tens2 + '0';
-    g_ClockTextSecUnits = tmp - tens2 * 10 + '0';
+    g_ClockTextBuffer[3] = tens2 + '0';
+    g_ClockTextBuffer[4] = tmp - tens2 * 10 + '0';
     DrawText8x8(x, savedY, p - 1, color);
 }

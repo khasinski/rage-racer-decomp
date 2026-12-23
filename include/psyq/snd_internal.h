@@ -41,10 +41,7 @@ extern u_short g_SndReverbOnLow;
 extern u_short g_SndVabOpenCount;
 extern short g_SndVabProgMax;
 
-extern u_short D_801E4B5C;
-extern char g_MsgSeqNotSeqData[];
-extern char g_MsgSeqOldFormat[];
-extern char g_MsgSeqTableFull[];
+extern u_short g_UnusedVmInitWord;
 extern u_char g_SndCurrentMasterPan;
 extern u_char g_SndCurrentMasterVolume;
 extern u_char g_SndCurrentPan;

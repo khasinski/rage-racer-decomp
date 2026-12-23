@@ -7,7 +7,6 @@
 #include "psyq/cd_types.h"
 
 extern CdlLOC g_CdTrackLocs[];
-extern CdlLOC g_CdBgmTrackLocs[];
 extern CdlLOC g_CdTrackLoopPoint[];
 extern u32 g_CdMixLL;
 extern u32 g_CdMixLR;

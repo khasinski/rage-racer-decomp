@@ -8,8 +8,16 @@
 
 
 s32 DrawDesignModeScreen(s32 step) {
-    DesignModeCellMask mask;
-    void *ot;
+    void *ot = SCRATCH_OT_BASE_AS(u8) + 4;
+    /* The cells of the logo grid that are lit. */
+    u8 mask[6][6] = {
+        { 0, 0, 0, 0, 1, 0 },
+        { 0, 0, 0, 0, 1, 0 },
+        { 0, 0, 0, 0, 1, 0 },
+        { 0, 0, 1, 1, 1, 0 },
+        { 0, 0, 1, 0, 1, 0 },
+        { 0, 0, 1, 1, 1, 0 },
+    };
     u32 limit;
     u32 offset;
     s32 intensity;
@@ -17,9 +25,6 @@ s32 DrawDesignModeScreen(s32 step) {
     s32 row;
     s32 column;
     u32 fadeValue;
-
-    ot = SCRATCH_OT_BASE_AS(u8) + 4;
-    mask = g_DesignModeCellMask;
 
     if (step == 0) {
         g_DesignModeScreenFade = 0;
@@ -62,7 +67,7 @@ s32 DrawDesignModeScreen(s32 step) {
         for (column = 0; column < 6; column++) {
             s32 clutX;
 
-            if (mask.cells[row][column] != 0) {
+            if (mask[row][column] != 0) {
                 clutX = 0x26F;
             } else {
                 clutX = 0x244;

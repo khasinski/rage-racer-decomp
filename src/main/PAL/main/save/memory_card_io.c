@@ -92,14 +92,8 @@ s32 WriteMemoryCardSaveSlot(s32 slot, GameSaveHeaderRow *header) {
 
     GameMenuLoadPhase = 0x1000;
     return WriteMemoryCardSaveFile(
-        g_SaveFilePath + slot * 0x1A,
-#if defined(VERSION_PAL)
-        g_SaveTitleSjis + slot * 0x46,
-#elif defined(VERSION_USA)
-        g_SaveTitleSjis + slot * 0x3C,
-#else
-        g_SaveTitleSjis + slot * 0x32,
-#endif
+        (char *)g_SaveFilePath[slot],
+        (char *)g_SaveTitleSjis[slot],
         block0,
         header,
         block1);
@@ -185,7 +179,7 @@ s32 ScanMemoryCardSaveHeaders(GameSaveHeaderRow *headers) {
     nameOffset = 0;
 
     do {
-        fd = BiosFileOpen(g_SaveFilePath + nameOffset, 1);
+        fd = BiosFileOpen((char *)g_SaveFilePath[0] + nameOffset, 1);
         if (fd >= 0) {
             if (ReadVerifiedSaveHeader(fd, buffer) == 0) {
                 BiosFileClose(fd);
@@ -231,7 +225,7 @@ s32 LoadMemoryCardSaveSlot(s32 slot, GameSaveHeaderRow *outHeader) {
         char *name;
 
     retry:
-        name = g_SaveFilePath;
+        name = (char *)g_SaveFilePath[0];
         name += nameOffset;
         fd = BiosFileOpen(name, 1);
         if (fd < 0) {
@@ -298,7 +292,7 @@ s32 CountMemoryCardFiles(s32 port, s32 slot) {
     s32 count;
 
     count = 0;
-    sprintf(path, g_FmtCardWildcard, port, slot);
+    sprintf(path, "bu%1d%1d:*", port, slot);
     entry = g_McDirEntries;
 
     if (BiosFirstFile(path, entry) == entry) {

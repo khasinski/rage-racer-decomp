@@ -8,7 +8,7 @@
 
 
 void InstallResourceData(void *data) {
-    printf(g_MsgResOk);
+    printf("res ok!");
 }
 void SetCarSpec(GameCarSpec *spec) {
     g_CarSpec = spec;
@@ -25,5 +25,5 @@ void InstallTrackEventData(void *resourceData) {
     g_RaceIntroCameraScript = ResolveAssetAddress(offsets, offsets->raceIntroCamera);
     g_PathSceneryPosData = ResolveAssetAddress(offsets, offsets->pathSceneryPosition);
     g_PathSceneryRotData = ResolveAssetAddress(offsets, offsets->pathSceneryRotation);
-    printf(g_MsgEventOk);
+    printf("event ok\n");
 }

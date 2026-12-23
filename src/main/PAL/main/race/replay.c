@@ -13,109 +13,6 @@
 /* Japanese build: the replay cut points scale with the frame rate,
  * 0x384/0x606 against PAL's 0x2EE/0x505. */
 
-#define AVG(a, b) (((a) + (b)) / 2)
-
-
-void ApplyReplayFrame(s32 subframe, ReplayCarState *playerObj, ReplayCarState *rivalObj) {
-    s32 index;
-    ReplayGrandPrixFrame *big;
-    ReplayTimeAttackFrame *small;
-    if (g_GrandPrixMode != 0) {
-        u16 playerModel = g_ReplayPlayerModel.model;
-        u16 rivalModel = g_ReplayRivalModel.model;
-        playerObj->modelIndex = playerModel;
-        rivalObj->modelIndex = rivalModel;
-        if ((subframe & 1) == 0) {
-            index = subframe >> 1;
-            big = &g_ReplayFramesGp[index];
-            playerObj->x = big->x0;
-            playerObj->y = big->y0;
-            playerObj->z = big->z0;
-            playerObj->modelY = big->modelY0;
-            playerObj->bodyPitch = big->bodyPitch0;
-            playerObj->bodyYaw = big->bodyYaw0;
-            playerObj->bodyRoll = big->bodyRoll0;
-            playerObj->wheelRotation = big->wheelRotation0;
-            playerObj->steeringAngle = big->steeringAngle0;
-            rivalObj->x = big->x1;
-            rivalObj->y = big->y1;
-            rivalObj->z = big->z1;
-            rivalObj->modelY = big->modelY1;
-            rivalObj->bodyPitch = big->bodyPitch1;
-            rivalObj->bodyYaw = big->bodyYaw1;
-            rivalObj->bodyRoll = big->bodyRoll1;
-            rivalObj->wheelRotation = big->wheelRotation1;
-            rivalObj->steeringAngle = big->steeringAngle1;
-        } else {
-            subframe = subframe >> 1;
-            subframe += 1;
-#if defined(VERSION_PAL)
-            if (subframe == 0x2EE) {
-#else
-            if (subframe == 0x384) {
-#endif
-                subframe = 0;
-            }
-            big = &g_ReplayFramesGp[subframe];
-            playerObj->x = AVG(big->x0, playerObj->x);
-            playerObj->y = AVG(big->y0, playerObj->y);
-            playerObj->z = AVG(big->z0, playerObj->z);
-            playerObj->modelY = AVG(big->modelY0, playerObj->modelY);
-            playerObj->bodyPitch = AVG(big->bodyPitch0, playerObj->bodyPitch);
-            playerObj->bodyYaw = AVG(big->bodyYaw0, playerObj->bodyYaw);
-            playerObj->bodyRoll = AVG(big->bodyRoll0, playerObj->bodyRoll);
-            playerObj->wheelRotation = AVG(big->wheelRotation0, playerObj->wheelRotation);
-            playerObj->steeringAngle = AVG(big->steeringAngle0, playerObj->steeringAngle);
-            rivalObj->x = AVG(big->x1, rivalObj->x);
-            rivalObj->y = AVG(big->y1, rivalObj->y);
-            rivalObj->z = AVG(big->z1, rivalObj->z);
-            rivalObj->modelY = AVG(big->modelY1, rivalObj->modelY);
-            rivalObj->bodyPitch = AVG(big->bodyPitch1, rivalObj->bodyPitch);
-            rivalObj->bodyYaw = AVG(big->bodyYaw1, rivalObj->bodyYaw);
-            rivalObj->bodyRoll = AVG(big->bodyRoll1, rivalObj->bodyRoll);
-            rivalObj->wheelRotation = AVG(big->wheelRotation1, rivalObj->wheelRotation);
-            rivalObj->steeringAngle = AVG(big->steeringAngle1, rivalObj->steeringAngle);
-        }
-        playerObj->tiltCounter = big->tiltCounter;
-    } else {
-        playerObj->modelIndex = g_ReplayPlayerModel.model;
-        if ((subframe & 1) == 0) {
-            index = subframe >> 1;
-            small = &g_ReplayFramesTimeAttack[index];
-            playerObj->x = small->x;
-            playerObj->y = small->y;
-            playerObj->z = small->z;
-            playerObj->modelY = small->modelY;
-            playerObj->bodyPitch = small->bodyPitch;
-            playerObj->bodyYaw = small->bodyYaw;
-            playerObj->bodyRoll = small->bodyRoll;
-            playerObj->wheelRotation = small->wheelRotation;
-            playerObj->steeringAngle = small->steeringAngle;
-        } else {
-            subframe = subframe >> 1;
-            subframe += 1;
-#if defined(VERSION_PAL)
-            if (subframe == 0x505) {
-#else
-            if (subframe == 0x606) {
-#endif
-                subframe = 0;
-            }
-            small = &g_ReplayFramesTimeAttack[subframe];
-            playerObj->x = AVG(small->x, playerObj->x);
-            playerObj->y = AVG(small->y, playerObj->y);
-            playerObj->z = AVG(small->z, playerObj->z);
-            playerObj->modelY = AVG(small->modelY, playerObj->modelY);
-            playerObj->bodyPitch = AVG(small->bodyPitch, playerObj->bodyPitch);
-            playerObj->bodyYaw = AVG(small->bodyYaw, playerObj->bodyYaw);
-            playerObj->bodyRoll = AVG(small->bodyRoll, playerObj->bodyRoll);
-            playerObj->wheelRotation = AVG(small->wheelRotation, playerObj->wheelRotation);
-            playerObj->steeringAngle = AVG(small->steeringAngle, playerObj->steeringAngle);
-        }
-        playerObj->tiltCounter = small->tiltCounter;
-    }
-}
-
 #if defined(VERSION_PAL)
 #define REPLAY_GP_FRAMES 0x2EE
 #define REPLAY_TIME_ATTACK_FRAMES 0x505
@@ -123,6 +20,101 @@ void ApplyReplayFrame(s32 subframe, ReplayCarState *playerObj, ReplayCarState *r
 #define REPLAY_GP_FRAMES 0x384
 #define REPLAY_TIME_ATTACK_FRAMES 0x606
 #endif
+
+#define AVG(a, b) (((a) + (b)) / 2)
+
+
+void ApplyReplayFrame(s32 subframe, ReplayCarState *playerObj, ReplayCarState *rivalObj) {
+    s32 index;
+    ReplayGrandPrixFrame *gpFrame;
+    ReplayTimeAttackFrame *timeAttackFrame;
+    if (g_GrandPrixMode != 0) {
+        u16 playerModel = g_ReplayPlayerModel.model;
+        u16 rivalModel = g_ReplayRivalModel.model;
+        playerObj->modelIndex = playerModel;
+        rivalObj->modelIndex = rivalModel;
+        if ((subframe & 1) == 0) {
+            index = subframe >> 1;
+            gpFrame = &g_ReplayFramesGp[index];
+            playerObj->x = gpFrame->x0;
+            playerObj->y = gpFrame->y0;
+            playerObj->z = gpFrame->z0;
+            playerObj->modelY = gpFrame->modelY0;
+            playerObj->bodyPitch = gpFrame->bodyPitch0;
+            playerObj->bodyYaw = gpFrame->bodyYaw0;
+            playerObj->bodyRoll = gpFrame->bodyRoll0;
+            playerObj->wheelRotation = gpFrame->wheelRotation0;
+            playerObj->steeringAngle = gpFrame->steeringAngle0;
+            rivalObj->x = gpFrame->x1;
+            rivalObj->y = gpFrame->y1;
+            rivalObj->z = gpFrame->z1;
+            rivalObj->modelY = gpFrame->modelY1;
+            rivalObj->bodyPitch = gpFrame->bodyPitch1;
+            rivalObj->bodyYaw = gpFrame->bodyYaw1;
+            rivalObj->bodyRoll = gpFrame->bodyRoll1;
+            rivalObj->wheelRotation = gpFrame->wheelRotation1;
+            rivalObj->steeringAngle = gpFrame->steeringAngle1;
+        } else {
+            subframe = subframe >> 1;
+            subframe += 1;
+            if (subframe == REPLAY_GP_FRAMES) {
+                subframe = 0;
+            }
+            gpFrame = &g_ReplayFramesGp[subframe];
+            playerObj->x = AVG(gpFrame->x0, playerObj->x);
+            playerObj->y = AVG(gpFrame->y0, playerObj->y);
+            playerObj->z = AVG(gpFrame->z0, playerObj->z);
+            playerObj->modelY = AVG(gpFrame->modelY0, playerObj->modelY);
+            playerObj->bodyPitch = AVG(gpFrame->bodyPitch0, playerObj->bodyPitch);
+            playerObj->bodyYaw = AVG(gpFrame->bodyYaw0, playerObj->bodyYaw);
+            playerObj->bodyRoll = AVG(gpFrame->bodyRoll0, playerObj->bodyRoll);
+            playerObj->wheelRotation = AVG(gpFrame->wheelRotation0, playerObj->wheelRotation);
+            playerObj->steeringAngle = AVG(gpFrame->steeringAngle0, playerObj->steeringAngle);
+            rivalObj->x = AVG(gpFrame->x1, rivalObj->x);
+            rivalObj->y = AVG(gpFrame->y1, rivalObj->y);
+            rivalObj->z = AVG(gpFrame->z1, rivalObj->z);
+            rivalObj->modelY = AVG(gpFrame->modelY1, rivalObj->modelY);
+            rivalObj->bodyPitch = AVG(gpFrame->bodyPitch1, rivalObj->bodyPitch);
+            rivalObj->bodyYaw = AVG(gpFrame->bodyYaw1, rivalObj->bodyYaw);
+            rivalObj->bodyRoll = AVG(gpFrame->bodyRoll1, rivalObj->bodyRoll);
+            rivalObj->wheelRotation = AVG(gpFrame->wheelRotation1, rivalObj->wheelRotation);
+            rivalObj->steeringAngle = AVG(gpFrame->steeringAngle1, rivalObj->steeringAngle);
+        }
+        playerObj->tiltCounter = gpFrame->tiltCounter;
+    } else {
+        playerObj->modelIndex = g_ReplayPlayerModel.model;
+        if ((subframe & 1) == 0) {
+            index = subframe >> 1;
+            timeAttackFrame = &g_ReplayFramesTimeAttack[index];
+            playerObj->x = timeAttackFrame->x;
+            playerObj->y = timeAttackFrame->y;
+            playerObj->z = timeAttackFrame->z;
+            playerObj->modelY = timeAttackFrame->modelY;
+            playerObj->bodyPitch = timeAttackFrame->bodyPitch;
+            playerObj->bodyYaw = timeAttackFrame->bodyYaw;
+            playerObj->bodyRoll = timeAttackFrame->bodyRoll;
+            playerObj->wheelRotation = timeAttackFrame->wheelRotation;
+            playerObj->steeringAngle = timeAttackFrame->steeringAngle;
+        } else {
+            subframe = subframe >> 1;
+            subframe += 1;
+            if (subframe == REPLAY_TIME_ATTACK_FRAMES) {
+                subframe = 0;
+            }
+            timeAttackFrame = &g_ReplayFramesTimeAttack[subframe];
+            playerObj->x = AVG(timeAttackFrame->x, playerObj->x);
+            playerObj->y = AVG(timeAttackFrame->y, playerObj->y);
+            playerObj->z = AVG(timeAttackFrame->z, playerObj->z);
+            playerObj->modelY = AVG(timeAttackFrame->modelY, playerObj->modelY);
+            playerObj->bodyPitch = AVG(timeAttackFrame->bodyPitch, playerObj->bodyPitch);
+            playerObj->bodyYaw = AVG(timeAttackFrame->bodyYaw, playerObj->bodyYaw);
+            playerObj->bodyRoll = AVG(timeAttackFrame->bodyRoll, playerObj->bodyRoll);
+            playerObj->wheelRotation = AVG(timeAttackFrame->wheelRotation, playerObj->wheelRotation);
+            playerObj->steeringAngle = AVG(timeAttackFrame->steeringAngle, playerObj->steeringAngle);
+        }
+        playerObj->tiltCounter = timeAttackFrame->tiltCounter;
+    }
+}
 
 void ApplyReplayFrameAndTilt(s32 subframe, ReplayCarState *playerObj, ReplayCarState *rivalObj) {
     s32 next;

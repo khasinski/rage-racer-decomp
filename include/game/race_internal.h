@@ -32,6 +32,16 @@ extern s32 g_RaceTotalTime;
 extern SectorReferenceTimes g_RefSectorTimes;
 extern s32 g_PrologueStep;
 extern PrologueCameraCut g_PrologueCameraCuts[];
+/* Art of the result table: the digit sprites, then the palettes of the digits
+ * and of the panel behind them. */
+typedef struct ResultPanelArt {
+    ResultPlaceSpriteLayout placeSprites[3];
+    u16 placeCluts[4];
+    u16 panelCluts[5];
+} ResultPanelArt;
+
+extern ResultPanelArt g_ResultPanelArt;
+/* The same three tables by name, as the drawing code addresses them. */
 extern ResultPlaceSpriteLayout g_ResultPlaceSprites[];
 extern ResultPlaceBarPosition g_ClassPlaceBarSizes[];
 

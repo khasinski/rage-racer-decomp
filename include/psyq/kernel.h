@@ -119,11 +119,6 @@ extern IntrEnv g_IntrEnv __asm__("g_IntrState");
 /* Declared identically by 20 translation units before this
  * header carried them. */
 
-extern char g_MsgVSyncTimeout[];
-extern u_char g_MsgUnexpectedInterrupt[];
-extern u_char g_MsgIntrTimeout[];
-extern u_char g_MsgDmaBusError[];
-extern u_char g_FmtDmaMadr[];
 extern u_short g_IntrJmpBufSp[];
 extern KernelCallback g_IntrCallbacks[];
 extern KernelCallback *g_IntrRpNode;
@@ -149,5 +144,7 @@ typedef struct DirEntry {
 } DirEntry;
 
 extern volatile long g_VSyncTimerBase;
+
+void *StopKernelInterrupts(void);
 
 #endif

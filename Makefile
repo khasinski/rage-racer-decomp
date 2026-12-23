@@ -40,7 +40,8 @@ ASM_SRCS := $(shell find $(ASM_DIR) -name '*.s' -not -path '*/nonmatchings/*' 2>
 # Compile exactly the translation units named by the selected splat config.
 # Regional configs can therefore reuse a proven PAL C unit while leaving the
 # surrounding, changed code as regional assembly.
-C_SRCS   := $(shell awk -F, '/, c,/{gsub(/^[[:space:]]+|[[:space:]\]]+$$/, "", $$3); print "src/main/" $$3 ".c"}' $(SPLAT_CFG) 2>/dev/null)
+# A file named only by a .data entry holds tables and no code.
+C_SRCS   := $(shell awk -F, '/, (c|[.]data|[.]rodata),/{gsub(/^[[:space:]]+|[[:space:]\]]+$$/, "", $$3); if (!seen[$$3]++) print "src/main/" $$3 ".c"}' $(SPLAT_CFG) 2>/dev/null)
 SRC_ASM  := $(shell awk -F, '/, hasm,/{gsub(/^[[:space:]]+|[[:space:]\]]+$$/, "", $$3); print "src/main/" $$3 ".s"}' $(SPLAT_CFG) 2>/dev/null)
 
 ASM_OBJS := $(ASM_SRCS:%.s=$(BUILD)/%.s.o)
@@ -73,6 +74,7 @@ stage:
 
 port:
 	@if [ "$(VERSION)" = PAL ]; then echo "port requires VERSION=USA, JAP10, or JAP11" >&2; exit 2; fi
+	@if grep -q ', \.data, ' $(SPLAT_CFG); then echo "$(VERSION) is already ported; see port_pal_text_units.py" >&2; exit 2; fi
 	$(PY) tools/scripts/map_version_functions.py --target-exe $(TARGET_BIN) \
 	      --target-config $(SPLAT_CFG) \
 	      --output configs/$(VERSION)/sym.main.txt \
@@ -109,6 +111,7 @@ $(BUILD):
 UNDEFINED_SYMS := linkers/$(VERSION)/undefined_syms_auto.$(BASENAME).txt
 UNDEFINED_FUNCS := linkers/$(VERSION)/undefined_funcs_auto.$(BASENAME).txt
 UNDEFINED_MANUAL := linkers/$(VERSION)/undefined_syms_manual.txt
+UNDEFINED_SHARED := linkers/undefined_syms_shared.txt
 ADDR_ALIASES := linkers/$(VERSION)/undefined_addr_aliases.$(BASENAME).txt
 ADDR_HALVES := linkers/$(VERSION)/addr_halves.$(BASENAME).txt
 PAL_TEXT_ALIASES := configs/$(VERSION)/pal_text_aliases.txt
@@ -127,16 +130,17 @@ build: $(OUT_BIN)
 # so linking them would pin each address forever. They stay on disk because the
 # disassembler reads them for symbol names. This target distils them down to
 # the addresses the link actually still needs, and only that file is linked.
-$(ADDR_ALIASES): $(OBJS) $(UNDEFINED_MANUAL) $(UNDEFINED_SYMS) $(UNDEFINED_FUNCS) $(ADDR_HALVES) $(PAL_TEXT_ALIASES) configs/$(VERSION)/sym.main.txt
+$(ADDR_ALIASES): $(OBJS) $(UNDEFINED_MANUAL) $(UNDEFINED_SHARED) $(UNDEFINED_SYMS) $(UNDEFINED_FUNCS) $(ADDR_HALVES) $(PAL_TEXT_ALIASES) configs/$(VERSION)/sym.main.txt
 	$(PY) tools/scripts/gen_undefined_addr_aliases.py --nm $(NM) --output $@ \
 	      --source $(UNDEFINED_SYMS) --source $(UNDEFINED_FUNCS) \
 	      --source configs/$(VERSION)/sym.main.txt \
-	      --manual $(UNDEFINED_MANUAL) --manual $(ADDR_HALVES) \
+	      --manual $(UNDEFINED_MANUAL) --manual $(UNDEFINED_SHARED) \
+	      --manual $(ADDR_HALVES) \
 	      --manual $(PAL_TEXT_ALIASES) $(OBJS)
 
-$(ELF): $(OBJS) $(LD_SCRIPT) $(UNDEFINED_MANUAL) $(ADDR_ALIASES) $(ADDR_HALVES) $(PAL_TEXT_ALIASES)
+$(ELF): $(OBJS) $(LD_SCRIPT) $(UNDEFINED_MANUAL) $(UNDEFINED_SHARED) $(ADDR_ALIASES) $(ADDR_HALVES) $(PAL_TEXT_ALIASES)
 	$(LD) -EL -T $(LD_SCRIPT) \
-	      -T $(UNDEFINED_MANUAL) -T $(ADDR_ALIASES) -T $(ADDR_HALVES) \
+	      -T $(UNDEFINED_MANUAL) -T $(UNDEFINED_SHARED) -T $(ADDR_ALIASES) -T $(ADDR_HALVES) \
 	      -T $(PAL_TEXT_ALIASES) \
 	      -Map $(BUILD)/$(BASENAME).map -o $@
 

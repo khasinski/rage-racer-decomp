@@ -4,6 +4,8 @@
 #include "game/render.h"
 #include "psyq/gpu_internal.h"
 
+const char g_FmtGpuTPage[] = "tpage: (%d,%d,%d,%d)\n";
+
 long Gpu_LoadTexImageAndGetTPage(void *pixels, long mode, long x, long y, long w, long h, long abr) {
     Rect rect;
     long width;

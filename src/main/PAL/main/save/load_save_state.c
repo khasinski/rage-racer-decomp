@@ -18,9 +18,9 @@ s32 LoadSaveStateBlock(GameSaveBlock *block) {
     for (checksum = i = 0; (u32)i < 0x7FE; i++) {
         checksum += halfwords[i];
     }
-    printf(g_MsgSaveChecksumOk);
+    printf("ok ?");
     checksum = ~checksum;
-    printf(g_FmtSaveChecksum, block->checksum, checksum);
+    printf("d %xl , sum %xl\n", block->checksum, checksum);
     if (block->checksum != checksum) {
         return 0;
     }

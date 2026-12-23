@@ -68,7 +68,7 @@ void BuildSaveIconBlock(u8 *block, char *title, s32 iconTile, s32 imageX, s32 im
     block[2] = 0x13;
 #endif
     block[3] = 1;
-    sprintf(block + 4, g_FmtString, title);
+    sprintf(block + 4, "%s", title);
 
     tileRow = iconTile / 20;
     iconRect = &g_SaveIconRect;

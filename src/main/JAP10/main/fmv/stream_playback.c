@@ -70,7 +70,7 @@ void WaitFmvDecode(FmvDecodeContext *ctx, s32 mode) {
 
     while (ctx->decodeComplete == 0) {
         if (--timeout == 0) {
-            printf(g_MsgFmvDecodeTimeout);
+            printf("time out in decoding !\n");
             ctx->decodeComplete = 1;
             ctx->rectIndex = ctx->rectIndex == 0;
             ctx->slice.x = ctx->displayRects[ctx->rectIndex].x;

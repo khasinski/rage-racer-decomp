@@ -152,7 +152,7 @@ shutdown:
     CdControlB(9, 0, 0);
     VSync(0xA);
     CdFlush();
-    func_80074B58();
+    PadStop();
     ResetGraph(3);
     KernelCallbackSlot4();
     VSync(0xA);

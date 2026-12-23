@@ -37,12 +37,12 @@
   {
     "start": "0x18074",
     "end": "0x182C0",
-    "path": "JAP10/main/save/draw_memory_card_message"
+    "path": "PAL/main/save/draw_memory_card_message"
   },
   {
     "start": "0x182C0",
     "end": "0x1A97C",
-    "path": "JAP10/main/render/terrain_submission"
+    "path": "PAL/main/render/terrain_submission"
   },
   {
     "start": "0x11424",

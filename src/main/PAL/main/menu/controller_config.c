@@ -35,9 +35,9 @@ void DrawControllerConfigScreen(void) {
     rightLit = selection != 7;
     if (g_PadErrorState != PAD_ERROR_STATE_NONE) {
         if (g_PadErrorState == PAD_ERROR_STATE_DISCONNECTED) {
-            DrawProportionalText(0x3A, 0xEA, g_MsgInsertController, 0x7812);
+            DrawProportionalText(0x3A, 0xEA, "INSERT CONTROLLER", 0x7812);
         } else {
-            DrawProportionalText(0x40, 0xEA, g_MsgControllerError, 0x7812);
+            DrawProportionalText(0x40, 0xEA, "CONTROLLER ERROR", 0x7812);
         }
     } else {
         ot = g_DrawBuffer + 0xCC;
@@ -134,8 +134,8 @@ void DrawNegconNeutralScreen(void) {
     u8 *prim;
 
 #if !defined(VERSION_JAPAN)
-    DrawSpriteString(0x18, 0x30, g_MsgNegconUntwistedLine1, 0x7F81);
-    DrawSpriteString(0x18, 0x48, g_MsgNegconUntwistedLine2, 0x7F81);
+    DrawSpriteString(0x18, 0x30, "Hold the \"NeGcon\" in an untwisted", 0x7F81);
+    DrawSpriteString(0x18, 0x48, "position and press start button.", 0x7F81);
 #endif
     ot = g_DrawBuffer + 0xD0;
     prim = *cursor;

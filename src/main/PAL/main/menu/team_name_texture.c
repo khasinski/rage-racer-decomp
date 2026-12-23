@@ -7,7 +7,7 @@ void ClearTeamNameTexture(void) {
     rect.y = 0x37;
     rect.w = 0xC;
     rect.h = 8;
-    LoadImage(&rect, &g_TeamNameBlankTile);
+    LoadImage(&rect, g_TeamNameBlankTile);
 }
 
 void UploadTeamNameTexture(u8 *str, s32 len) {

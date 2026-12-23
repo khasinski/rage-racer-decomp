@@ -35,9 +35,9 @@ glabel SquareRoot0
   .L80068258:
     /* 58A58 80068258 C0FF8C21 */  addi       $t4, $t4, -0x40 /* handwritten instruction */
     /* 58A5C 8006825C 40600C00 */  sll        $t4, $t4, 1
-    /* 58A60 80068260 09800D3C */  lui        $t5, %hi(D_800941C4)
+    /* 58A60 80068260 09800D3C */  lui        $t5, %hi(g_SquareRootTable)
     /* 58A64 80068264 2168AC01 */  addu       $t5, $t5, $t4
-    /* 58A68 80068268 C441AD85 */  lh         $t5, %lo(D_800941C4)($t5)
+    /* 58A68 80068268 C441AD85 */  lh         $t5, %lo(g_SquareRootTable)($t5)
     /* 58A6C 8006826C 00000000 */  nop
     /* 58A70 80068270 04682D01 */  sllv       $t5, $t5, $t1
     /* 58A74 80068274 02130D00 */  srl        $v0, $t5, 12
@@ -616,25 +616,25 @@ endlabel func_8006896C
 /* Handwritten function */
 
 glabel PushMatrix
-    /* 59290 80068A90 09800E3C */  lui        $t6, %hi(D_80094350)
-    /* 59294 80068A94 5043CE8D */  lw         $t6, %lo(D_80094350)($t6)
+    /* 59290 80068A90 09800E3C */  lui        $t6, %hi(g_MatrixStackOffset)
+    /* 59294 80068A94 5043CE8D */  lw         $t6, %lo(g_MatrixStackOffset)($t6)
     /* 59298 80068A98 00000000 */  nop
     /* 5929C 80068A9C 8002C129 */  slti       $at, $t6, 0x280
     /* 592A0 80068AA0 0A002014 */  bnez       $at, .L80068ACC
-    /* 592A4 80068AA4 0980013C */   lui       $at, %hi(D_80094344)
-    /* 592A8 80068AA8 44433FAC */  sw         $ra, %lo(D_80094344)($at)
-    /* 592AC 80068AAC 0980043C */  lui        $a0, %hi(D_800945D4)
+    /* 592A4 80068AA4 0980013C */   lui       $at, %hi(g_MatrixStackSavedRa)
+    /* 592A8 80068AA8 44433FAC */  sw         $ra, %lo(g_MatrixStackSavedRa)($at)
+    /* 592AC 80068AAC 0980043C */  lui        $a0, %hi(g_MatrixStackErrors)
     /* 592B0 80068AB0 6F59000C */  jal        printf
-    /* 592B4 80068AB4 D4458424 */   addiu     $a0, $a0, %lo(D_800945D4)
-    /* 592B8 80068AB8 09801F3C */  lui        $ra, %hi(D_80094344)
-    /* 592BC 80068ABC 4443FF8F */  lw         $ra, %lo(D_80094344)($ra)
+    /* 592B4 80068AB4 D4458424 */   addiu     $a0, $a0, %lo(g_MatrixStackErrors)
+    /* 592B8 80068AB8 09801F3C */  lui        $ra, %hi(g_MatrixStackSavedRa)
+    /* 592BC 80068ABC 4443FF8F */  lw         $ra, %lo(g_MatrixStackSavedRa)($ra)
     /* 592C0 80068AC0 00000000 */  nop
     /* 592C4 80068AC4 0800E003 */  jr         $ra
     /* 592C8 80068AC8 00000000 */   nop
   .L80068ACC:
-    /* 592CC 80068ACC 09800F3C */  lui        $t7, %hi(D_80094354)
+    /* 592CC 80068ACC 09800F3C */  lui        $t7, %hi(g_MatrixStack)
     /* 592D0 80068AD0 2178EE01 */  addu       $t7, $t7, $t6
-    /* 592D4 80068AD4 5443EF25 */  addiu      $t7, $t7, %lo(D_80094354)
+    /* 592D4 80068AD4 5443EF25 */  addiu      $t7, $t7, %lo(g_MatrixStack)
     /* 592D8 80068AD8 00004848 */  cfc2       $t0, $0 /* handwritten instruction */
     /* 592DC 80068ADC 00084948 */  cfc2       $t1, $1 /* handwritten instruction */
     /* 592E0 80068AE0 0000E8AD */  sw         $t0, 0x0($t7)
@@ -653,8 +653,8 @@ glabel PushMatrix
     /* 59314 80068B14 1800E9AD */  sw         $t1, 0x18($t7)
     /* 59318 80068B18 1C00EAAD */  sw         $t2, 0x1C($t7)
     /* 5931C 80068B1C 2000CE21 */  addi       $t6, $t6, 0x20 /* handwritten instruction */
-    /* 59320 80068B20 0980013C */  lui        $at, %hi(D_80094350)
-    /* 59324 80068B24 50432EAC */  sw         $t6, %lo(D_80094350)($at)
+    /* 59320 80068B20 0980013C */  lui        $at, %hi(g_MatrixStackOffset)
+    /* 59324 80068B24 50432EAC */  sw         $t6, %lo(g_MatrixStackOffset)($at)
     /* 59328 80068B28 0800E003 */  jr         $ra
     /* 5932C 80068B2C 00000000 */   nop
 endlabel PushMatrix
@@ -662,27 +662,27 @@ endlabel PushMatrix
 /* Handwritten function */
 
 glabel PopMatrix
-    /* 59330 80068B30 09800E3C */  lui        $t6, %hi(D_80094350)
-    /* 59334 80068B34 5043CE8D */  lw         $t6, %lo(D_80094350)($t6)
+    /* 59330 80068B30 09800E3C */  lui        $t6, %hi(g_MatrixStackOffset)
+    /* 59334 80068B34 5043CE8D */  lw         $t6, %lo(g_MatrixStackOffset)($t6)
     /* 59338 80068B38 00000000 */  nop
     /* 5933C 80068B3C 0A00C01D */  bgtz       $t6, .L80068B68
-    /* 59340 80068B40 0980013C */   lui       $at, %hi(D_80094344)
-    /* 59344 80068B44 44433FAC */  sw         $ra, %lo(D_80094344)($at)
-    /* 59348 80068B48 0980043C */  lui        $a0, %hi(D_80094605)
+    /* 59340 80068B40 0980013C */   lui       $at, %hi(g_MatrixStackSavedRa)
+    /* 59344 80068B44 44433FAC */  sw         $ra, %lo(g_MatrixStackSavedRa)($at)
+    /* 59348 80068B48 0980043C */  lui        $a0, %hi(g_MatrixStackErrors + 0x31)
     /* 5934C 80068B4C 6F59000C */  jal        printf
-    /* 59350 80068B50 05468424 */   addiu     $a0, $a0, %lo(D_80094605)
-    /* 59354 80068B54 09801F3C */  lui        $ra, %hi(D_80094344)
-    /* 59358 80068B58 4443FF8F */  lw         $ra, %lo(D_80094344)($ra)
+    /* 59350 80068B50 05468424 */   addiu     $a0, $a0, %lo(g_MatrixStackErrors + 0x31)
+    /* 59354 80068B54 09801F3C */  lui        $ra, %hi(g_MatrixStackSavedRa)
+    /* 59358 80068B58 4443FF8F */  lw         $ra, %lo(g_MatrixStackSavedRa)($ra)
     /* 5935C 80068B5C 00000000 */  nop
     /* 59360 80068B60 0800E003 */  jr         $ra
     /* 59364 80068B64 00000000 */   nop
   .L80068B68:
     /* 59368 80068B68 E0FFCE21 */  addi       $t6, $t6, -0x20 /* handwritten instruction */
-    /* 5936C 80068B6C 0980013C */  lui        $at, %hi(D_80094350)
-    /* 59370 80068B70 50432EAC */  sw         $t6, %lo(D_80094350)($at)
-    /* 59374 80068B74 09800F3C */  lui        $t7, %hi(D_80094354)
+    /* 5936C 80068B6C 0980013C */  lui        $at, %hi(g_MatrixStackOffset)
+    /* 59370 80068B70 50432EAC */  sw         $t6, %lo(g_MatrixStackOffset)($at)
+    /* 59374 80068B74 09800F3C */  lui        $t7, %hi(g_MatrixStack)
     /* 59378 80068B78 2178EE01 */  addu       $t7, $t7, $t6
-    /* 5937C 80068B7C 5443EF25 */  addiu      $t7, $t7, %lo(D_80094354)
+    /* 5937C 80068B7C 5443EF25 */  addiu      $t7, $t7, %lo(g_MatrixStack)
     /* 59380 80068B80 0000E88D */  lw         $t0, 0x0($t7)
     /* 59384 80068B84 0400E98D */  lw         $t1, 0x4($t7)
     /* 59388 80068B88 0000C848 */  ctc2       $t0, $0 /* handwritten instruction */

@@ -1,27 +1,31 @@
 #include "common.h"
 
-extern s32 D_801D0894;
-extern s32 D_800A4D08;
+/* libetc's pad driver, on top of the kernel's own. */
 
-s32 func_80074B88(s32 a0, s32 *a1);
+#define PAD_TYPE_STANDARD 0x20000001
+
+extern s32 g_PadMode;
+extern s32 g_PadBuffer;
+
+s32 PAD_init(s32 a0, s32 *a1);
 void ChangeClearRCntStub(s32 a0);
-void func_80074B98(void);
+void PAD_dr(void);
 
-void func_80074AD8(s32 param) {
-    D_801D0894 = param;
-    D_800A4D08 = -1;
+void PadInit(s32 param) {
+    g_PadMode = param;
+    g_PadBuffer = -1;
     KernelCallbackSlot3();
-    func_80074B88(0x20000001, &D_800A4D08);
+    PAD_init(PAD_TYPE_STANDARD, &g_PadBuffer);
     ChangeClearRCntStub(0);
 }
 
-s32 func_80074B28(void) {
-    func_80074B98();
-    return ~D_800A4D08;
+s32 PadRead(void) {
+    PAD_dr();
+    return ~g_PadBuffer;
 }
 
-void func_80074B78(void);
+void StopPAD(void);
 
-void func_80074B58(void) {
-    func_80074B78();
+void PadStop(void) {
+    StopPAD();
 }

@@ -467,8 +467,13 @@ extern s32 g_CameraCarSpeedRamp;
 extern s32 g_CameraCarTrackPoint;
 extern u8 g_CameraModePrev;
 extern s32 g_CameraNodeIndex;
-extern s8 g_CellScanOffsetX[];
-extern s8 g_CellScanOffsetY[];
+/* One row per view direction (an octant split in eight): the 64 cells to visit,
+ * nearest first, relative to the camera cell. */
+typedef struct CellScanOffset {
+    s8 x;
+    s8 y;
+} CellScanOffset;
+extern CellScanOffset g_CellScanOffsets[][64];
 extern s32 g_ChaseCameraPreset;
 extern s32 g_ChaseCarSpeed;
 extern s32 g_ChaseTargetYaw;
@@ -531,7 +536,6 @@ typedef char FlybySceneryStateSizeCheck[
 extern SceneryMotionKeyframe *g_FlybySceneryKeyframe;
 extern s32 g_FogNear;
 extern s16 g_FreeCameraAngleOffset[];
-extern s32 g_HighClassSceneryYaw;
 extern s32 g_OrbitCameraDistance;
 extern s32 g_OrbitCameraYaw;
 extern s16 g_PathSceneryHalfDelta[3];
@@ -639,22 +643,16 @@ extern ShuttlePath g_ShuttlePath2Points;
 extern s16 g_ShuttlePathTravelMax[];
 extern s16 g_SkyTileMap[][16];
 extern s16 g_SpinningSceneryAngle[];
-extern Vec4 g_SpinningSceneryPos[];
-extern u16 g_SpinningSceneryRate[];
-typedef struct SpinningSceneryOrientation {
+/* A prop: world position and the yaw stored in its fourth word. */
+typedef struct SceneryPlacement {
+    s32 x;
+    s32 y;
+    s32 z;
     s32 yaw;
-    u8 reserved[12];
-} SpinningSceneryOrientation;
-typedef union SpinningSceneryDataAddress {
-    s32 value;
-    u8 *bytes;
-    SpinningSceneryOrientation *orientationPointer;
-    Vec4 *positionPointer;
-    void *pointer;
-} SpinningSceneryDataAddress;
-extern SpinningSceneryOrientation g_SpinningSceneryYaw[];
+} SceneryPlacement;
+extern SceneryPlacement g_SpinningScenery[];
+extern u16 g_SpinningSceneryRate[];
 extern s32 g_StartGridSceneryAngle[];
-extern s32 g_StaticSceneryYaw;
 
 s32 BlendAngle(s32 angleA, s32 angleB, s32 weight);
 extern s32 FindNearestTrackCamera(struct GameRenderObject *car);
@@ -669,7 +667,8 @@ void UpdateFreeLookCamera(void *car, s32 updateMotion);
 extern Vec4 g_AnimSceneryPos[];
 extern SVec g_ShuttlePathAngles[];
 extern Vec4 g_StartGridSceneryPos[];
-extern Vec4 g_StaticSceneryPos[2];
+/* [0] the static prop, [1] the one shown in the high classes. */
+extern SceneryPlacement g_StaticScenery[];
 
 /* The two tables InstallTerrainCellData splits out of sub-block 7: the
  * 32x32 cell grid (clut index in the low 10 bits) and the per-cell

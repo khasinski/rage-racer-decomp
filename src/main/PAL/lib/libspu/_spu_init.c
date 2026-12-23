@@ -5,6 +5,8 @@
 #include "psyq/spu.h"
 #include "psyq/spu_internal.h"
 
+const char g_SpuTimeoutFmt[] = "SPU:T/O [%s]\n";
+
 /* Deliberately raw: cleared beside g_SpuTransferCallback in _spu_init and
  * SpuQuit and never read. Shape says libspu's IRQ callback slot
  * (SpuSetIRQCallback), but this build has no call site to prove it. */
@@ -37,7 +39,7 @@ long _spu_init(long resetMode) {
             waitCount = g_SpuWaitCount + 1;
             g_SpuWaitCount = waitCount;
             if (waitCount > 5000) {
-                printf(g_SpuTimeoutFmt, g_SpuTimeoutMsgReset);
+                printf(g_SpuTimeoutFmt, "wait (reset)");
                 break;
             }
         } while (g_SpuRegBase->regs.spuStat & 0x7FF);
@@ -65,7 +67,7 @@ long _spu_init(long resetMode) {
         g_SpuRegBase->regs.extVol.left = 0;
         g_SpuRegBase->regs.extVol.right = 0;
         g_SpuTransferStartAddr = 0x200;
-        _spu_writeByIO((long)&g_SpuDummyAdpcmBlock, 0x10);
+        _spu_writeByIO((long)g_SpuDummyAdpcmBlock, 0x10);
 
         for (channel = 0; channel < 24; channel++) {
             g_SpuRegBase->raw[channel * 8 + 0] = 0;

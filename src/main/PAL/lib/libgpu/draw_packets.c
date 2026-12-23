@@ -68,11 +68,11 @@ void DumpDrawEnv(DrawEnv *env) {
     s32 mode;
     u32 value;
 
-    GPU_printf(g_FmtGpuDrawClip, env->clip.x, env->clip.y, env->clip.w, env->clip.h);
-    GPU_printf(g_FmtGpuDrawOffset, env->ofs[0], env->ofs[1]);
-    GPU_printf(g_FmtGpuTextureWindow, env->tw.x, env->tw.y, env->tw.w, env->tw.h);
-    GPU_printf(g_FmtGpuDither, env->dtd);
-    GPU_printf(g_FmtGpuDrawOnDisplay, env->dfe);
+    GPU_printf("clip (%3d,%3d)-(%d,%d)\n", env->clip.x, env->clip.y, env->clip.w, env->clip.h);
+    GPU_printf("ofs  (%3d,%3d)\n", env->ofs[0], env->ofs[1]);
+    GPU_printf("tw   (%d,%d)-(%d,%d)\n", env->tw.x, env->tw.y, env->tw.w, env->tw.h);
+    GPU_printf("dtd   %d\n", env->dtd);
+    GPU_printf("dfe   %d\n", env->dfe);
 
     mode = GetGraphType();
     switch (0) { default:
@@ -95,8 +95,8 @@ void DumpDrawEnv(DrawEnv *env) {
 }
 
 void DumpDispEnv(DispEnv *env) {
-    GPU_printf(g_FmtGpuDispArea, env->disp.x, env->disp.y, env->disp.w, env->disp.h);
-    GPU_printf(g_FmtGpuScreenArea, env->screen.x, env->screen.y, env->screen.w, env->screen.h);
-    GPU_printf(g_FmtGpuIsInterlace, env->isinter);
-    GPU_printf(g_FmtGpuIsRgb24, env->isrgb24);
+    GPU_printf("disp   (%3d,%3d)-(%d,%d)\n", env->disp.x, env->disp.y, env->disp.w, env->disp.h);
+    GPU_printf("screen (%3d,%3d)-(%d,%d)\n", env->screen.x, env->screen.y, env->screen.w, env->screen.h);
+    GPU_printf("isinter %d\n", env->isinter);
+    GPU_printf("isrgb24 %d\n", env->isrgb24);
 }

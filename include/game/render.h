@@ -29,8 +29,8 @@ typedef union VisibilityMaskAddress {
  * limit, start position, per-step delta, colour and CLUT).
  */
 typedef union TimedDrawArgument {
-    s32 value;
     void *pointer;
+    s32 value;
     u8 *bytes;
     s32 *words;
     struct ScriptedSpriteShape *spriteShape;
@@ -62,6 +62,7 @@ typedef struct ScriptedSpriteMotion {
     u8 b;
     u8 padD[3];
     s32 packedVelocity;
+    s32 unused14;
 } ScriptedSpriteMotion;
 
 typedef struct ScriptedLineShape {
@@ -97,6 +98,7 @@ typedef struct ScriptedTriangleMotion {
     s16 x;
     s16 y;
     s32 packedVelocity;
+    s32 unusedC;
 } ScriptedTriangleMotion;
 
 typedef struct ScriptedQuadShape {
@@ -132,6 +134,34 @@ typedef struct TimedDrawCommand {
     TimedDrawArgument shape;
     TimedDrawArgument motion;
 } TimedDrawCommand;
+
+/* TimedDrawCommand.type. The OPTIONAL kinds are skipped while g_MenuAltLayout
+ * is set. A script ends with time -1, whose motion word is the frame the
+ * script's progress counter stops at. */
+typedef enum TimedDrawType {
+    DRAW_SPRITE = 0,
+    DRAW_BLENDED_SPRITE = 1,
+    DRAW_OPTIONAL_SPRITE = 9,
+    DRAW_LINE = 10,
+    DRAW_OPTIONAL_LINE = 19,
+    DRAW_TRIANGLE = 20,
+    DRAW_OPTIONAL_TRIANGLE = 29,
+    DRAW_QUAD = 30,
+    DRAW_OPTIONAL_QUAD = 39
+} TimedDrawType;
+
+#define DRAW_COMMAND(time, type, shape, motion) \
+    { time, type, { shape }, { motion } }
+#define DRAW_SCRIPT_END(lastFrame) { -1, 0, { 0 }, { (void *)(lastFrame) } }
+
+extern ScriptedSpriteShape g_SpriteShapes[];
+extern ScriptedSpriteMotion g_SpriteMotions[];
+extern ScriptedLineShape g_LineShapes[];
+extern ScriptedLineMotion g_LineMotions[];
+extern ScriptedTriangleShape g_TriangleShapes[];
+extern ScriptedTriangleMotion g_TriangleMotions[];
+extern ScriptedQuadShape g_QuadShapes[];
+extern ScriptedQuadMotion g_QuadMotions[];
 
 typedef union TimedDrawCommandAddress {
     s32 value;
@@ -873,7 +903,7 @@ extern s32 g_IsEnvironmentMode4;
 /* Declared identically by 82 translation units before this
  * header carried them. */
 
-extern char g_FmtGpuTPage[];
+extern const char g_FmtGpuTPage[];
 extern s16 g_CarModelBankTable[][2];
 /* Synthetic bases used by retail's full-angle indexing. Each symbol is that
  * many s16 elements before g_SinTable; only indexes which land in g_SinTable
@@ -916,22 +946,6 @@ void SetTrackTexturePageNow(s32 trackSection);
 /* Declared identically by 95 translation units before this
  * header carried them. */
 
-extern char g_FmtGpuDrawClip[];
-extern char g_FmtGpuDrawOffset[];
-extern char g_FmtGpuTextureWindow[];
-extern char g_FmtGpuDither[];
-extern char g_FmtGpuDrawOnDisplay[];
-extern char g_FmtGpuDispArea[];
-extern char g_FmtGpuScreenArea[];
-extern char g_FmtGpuIsInterlace[];
-extern char g_FmtGpuIsRgb24[];
-extern char g_FmtGpuResetGraphTrace[];
-extern char g_FmtGpuResetGraph[];
-extern char g_FmtGpuSetGraphReverse[];
-extern char g_FmtGpuSetGraphDebug[];
-extern char g_GpuTraceDrawOTag[];
-extern char g_GpuTracePutDrawEnv[];
-extern char g_GpuTraceDrawOTagEnv[];
 extern Rect g_TrackTextureRowRect;
 extern u8 g_CarMirrorBadgeStyles[];
 extern u8 g_MirrorBadgeTexU[];
@@ -970,29 +984,23 @@ extern u8 g_DispEnv1Rgb24;
 extern volatile u16 g_DispEnv1W;
 extern u8 g_DrawEnv0Dither;
 extern u8 g_DrawEnv1Dither;
-extern u8 g_DrawEnvCache;
 extern volatile s32 g_FmvStripDone;
 extern volatile s32 g_FmvStripRectIndex;
 extern volatile s16 g_FmvUploadRectX;
 extern volatile s16 g_FmvUploadRectY;
 extern u8 g_Font8x8Cells[];
-extern u8 g_GpuJumpTable[];
 extern u8 g_HighFontU[];
 extern u8 g_HighFontV[];
 extern u8 g_HighFontWidth[];
 extern u8 g_HighFontYOffset[];
 extern s32 g_MirrorPanelY;
 extern s32 g_MirrorUnlocked;
-extern char g_MsgFmvDecodeTimeout[];
-extern char g_MsgFmvSector[];
 extern s32 g_NegconPlayScale[];
 extern u8 g_PropFontU[];
 extern u8 g_PropFontV[];
 extern s32 g_TrackTextureCursorRow;
 extern s32 g_TrackTexturePageWanted;
 extern s32 g_TrackTextureTargetRow;
-extern u8 g_VramHeightTable[];
-extern u8 g_VramWidthTable[];
 extern u8 g_WordFontAdvance[];
 extern u8 g_WordFontU[];
 extern u8 g_WordFontV[];

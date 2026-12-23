@@ -8,7 +8,7 @@ void puts(u8 *str) {
 
     ptr = str;
     if (ptr == 0) {
-        ptr = g_LibcNullText;
+        ptr = "<NULL>";
     }
 
     while (value = *ptr++, value != 0) {

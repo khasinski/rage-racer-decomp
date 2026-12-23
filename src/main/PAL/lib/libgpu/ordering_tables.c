@@ -6,7 +6,7 @@
 
 void DrawOTag(void *ot) {
     if (g_GraphDebug >= 2) {
-        GPU_printf(g_GpuTraceDrawOTag, ot);
+        GPU_printf("DrawOTag(%08x)...\n", ot);
     }
     g_GpuFuncs->send(g_GpuFuncs->sendList, ot, 0, 0);
 }
@@ -18,7 +18,7 @@ DrawEnv *PutDrawEnv(DrawEnv *env) {
     DrawEnvPacket *tag;
 
     if (*debug >= 2) {
-        GPU_printf(g_GpuTracePutDrawEnv, prim);
+        GPU_printf("PutDrawEnv(%08x)...\n", prim);
     }
 
     tag = &prim->packet;
@@ -45,7 +45,7 @@ void DrawOTagEnv(void *ot, DrawEnv *env) {
     DrawEnvPacket *tag;
 
     if (*debug >= 2) {
-        GPU_printf(g_GpuTraceDrawOTagEnv, src, prim);
+        GPU_printf("DrawOTagEnv(%08x,&08x)...\n", src, prim);
     }
 
     tag = &prim->packet;

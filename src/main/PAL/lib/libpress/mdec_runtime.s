@@ -36,10 +36,10 @@ endlabel MdecSetVlcBufferSize
 glabel MdecUnpackStatus
 /* 80064588 3C088006 */  lui $t0, %hi(g_MdecVlcBufferSize)
 /* 8006458C 25084554 */  addiu $t0, $t0, %lo(g_MdecVlcBufferSize)
-/* 80064590 3C068008 */  lui $a2, %hi(D_800839A0)
-/* 80064594 24C639A0 */  addiu $a2, $a2, %lo(D_800839A0)
-/* 80064598 3C078009 */  lui $a3, %hi(D_800939A0)
-/* 8006459C 24E739A0 */  addiu $a3, $a3, %lo(D_800939A0)
+/* 80064590 3C068008 */  lui $a2, %hi(g_MdecVlcTable)
+/* 80064594 24C639A0 */  addiu $a2, $a2, %lo(g_MdecVlcTable)
+/* 80064598 3C078009 */  lui $a3, %hi(g_MdecVlcLongCodeTable)
+/* 8006459C 24E739A0 */  addiu $a3, $a3, %lo(g_MdecVlcLongCodeTable)
 /* 800645A0 1480000F */  bnez $a0, .L800645E0
 /* 800645A4 8D090000 */  lw $t1, 0x0($t0)
 /* 800645A8 3C088006 */  lui $t0, %hi(D_800648C8)

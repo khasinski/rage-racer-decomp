@@ -140,7 +140,7 @@ void DrawRoundScreen(void) {
 
     col = UpdateRoundScreenFade(1);
     if (g_GrandPrixMode != 0) {
-        sprintf(buf, g_FmtRound, g_GrandPrixRound);
+        sprintf(buf, "R O U N D %d", g_GrandPrixRound);
         GameDrawProportionalTextShaded(0x5e, 0x68, buf, 0x7812, col);
         y0 = 0x78;
     } else {
@@ -150,18 +150,18 @@ void DrawRoundScreen(void) {
 
     col = UpdateRoundScreenFade(2);
     if (g_GrandPrixMode != 0) {
-        GameDrawProportionalTextShaded(0x80, 0x88, g_CaptionPrizeMoney2, 0x7812, col);
-        sprintf(buf, g_FmtPrize1st, g_PrizeMoney.values[g_CourseIndex][g_GrandPrixClass][0]);
+        GameDrawProportionalTextShaded(0x80, 0x88, "hci", 0x7812, col);
+        sprintf(buf, "1ST/%7dv", g_PrizeMoney.values[g_CourseIndex][g_GrandPrixClass][0]);
         GameDrawProportionalTextShaded(0x56, 0x98, buf, 0x7812, col);
-        sprintf(buf, g_FmtPrize2nd, g_PrizeMoney.values[g_CourseIndex][g_GrandPrixClass][1]);
+        sprintf(buf, "2ND/%7dv", g_PrizeMoney.values[g_CourseIndex][g_GrandPrixClass][1]);
         GameDrawProportionalTextShaded(0x56, 0xa4, buf, 0x7812, col);
-        sprintf(buf, g_FmtPrize3rd, g_PrizeMoney.values[g_CourseIndex][g_GrandPrixClass][2]);
+        sprintf(buf, "3RD/%7dv", g_PrizeMoney.values[g_CourseIndex][g_GrandPrixClass][2]);
         GameDrawProportionalTextShaded(0x56, 0xb0, buf, 0x7812, col);
     } else {
-        GameDrawProportionalTextShaded(0x62, 0x7c, g_CaptionBestTotalTime, 0x7812, col);
+        GameDrawProportionalTextShaded(0x62, 0x7c, "hedi", 0x7812, col);
         FormatLapTime(buf, g_BestTotalTimes[g_GrandPrixSeries][g_CourseIndex][g_GrandPrixMode]);
         GameDrawProportionalTextShaded(0x6a, 0x8c, buf, 0x7812, col);
-        GameDrawProportionalTextShaded(0x6a, 0x9c, g_CaptionBestLapTime, 0x7812, col);
+        GameDrawProportionalTextShaded(0x6a, 0x9c, "hfdi", 0x7812, col);
         FormatLapTime(buf, g_BestLapTimes[g_GrandPrixSeries][g_CourseIndex][g_GrandPrixMode]);
         GameDrawProportionalTextShaded(0x6a, 0xac, buf, 0x7812, col);
     }
@@ -169,6 +169,35 @@ void DrawRoundScreen(void) {
 
 
 /* The BGM row: the selection number and the track title from g_BgmTrackNames. */
+
+#if !defined(VERSION_DEMO)
+s32 g_AttractCycleCount = 0;
+#endif
+
+void (*g_FrontendDrawHandlers[])(void) = { UpdateTitleScreen, UpdateMainMenuOpen, UpdateMainMenuInput, UpdateMainMenuExit };
+
+Matrix g_TrackColorMatrix = { { { 819, 0, 192 }, { 819, 0, 192 }, { 819, 0, 192 } }, { 0, 0, 0 } };
+
+Matrix g_TrackLightMatrix = {
+    { { 3072, -6144, 6144 }, { 7094, -7094, -7094 }, { -7094, -7094, -7094 } },
+    { 0, 0, 0 },
+};
+
+s16 g_RoundScreenFadeDelays[] = { 15, 256, 512, 0 };
+
+char *g_BgmTrackNames[] = {
+    "\"RANDOM PLAY\"",
+    "\"RAGE RACER\"",
+    "\"MATHEMABEAT\"",
+    "\"LIGHTNING LUGE\"",
+    "\"INDUSTRIA\"",
+    "\"HURRICANE HUB\"",
+    "\"MECH MONSTER\"",
+    "\"SILVER STREAM\"",
+    "\"STIMULATION\"",
+    "\"VOLCANO VEHICLE\"",
+    "\"DEEP DRIVE\"",
+};
 void DrawBgmSelector(void) {
     s32 x;
     char buf[88];
@@ -188,7 +217,7 @@ void DrawBgmSelector(void) {
     p = AddTilePrim(ot, p, 0xf, 0xcb, 0x122, 0xe, 0xff, 0xff, 0xff);
     *scr = p;
 
-    sprintf(buf, g_FmtBgmNumber, g_BgmSelection);
+    sprintf(buf, "%d", g_BgmSelection);
     x = (g_BgmSelection == 0xa) ? 0x74 : 0x78;
     DrawText8x8(x, 0xce, buf, 0x78cc);
     DrawText8x8(0x90, 0xce, g_BgmTrackNames[g_BgmSelection], 0x78cc);
@@ -196,10 +225,8 @@ void DrawBgmSelector(void) {
 
 
 /* Scene 10: draws the ROUND screen, picks the race BGM track at frame 121 and starts the race.
- * This pre-release build has no BGM-selector pad input yet: g_BgmSelection is never changed by
- * the player, so the track is simply derived once from whatever it already holds, then the
- * special-case id 9 is remapped to 0xe, and the result is unconditionally cleared back to 0 --
- * a leftover debug statement from before the final BGM list was wired up. */
+ * With no track selected the next one comes from the shuffled order. The demo always plays
+ * track 0. */
 void UpdateRoundScreen(void) {
     {
         u32 sceneTime = g_SceneTimer;

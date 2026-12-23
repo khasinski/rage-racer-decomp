@@ -54,18 +54,15 @@ char *FormatSaveElapsedTime(char *dst, u32 seconds) {
     u32 totalMinutes = seconds / 3600;
     u32 totalSeconds = seconds / 60;
 
-    sprintf(dst, g_FmtPlayTime, hours, totalMinutes - (hours * 60), totalSeconds - (totalMinutes * 60));
+    sprintf(dst, "%5d:%02d:%02d", hours, totalMinutes - (hours * 60), totalSeconds - (totalMinutes * 60));
     return dst + 2;
 }
 
 void DrawMemoryCardMessageLine(s32 unused, s32 messageIndex) {
-    DrawText8x8(0x28, 0xB8, &g_McMessageText[messageIndex * 30], 0x78CC);
+    DrawText8x8(0x28, 0xB8, g_McMessageText[messageIndex], 0x78CC);
 }
 
 void DrawMemoryCardHelpPrompt(s32 page) {
-    s32 i;
-
-    i = page * 0x3C;
-    DrawText8x8(0x50, 0x28, &g_McHelpText[i], 0x78CC);
-    DrawText8x8(0x50, 0x40, &g_McHelpText[i + 0x1E], 0x78CC);
+    DrawText8x8(0x50, 0x28, g_McHelpText[page][0], 0x78CC);
+    DrawText8x8(0x50, 0x40, g_McHelpText[page][1], 0x78CC);
 }

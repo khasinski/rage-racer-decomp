@@ -6,7 +6,6 @@
 #include "psyq/gpu.h"
 
 extern GfxState g_GpuFuncs;
-extern char g_FmtGpuPutDispEnv[];
 extern GpuDisplayEnvironmentCache g_DispEnvCache;
 
 #endif

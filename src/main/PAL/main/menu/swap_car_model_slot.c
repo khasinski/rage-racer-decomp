@@ -30,7 +30,7 @@ void DrawMenuCarView(void) {
     Matrix rotationMatrix;
     Matrix yawMatrix;
     Vec4 center;
-    Vec4 pivot;
+    Vec4 pivot = { 0, 0, 42, 0 };
     s32 carIndex;
     s32 viewY;
     s32 viewX;
@@ -41,7 +41,6 @@ void DrawMenuCarView(void) {
     s32 modelSlot;
     s32 *position;
 
-    pivot = g_MenuCarPivotOffset;
     SCRATCH_VIEW_Y = -64;
     SCRATCH_VIEW_Z = -256;
     SCRATCH_VIEW_X = 0;
@@ -282,12 +281,10 @@ void DrawTeamNameCharModel(void) {
     Matrix rotationMatrix;
     Matrix yawMatrix;
     MenuModelTransform transform;
-    Vec4 scale;
+    Vec4 scale = { 384, 384, 384, 0 };
     s32 spin;
     s32 viewY;
     s32 baseY;
-
-    scale = g_TeamNameCharScale;
 
     SCRATCH_VIEW_Y = -64;
     SCRATCH_VIEW_Z = -256;

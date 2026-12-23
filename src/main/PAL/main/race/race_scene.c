@@ -147,7 +147,7 @@ void EnterRaceScene(void) {
     g_SceneId = 12;
     g_FrameSyncThreshold = 0x180;
     DrawRoundScreen();
-    printf(g_MsgGame0Ok);
+    printf("game0 ok\n");
 
     (void)pad;
 }

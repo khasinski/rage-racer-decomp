@@ -29,7 +29,7 @@ void CD_dmastart(
     i = 0;
     while (*(volatile u_long *)(0x1F801088 + (ch << 4)) & 0x01000000) {
         if (i == 0x10000) {
-            printf(g_MsgDmaStatusError, *(volatile u_long *)(0x1F801088 + (ch << 4)));
+            printf("DMA STATUS ERROR %x\n", *(volatile u_long *)(0x1F801088 + (ch << 4)));
             break;
         }
         i++;
@@ -60,7 +60,7 @@ void CD_dmastart(
         *dp = dv | bit;
         *p++ = madr;
         *p++ = (count << 16) | size;
-        while (!(*D_800993D0 & 0x40)) {
+        while (!(*g_StDmaCdReg0 & 0x40)) {
         }
         *p = chcrVal;
         dummy = *p;

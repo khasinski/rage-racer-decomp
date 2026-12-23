@@ -56,31 +56,13 @@ extern u_char g_CdSectorBuf[0x800];
 extern long g_CdTimeoutCounter;
 extern volatile u_long *g_CdromDelayReg;
 
-extern volatile u_char *D_800993D0;
+extern volatile u_char *g_StDmaCdReg0;
 extern CdlFILE g_CdFileCache[64];
 extern volatile long g_CdPathEntryParentDir[];
 extern CdlDIR g_CdPathTable[];
-extern const char g_CdVolumeSignature[];
 extern volatile u_long *g_ComDelayReg;
 extern u_char *g_DmaDicr;
 extern volatile u_long *g_DmaDpcr;
 
-extern const char g_FmtCdDirNotFound[];
-extern const char g_FmtCdFileFound[];
-extern const char g_FmtCdFileNotFound[];
-extern const char g_FmtCdPathEntry[];
-extern const char g_FmtCdPathLevelError[];
-extern const char g_FmtCdSearching[];
-extern const char g_MsgCdDirEntriesFound[];
-extern const char g_MsgCdDiscError[];
-extern u_char g_MsgCdNone[];
-extern const char g_MsgCdPathTableReadError[];
-extern const char g_MsgCdPvdFormatError[];
-extern const char g_MsgCdPvdReadError[];
-extern u_char g_MsgCdReadRetry;
-extern u_char g_MsgCdReadSectorError;
-extern u_char g_MsgCdReadShellOpen;
-extern const char g_MsgCdSearchingDir[];
-extern char g_MsgDmaStatusError[];
 
 #endif

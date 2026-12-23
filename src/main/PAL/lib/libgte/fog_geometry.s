@@ -11,12 +11,12 @@
  * reached through %hi/%lo so the block still relocates.
  */
 glabel InitGeom
-    /* 80068928 */  lui        $at, %hi(D_80094B0C)
-    /* 8006892C */  sw         $ra, %lo(D_80094B0C)($at)
-    /* 80068930 */  jal        func_80069FA8
+    /* 80068928 */  lui        $at, %hi(g_InitGeomSavedRa)
+    /* 8006892C */  sw         $ra, %lo(g_InitGeomSavedRa)($at)
+    /* 80068930 */  jal        _patch_gte
     /* 80068934 */   nop
-    /* 80068938 */  lui        $ra, %hi(D_80094B0C)
-    /* 8006893C */  lw         $ra, %lo(D_80094B0C)($ra)
+    /* 80068938 */  lui        $ra, %hi(g_InitGeomSavedRa)
+    /* 8006893C */  lw         $ra, %lo(g_InitGeomSavedRa)($ra)
     /* 80068940 */  nop
     /* 80068944 */  mfc0       $v0, $12
     /* 80068948 */  lui        $v1, (0x40000000 >> 16)
@@ -72,9 +72,9 @@ SquareRoot0:
 .L800689FC:
 /* 800689FC 218CFFC0 */  addi $t4, $t4, -0x40
 /* 80068A00 000C6040 */  sll $t4, $t4, 1
-/* 80068A04 3C0D8009 */  lui $t5, %hi(D_80094B1C)
+/* 80068A04 3C0D8009 */  lui $t5, %hi(g_SquareRootTable)
 /* 80068A08 01AC6821 */  addu $t5, $t5, $t4
-/* 80068A0C 85AD4B1C */  lh $t5, %lo(D_80094B1C)($t5)
+/* 80068A0C 85AD4B1C */  lh $t5, %lo(g_SquareRootTable)($t5)
 /* 80068A10 00000000 */  nop
 /* 80068A14 012D6804 */  sllv $t5, $t5, $t1
 /* 80068A18 000D1302 */  srl $v0, $t5, 12

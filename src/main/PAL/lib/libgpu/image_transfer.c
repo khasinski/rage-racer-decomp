@@ -10,17 +10,17 @@
 
 
 void LoadImage(Rect *rect, void *pixels) {
-    CheckPrim(g_GpuNameLoadImage, rect);
+    CheckPrim("LoadImage", rect);
     g_GpuFuncs->send(g_GpuFuncs->loadImage, rect, 8, (u_long)pixels);
 }
 
 void StoreImage(Rect *rect, void *data) {
-    CheckPrim(g_GpuNameStoreImage, rect);
+    CheckPrim("StoreImage", rect);
     g_GpuFuncs->send(g_GpuFuncs->storeImage, rect, 8, (u_long)data);
 }
 
 long MoveImage(GpuRectPacked *rect, u_long x, u_long y) {
-    CheckPrim(g_GpuNameMoveImage, rect);
+    CheckPrim("MoveImage", rect);
     if (rect->w == 0 || rect->h == 0) {
         return -1;
     }
@@ -39,7 +39,7 @@ void *ClearOTag(u_long *ot, long count) {
     if (g_GraphDebug >= 2) {
         void (*debug)(char *, ...) = GPU_printf;
 
-        debug(g_FmtGpuClearOTag, ot, remaining);
+        debug("ClearOTag(%08x,%d)...\n", ot, remaining);
     }
 
     remaining--;
@@ -64,13 +64,13 @@ void *ClearOTag(u_long *ot, long count) {
         } while (remaining != 0);
     }
 
-    *ot = (u_long)&g_OtagTerminator & 0xFFFFFF;
+    *ot = (u_long)g_OtagTerminator & 0xFFFFFF;
     return ot;
 }
 
 void *ClearOTagR(u_long *ot, long count) {
     if (g_GraphDebug >= 2) {
-        GPU_printf(g_FmtGpuClearOTagR, ot, count);
+        GPU_printf("ClearOTagR(%08x,%d)...\n", ot, count);
     }
 
     g_GpuFuncs->clearOTag(ot, count);
@@ -81,7 +81,7 @@ void *ClearOTagR(u_long *ot, long count) {
         u_long next;
 
         asm("" : "=r"(ret), "=r"(mask) : "0"(ret), "1"(mask));
-        next = (u_long)&g_OtagTerminator;
+        next = (u_long)g_OtagTerminator;
         asm("" : "=r"(next) : "0"(next));
         next &= mask;
         *ret = next;

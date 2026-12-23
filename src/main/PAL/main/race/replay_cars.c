@@ -128,7 +128,7 @@ void ExitRaceScene(s32 sceneId) {
     if (g_SceneId == 6) {
         RequestSelectBgmAssets();
     }
-    printf(&g_MsgGameExit);
+    printf("game_exit\n");
 }
 
 void UpdateSplitTimes(PlayerCarRuntime *car, s32 grandPrixMode, s32 lapEvent) {

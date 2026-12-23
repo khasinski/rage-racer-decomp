@@ -6,8 +6,8 @@
 long Gpu_CheckTimeout(void) {
     if (g_GpuTimeoutDeadline < VSync(-1) || g_GpuTimeoutPolls++ > 0xF0000) {
         *g_GpuGp1;
-        printf(g_MsgGpuTimeout, (g_GpuQueueWriteIdx - g_GpuQueueReadIdx) & 0x3F, *g_GpuGp1, *g_GpuDmaChcr, *g_GpuDmaMadr);
-        printf(g_MsgGpuTimeoutCallback, g_GpuLastCb.cb, g_GpuLastCb.arg, g_GpuLastCb.tag);
+        printf("GPU timeout:que=%d,stat=%08x,chcr=%08x,madr=%08x,", (g_GpuQueueWriteIdx - g_GpuQueueReadIdx) & 0x3F, *g_GpuGp1, *g_GpuDmaChcr, *g_GpuDmaMadr);
+        printf("func=(%08x)(%08x,%08x)\n", g_GpuLastCb.cb, g_GpuLastCb.arg, g_GpuLastCb.tag);
 
         g_GpuResetIntrMask = SetIntrMask(0);
         g_GpuQueueWriteIdx = g_GpuQueueReadIdx = 0;

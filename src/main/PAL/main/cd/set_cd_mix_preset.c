@@ -3,47 +3,30 @@
 #include "game/cd_internal.h"
 #include "psyq/cd.h"
 
+/* CD-DA tracks 2 to 17 hold the music; track 1 is the data track. */
+#define CD_FIRST_MUSIC_TRACK 2
+#define CD_TRACK_COUNT 18
 
 void SetCdMixPreset(s32 preset) {
     g_CdMixPreset = preset;
     SetCdVolume(g_CdVolume);
 }
 
-
 void BuildCdTrackTable(void) {
-    CdlLOC *toc;
     s32 i;
-    CdlLOC *tocDst;
-    CdlFILE *file;
-    char **fileName;
-    s32 count;
 
-    toc = g_CdTrackLocs;
-    g_CdTocEntryCount = CdGetToc(toc);
-    if (g_CdTocEntryCount > 0) {
-        i = 1;
-        toc++;
-        do {
-            CdIntToPos(CdPosToInt_Local(toc) + 0x3C, toc);
-            count = g_CdTocEntryCount;
-            i++;
-        } while ((count >= i) ? (toc++, 1) : (toc++, 0));
+    g_CdTocEntryCount = CdGetToc(g_CdTrackLocs);
+    for (i = 1; i <= g_CdTocEntryCount; i++) {
+        CdIntToPos(CdPosToInt_Local(&g_CdTrackLocs[i]) + 60, &g_CdTrackLocs[i]);
     }
 
-    i = 2;
-    file = &g_CdSearchFile;
-    tocDst = g_CdBgmTrackLocs;
-    fileName = g_CdAudioFileNames;
-    do {
-        if (DsSearchFile(file, *fileName) == 0) {
+#if !defined(VERSION_DEMO)
+    for (i = CD_FIRST_MUSIC_TRACK; i < CD_TRACK_COUNT; i++) {
+        if (DsSearchFile(&g_CdSearchFile, g_CdAudioFileNames[i]) == 0) {
             break;
         }
-        *tocDst = file->pos;
-        tocDst++;
-
-        i++;
-        fileName++;
-    } while (i < 0x12);
-
-    g_CdTocEntryCount = 0x10;
+        g_CdTrackLocs[i] = g_CdSearchFile.pos;
+    }
+    g_CdTocEntryCount = CD_TRACK_COUNT - CD_FIRST_MUSIC_TRACK;
+#endif
 }

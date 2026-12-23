@@ -23,15 +23,14 @@
  * into pixels.
  */
 void DrawNegconSteerPlayScreen(void) {
-    NegconUvTemplate unused;
+    u8 unused[4][2] = { { 64, 16 }, { 80, 16 }, { 64, 32 }, { 80, 32 } };
     u8 *ot;
     u8 *prim;
     s32 span;
     s32 y;
 
-    unused = g_NegconSteerPlayUvQuad;
 #if !defined(VERSION_JAPAN)
-    DrawSpriteString(0x18, 0x30, g_MsgNegconSteerPlay, 0x7F81);
+    DrawSpriteString(0x18, 0x30, "Steer play.", 0x7F81);
 #endif
     ot = g_DrawBuffer + 0xCC;
     prim = SCRATCH_PRIM_CURSOR_AS(u8);
@@ -127,15 +126,14 @@ void UpdateNegconSteerPlayScreen(void) {
  * column follow the 0..3 setting, its end cap, and the framed panel.
  */
 void DrawNegconMaxTwistScreen(void) {
-    NegconUvTemplate unused;
+    u8 unused[4][2] = { { 56, 96 }, { 56, 112 }, { 88, 112 }, { 88, 96 } };
     u8 *ot;
     u8 *prim;
     s32 xoff;
     s32 w;
 
-    unused = g_NegconMaxTwistUvQuad;
 #if !defined(VERSION_JAPAN)
-    DrawSpriteString(0x18, 0x30, g_MsgNegconMaxTwist, 0x7F81);
+    DrawSpriteString(0x18, 0x30, "Maximum twist.", 0x7F81);
 #endif
     ot = g_DrawBuffer + 0xCC;
     prim = SCRATCH_PRIM_CURSOR_AS(u8);

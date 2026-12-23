@@ -27,7 +27,7 @@
   {
     "start": "0x17CC8",
     "end": "0x1A384",
-    "path": "JAP10/main/render/terrain_submission"
+    "path": "PAL/main/render/terrain_submission"
   },
   {
     "start": "0x11108",
@@ -37,7 +37,7 @@
   {
     "start": "0x32DCC",
     "end": "0x32E74",
-    "path": "DEMO/main/cd/set_cd_mix_preset"
+    "path": "PAL/main/cd/set_cd_mix_preset"
   },
   {
     "start": "0x1305C",

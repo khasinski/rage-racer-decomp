@@ -6,14 +6,14 @@
 
 void InitSoundSystem(void) {
     if (InitSoundWithVab() != 0) {
-        printf(&g_MsgSoundError);
+        printf("sound error\n");
     }
-    printf(&g_MsgInitSoundOk);
+    printf("init_sound ok\n");
 }
 
 void InitEngineSound(void) {
     LoadExtraVabSlotWithTable();
     SetEffectVoicesEnabled(1);
     SetReverbPreset(2, 0, 0);
-    printf(&g_MsgInitEngineOk);
+    printf("init_engine ok\n");
 }

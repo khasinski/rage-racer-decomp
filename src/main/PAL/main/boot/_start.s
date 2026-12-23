@@ -31,8 +31,8 @@ D_800630B4:
 /* 80063108 24842A10 */  addiu $a0, $a0, %lo(main_BSS_END)
 /* 8006310C 000420C0 */  sll $a0, $a0, 3
 /* 80063110 000420C2 */  srl $a0, $a0, 3
-/* 80063114 3C03800A */  lui $v1, %hi(D_8009A520)
-/* 80063118 8C63A520 */  lw $v1, %lo(D_8009A520)($v1)
+/* 80063114 3C03800A */  lui $v1, %hi(_stacksize)
+/* 80063118 8C63A520 */  lw $v1, %lo(_stacksize)($v1)
 /* 8006311C 00000000 */  nop
 /* 80063120 00432823 */  subu $a1, $v0, $v1
 /* 80063124 00A42823 */  subu $a1, $a1, $a0
@@ -42,7 +42,7 @@ D_800630B4:
 /* 80063134 3C1C800A */  lui $gp, %hi(D_8009AED8)
 /* 80063138 279CAED8 */  addiu $gp, $gp, %lo(D_8009AED8)
 /* 8006313C 03A0F021 */  addu $fp, $sp, $zero
-/* 80063140 0C018C5C */  jal func_80063170
+/* 80063140 0C018C5C */  jal InitHeap
 /* 80063144 20840004 */  addi $a0, $a0, 0x4
 /* 80063148 3C1F800A */  lui $ra, %hi(D_8009AED8)
 /* 8006314C 8FFFAED8 */  lw $ra, %lo(D_8009AED8)($ra)
@@ -56,8 +56,8 @@ dlabel D_80063160
 /* 80063168 00200000 */  .word 0x00200000
 /* 8006316C 00200000 */  .word 0x00200000
 enddlabel D_80063160
-.globl func_80063170
-func_80063170:
+.globl InitHeap
+InitHeap:
 /* 80063170 240A00A0 */  addiu $t2, $zero, 0xA0
 /* 80063174 01400008 */  jr $t2
 /* 80063178 24090039 */  addiu $t1, $zero, 0x39

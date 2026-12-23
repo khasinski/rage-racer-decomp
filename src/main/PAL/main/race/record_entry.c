@@ -15,6 +15,41 @@
 #include "game/state.h"
 #include "psyq/gpu.h"
 
+s32 g_DefaultLapTimes[2][4] = { { 100765, 146765, 145765, 35765 }, { 97765, 135765, 128765, 35765 } };
+
+s32 g_DefaultTotalTimes[2][4] = { { 310765, 448765, 445765, 220765 }, { 301765, 415765, 394765, 220765 } };
+
+DefaultRecord g_DefaultRecordRows[5] = {
+    { { 82, 65, 71, 69, 32, 32, 0, 0 }, 0, 0 },
+    { { 82, 65, 67, 69, 82, 32, 0, 0 }, 3, 0 },
+    { { 78, 65, 77, 67, 79, 32, 0, 0 }, 4, 0 },
+    { { 82, 73, 68, 71, 69, 32, 0, 0 }, 7, 0 },
+    { { 82, 65, 67, 69, 82, 32, 0, 0 }, 3, 0 },
+};
+
+u8 *g_PlaceSuffixNames[] = { "1ST", "2ND", "3RD", "4TH", "5TH" };
+
+char *g_CarNames[] = {
+#if !defined(VERSION_JAPAN)
+       "ERRISO",   "ABEILLE",    "PEGASE", "ESPERANZA",
+      "ACCERON",   "BAYONET",    "HIJACK",  "FATALITA",
+      "ISTANTE",  "GHEPARDO",  "VAINQURE",  "BULSHADE",
+     "SQUALDON",
+#else
+     "ALOUETTE",   "ABEILLE",    "PEGASE", "ESPERANZA",
+     "INSTINCT",   "BAYONET",    "HIJACK",  "FATALITA",
+      "ISTANTE",  "GHEPARDO",  "VICTOIRE",   "TEMPEST",
+      "DRAGONE",
+#endif
+};
+
+char *g_CarClassNames[] = {
+         "AGE",      "AGE",      "AGE",    "GNADE",
+      "LIZARD",   "LIZARD",   "LIZARD", "ASSOLUTE",
+    "ASSOLUTE", "ASSOLUTE",      "AGE",   "LIZARD",
+    "ASSOLUTE",
+};
+
 void DrawRankingPanel(s32 slideX) {
     char text[48];
     s32 n;
@@ -27,7 +62,7 @@ void DrawRankingPanel(s32 slideX) {
     s32 left;
     s32 rowX;
 
-    DrawProportionalText(slideX + 0x10, 0x4C, g_CaptionLapTime2, 0x7852);
+    DrawProportionalText(slideX + 0x10, 0x4C, "hfgi", 0x7852);
     text[1] = '/';
     n = 6;
     if (g_CourseIndex != 3) {
@@ -47,7 +82,7 @@ void DrawRankingPanel(s32 slideX) {
         DrawText8x8(x, value, text, color);
     }
 
-    DrawProportionalText(slideX + 0x10, 0x6C, g_CaptionRanking2, 0x7812);
+    DrawProportionalText(slideX + 0x10, 0x6C, "hai", 0x7812);
     n = 0;
     carY = 0x82;
     nameY = 0x78;
@@ -58,59 +93,62 @@ void DrawRankingPanel(s32 slideX) {
         text[3] = '/';
         FormatLapTime(&text[4], g_RankingRecords[g_GrandPrixSeries][g_CourseIndex][n].raceTime);
         value = g_RankingRecords[g_GrandPrixSeries][g_CourseIndex][n].carIndex;
-        sprintf(&text[12], g_FmtRecordName, &g_RankingRecords[g_GrandPrixSeries][g_CourseIndex][n],
+        sprintf(&text[12], "/%s/%s", &g_RankingRecords[g_GrandPrixSeries][g_CourseIndex][n],
                 g_CarClassNames[value]);
         color = 0x78CC;
         if (g_RankingInsertRow == n) {
             color = 0x780F;
         }
         DrawText8x8(slideX + 0x14, nameY, text, color);
-        sprintf(text, g_FmtCarName, g_CarNames[value]);
+        sprintf(text, "/%s", g_CarNames[value]);
         DrawText8x8(slideX + 0x2C, carY, text, color);
         nameY += 0x14;
         carY += 0x14;
     }
 }
 
-void DrawTimeRecordPanel(s32 s5) {
+void DrawTimeRecordPanel(s32 slideX) {
     char text[48];
-    s32 s4, s3;
-    s32 s2, color, idx;
+    s32 carY;
+    s32 nameY;
+    s32 row;
+    s32 color;
+    s32 carIndex;
 
-    DrawProportionalText(s5 + 0x10, 0x4C, g_CaptionTotalTime2, 0x7852);
+    DrawProportionalText(slideX + 0x10, 0x4C, "hegi", 0x7852);
 
     text[0] = 0x54;
     text[1] = 0x2F;
     FormatLapTime(&text[2], g_RaceTotalTime);
-    DrawText8x8(s5 + 0x14, 0x58, text, 0x78CC);
+    DrawText8x8(slideX + 0x14, 0x58, text, 0x78CC);
 
-    DrawProportionalText(s5 + 0x10, 0x6C, g_CaptionRanking2, 0x7812);
+    DrawProportionalText(slideX + 0x10, 0x6C, "hai", 0x7812);
 
-    s2 = 0;
-    s4 = 0x82;
-    s3 = 0x78;
-    for (; s2 < 5; s2++) {
-        text[0] = g_PlaceSuffixNames[s2][0];
-        text[1] = g_PlaceSuffixNames[s2][1];
-        text[2] = g_PlaceSuffixNames[s2][2];
+    row = 0;
+    carY = 0x82;
+    nameY = 0x78;
+    for (; row < 5; row++) {
+        text[0] = g_PlaceSuffixNames[row][0];
+        text[1] = g_PlaceSuffixNames[row][1];
+        text[2] = g_PlaceSuffixNames[row][2];
         text[3] = 0x2F;
-        FormatLapTime(&text[4], g_TimeRecords[g_GrandPrixSeries][g_CourseIndex][s2].raceTime);
+        FormatLapTime(&text[4], g_TimeRecords[g_GrandPrixSeries][g_CourseIndex][row].raceTime);
 
-        idx = g_TimeRecords[g_GrandPrixSeries][g_CourseIndex][s2].carIndex;
-        sprintf(&text[0xC], g_FmtRecordName,
-                      &g_TimeRecords[g_GrandPrixSeries][g_CourseIndex][s2], g_CarClassNames[idx]);
+        carIndex = g_TimeRecords[g_GrandPrixSeries][g_CourseIndex][row].carIndex;
+        sprintf(&text[0xC], "/%s/%s",
+                      &g_TimeRecords[g_GrandPrixSeries][g_CourseIndex][row], g_CarClassNames[carIndex]);
 
         color = 0x78CC;
-        if (g_TimeRecordInsertRow == s2) {
+        if (g_TimeRecordInsertRow == row) {
             color = 0x780F;
         }
-        DrawText8x8(s5 + 0x14, s3, text, color);
+        DrawText8x8(slideX + 0x14, nameY, text, color);
 
-        sprintf(text, g_FmtCarName, g_CarNames[idx]);
+        sprintf(text, "/%s", g_CarNames[carIndex]);
 
-        DrawText8x8(s5 + 0x2C, s4, text, color);
-        s3 += 0x14;
-        s4 += 0x14;
+        DrawText8x8(slideX + 0x2C, carY, text, color);
+        nameY += 0x14;
+        carY += 0x14;
     }
 }
 
@@ -220,9 +258,6 @@ void UpdateRecordEntry(void) {
         break;
 
     case RECORD_ENTRY_STATE_EDIT_LAP_NAME: {
-        u8 *timeName;
-        RaceRecordAddress timeRecordBase;
-        RaceRecordAddress recordAddress;
         s32 previous;
         u16 buttons;
 
@@ -247,20 +282,10 @@ void UpdateRecordEntry(void) {
                 g_RecordEntryState = RECORD_ENTRY_STATE_WAIT_AFTER_LAP_NAME;
                 i = 0;
                 if (g_TimeRecordInsertRow < 5) {
-                    timeRecordBase.pointer = &g_TimeRecords[0][0][0];
-                    timeName = g_TimeRecordNameCodes;
-                    do {
-                        *timeName = g_RankingNameCodes[i];
-                        recordAddress.value =
-                            (((g_CourseIndex * 5) + g_TimeRecordInsertRow) *
-                            sizeof(RaceRecord)) +
-                            (g_GrandPrixSeries * sizeof(g_TimeRecords[0])) +
-                            timeRecordBase.value;
-                        recordAddress.bytePointer += i;
-                        i++;
-                        *recordAddress.bytePointer = g_NameEntryCharset[*timeName];
-                        timeName++;
-                    } while (i < 6);
+                    for (i = 0; i < 6; i++) {
+                        g_TimeRecordNameCodes[i] = g_RankingNameCodes[i];
+                        g_TimeRecords[g_GrandPrixSeries][g_CourseIndex][g_TimeRecordInsertRow].driverName[i] = NAME_CHARSET[g_TimeRecordNameCodes[i]];
+                    }
                 }
             }
             g_NameEntryChar = g_RankingNameCodes[g_NameEntryCursor];
@@ -277,7 +302,7 @@ void UpdateRecordEntry(void) {
         do {
             g_RankingRecords[g_GrandPrixSeries][g_CourseIndex]
                             [g_RankingInsertRow].driverName[i] =
-                g_NameEntryCharset[g_RankingNameCodes[i]];
+                NAME_CHARSET[g_RankingNameCodes[i]];
             i++;
         } while (i < 6);
         DrawRankingPanel(0);
@@ -345,7 +370,7 @@ void UpdateRecordEntry(void) {
         do {
             g_TimeRecords[g_GrandPrixSeries][g_CourseIndex]
                          [g_TimeRecordInsertRow].driverName[i] =
-                g_NameEntryCharset[g_TimeRecordNameCodes[i]];
+                NAME_CHARSET[g_TimeRecordNameCodes[i]];
             i++;
         } while (i < 6);
         DrawTimeRecordPanel(0);

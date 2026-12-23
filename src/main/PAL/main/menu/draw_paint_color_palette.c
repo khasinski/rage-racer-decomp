@@ -8,12 +8,18 @@
 
 /* The 18-swatch PAINT COLOR strip with its selection frame and enlarged preview. */
 s32 DrawPaintColorPalette(s32 *counter, s32 step, s32 index) {
-    PaintColorTable localTable;
-    void *ot;
+    void *ot = SCRATCH_OT_BASE;
+    Rgb colors[MENU_PAINT_COLOR_COUNT] = {
+        { 152, 152, 120 }, { 0, 32, 64 }, { 160, 128, 16 },
+        { 144, 144, 144 }, { 152, 80, 32 }, { 48, 56, 64 },
+        { 16, 112, 40 }, { 128, 48, 32 }, { 64, 80, 128 },
+        { 136, 32, 32 }, { 36, 48, 88 }, { 160, 56, 56 },
+        { 24, 24, 24 }, { 136, 72, 120 }, { 40, 48, 32 },
+        { 152, 136, 72 }, { 96, 128, 144 }, { 88, 104, 72 },
+    };
     s32 progress;
     s32 wideOffset;
     s32 phase;
-    PaintColorTable *tableSource;
     s32 yBase;
     s32 xBase;
     u8 sineByte;
@@ -27,13 +33,7 @@ s32 DrawPaintColorPalette(s32 *counter, s32 step, s32 index) {
     s32 i;
     s32 colorIndex;
     s32 next;
-    PaintColorTable *srcTable;
     Rgb *color;
-
-    ot = SCRATCH_OT_BASE;
-    srcTable = &g_PaintColorTable;
-    tableSource = srcTable;
-    localTable = *tableSource;
 
     if (step < 0) {
         *counter += step;
@@ -71,7 +71,7 @@ s32 DrawPaintColorPalette(s32 *counter, s32 step, s32 index) {
         DrawRectOutline(ot, (s16)xFocus, (s16)yTop, 0xD, 0x1A, 0,
                       sineByte = (u8)sineColor, 0, (u8)0xFF);
 
-        color = &localTable.colors[index];
+        color = &colors[index];
         DrawSolidRect(ot, (s16)(xFocus + 1), (s16)(yBase + 0x20D), 0xB, 0x16, color->r,
                       color->g, color->b, 0xFF);
 
@@ -84,7 +84,7 @@ s32 DrawPaintColorPalette(s32 *counter, s32 step, s32 index) {
         do {
             PaintColorAddress colorAddress;
 
-            colorAddress.pointer = localTable.colors;
+            colorAddress.pointer = colors;
             colorAddress.bytes += i;
             DrawSolidRect(ot, (s16)(xBaseHalf + colorIndex), (s16)(yBase + 0x210), 8,
                           0x10, colorAddress.pointer->r, colorAddress.pointer->g,

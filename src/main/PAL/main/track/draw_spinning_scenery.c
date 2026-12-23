@@ -30,11 +30,11 @@ void DrawSpinningScenery(s32 timer, s32 animate) {
         }
         g_SpinningSceneryAngle[i] &= 0xFFF;
 
-        BuildRotMatrixY(&yaw, g_SpinningSceneryYaw[i].yaw);
+        BuildRotMatrixY(&yaw, g_SpinningScenery[i].yaw);
         MulMatrix2(SCRATCH_VIEW_MATRIX_GTE, &yaw);
         BuildRotMatrixZ(&spin, g_SpinningSceneryAngle[i]);
         MulMatrix2(&yaw, &spin);
-        SetGteObjectMatrix(SCRATCH_OBJECT_MATRIX_WORK, &g_SpinningSceneryPos[i], &spin);
+        SetGteObjectMatrix(SCRATCH_OBJECT_MATRIX_WORK, (Vec4 *)&g_SpinningScenery[i], &spin);
         SCRATCH_ENV_MODE4 = 0;
         SubmitCourseModel2(SCRATCHPAD, g_CourseModelCount > 0x3E ? 0x3E : 1);
     }

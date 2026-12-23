@@ -1,13 +1,13 @@
 .set noat
 .set noreorder
 
-/* Exception entry, reached by the hardware rather than called.
+/* The rest of g_GtePatchCode, which _patch_gte copies over the start of the
+ * kernel's exception handler; nothing calls it here.
  *
- * $k0 and $k1 are the two registers the kernel reserves for exactly this, and
- * the frame it walks to sits at a fixed address. It saves the caller's $at,
- * $v0, $v1 and $ra into that frame and reads the CAUSE register, all of which
- * has to happen before anything a compiler emits would be safe. Assembly in
- * the original, and it stays that way.
+ * $k0 and $k1 are the two registers the kernel reserves for exactly this. It
+ * saves the caller's $at, $v0, $v1 and $ra into the current thread's frame and
+ * reads the CAUSE register, all of which has to happen before anything a
+ * compiler emits would be safe. Assembly in the original.
  */
 .global func_8006A018
 func_8006A018:
@@ -24,9 +24,9 @@ func_8006A018:
     /* 8006A040 */  mfc0       $v0, $13
     /* 8006A044 */  nop
 
-glabel func_8006A048                /* A0(0x44) */
+glabel FlushCache                /* A0(0x44) */
     /* 8006A048 */  addiu      $t2, $zero, 0xA0
     /* 8006A04C */  jr         $t2
     /* 8006A050 */   addiu     $t1, $zero, 0x44
-endlabel func_8006A048
+endlabel FlushCache
     /* 8006A054 */  nop

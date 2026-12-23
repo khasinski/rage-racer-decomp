@@ -11,7 +11,7 @@ long SetGraphQueue(long mode) {
 
     oldQueue = *queue;
     if (g_GraphDebug >= 2) {
-        GPU_printf(g_MsgGpuSetGraphQueue, newQueue);
+        GPU_printf("SetGrapQue(%d)...\n", newQueue);
     }
 
     if (newQueue != *queue) {
@@ -37,7 +37,7 @@ u_long DrawSyncCallback(u_long callback) {
     u_long ret;
 
     if (g_GraphDebug >= 2) {
-        GPU_printf(g_MsgGpuDrawSyncCallback, callback);
+        GPU_printf("DrawSyncCallback(%08x)...\n", callback);
     }
 
     ret = g_DrawSyncCallback;
@@ -53,7 +53,7 @@ void SetDispMask(long mask) {
     GpuCallbacks *gpu;
 
     if (*debug >= 2) {
-        GPU_printf(g_MsgGpuSetDispMask, enable);
+        GPU_printf("SetDispMask(%d)...\n", enable);
     }
 
     clearPtr = debug + 0x6A;
@@ -68,7 +68,7 @@ void SetDispMask(long mask) {
 
 void DrawSync(long mode) {
     if (g_GraphDebug >= 2) {
-        GPU_printf(g_MsgGpuDrawSync, mode);
+        GPU_printf("DrawSync(%d)...\n", mode);
     }
     g_GpuFuncs->drawSync(mode);
 }
@@ -112,19 +112,19 @@ void CheckPrim(char *name, Rect *rect) {
         }
         }
         }
-        GPU_printf(g_MsgGpuBadRect, name);
-        GPU_printf(g_FmtGpuRect, rect->x, rect->y, rect->w, rect->h);
+        GPU_printf("%s:bad RECT", name);
+        GPU_printf("(%d,%d)-(%d,%d)\n", rect->x, rect->y, rect->w, rect->h);
         return;
     }
     case 2:
-        GPU_printf(g_FmtGpuPrimName, name);
-        GPU_printf(g_FmtGpuRect, rect->x, rect->y, rect->w, rect->h);
+        GPU_printf("%s:", name);
+        GPU_printf("(%d,%d)-(%d,%d)\n", rect->x, rect->y, rect->w, rect->h);
         return;
     }
 }
 
 
 void ClearImage(void *rect, u_char r, u_char g, u_char b) {
-    CheckPrim(g_GpuNameClearImage, rect);
+    CheckPrim("ClearImage", rect);
     g_GpuFuncs->send(g_GpuFuncs->cmd0C, rect, 8, (b << 16) | (g << 8) | r);
 }

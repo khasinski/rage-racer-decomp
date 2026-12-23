@@ -14,14 +14,14 @@ s32 OpenVabSequenceSlot(s32 slot, u8 *header, u8 *body, void *seq) {
     g_SoundScale.vabIds[slot] = SsVabOpenHeadSticky(header, -1, g_VabSpuAddress[slot]);
     vabId = g_SoundScale.vabIds[slot];
     if (vabId == -1) {
-        printf(g_MsgSeqVabOpenHeadError);
+        printf("SsVabOpenHead Error\n");
         BiosExit(1);
     }
 
     g_SoundScale.vabIds[slot] = SsVabTransBody(body, vabId);
     vabIdAgain = g_SoundScale.vabIds[slot];
     if (vabIdAgain == -1) {
-        printf(g_MsgSeqVabTransBodyError);
+        printf("SsVabTransBody Error\n");
         BiosExit(1);
     }
 

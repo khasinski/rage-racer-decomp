@@ -3,6 +3,11 @@
 #include "common.h"
 #include "psyq/cd_internal.h"
 
+long g_CdCommandNeedsSetloc[] = {
+    0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0,
+};
+
 /*
  * Issues one command, trying up to four times. A latched shell-open status is
  * cleared with a Nop first, and a command that needs a position gets a Setloc

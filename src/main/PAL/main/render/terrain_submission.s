@@ -102,8 +102,8 @@ SubmitTerrainCellFaces:
 /* 80028134 01F97821 */  addu $t7, $t7, $t9
 .L80028138:
 /* 80028138 000F78C0 */  sll $t7, $t7, 3
-/* 8002813C 3C0E8007 */  lui $t6, jtbl_8007D9F4_hi
-/* 80028140 35CED9F4 */  ori $t6, $t6, jtbl_8007D9F4_lo
+/* 8002813C 3C0E8007 */  lui $t6, g_TerrainFaceHandlers_hi
+/* 80028140 35CED9F4 */  ori $t6, $t6, g_TerrainFaceHandlers_lo
 /* 80028144 01CFC821 */  addu $t9, $t6, $t7
 /* 80028148 8F2A0000 */  lw $t2, 0x0($t9)
 /* 8002814C 8F2B0004 */  lw $t3, 0x4($t9)
@@ -316,8 +316,8 @@ SubmitTerrainCellFaces:
 /* 80028460 AC850000 */  sw $a1, 0x0($a0)
 /* 80028464 03E00008 */  jr $ra
 /* 80028468 00000000 */  nop
-.globl func_80028120_mode_1
-func_80028120_mode_1:
+.globl EmitTerrainFaceMode1
+EmitTerrainFaceMode1:
 /* 8002846C 3C030001 */  lui $v1, 0x1
 /* 80028470 01C37021 */  addu $t6, $t6, $v1
 /* 80028474 8483006C */  lh $v1, 0x6C($a0)
@@ -365,8 +365,8 @@ func_80028120_mode_1:
 /* 80028510 00000000 */  nop
 /* 80028514 1000FFCE */  b .L80028450
 /* 80028518 00000000 */  nop
-.globl func_80028120_mode_0
-func_80028120_mode_0:
+.globl EmitTerrainFaceMode0
+EmitTerrainFaceMode0:
 /* 8002851C C88600A0 */  lwc2 $6, 0xA0($a0)
 /* 80028520 8483006C */  lh $v1, 0x6C($a0)
 /* 80028524 95060016 */  lhu $a2, 0x16($t0)
@@ -413,8 +413,8 @@ func_80028120_mode_0:
 /* 800285BC E89600A0 */  swc2 $22, 0xA0($a0)
 /* 800285C0 1000FFA3 */  b .L80028450
 /* 800285C4 00000000 */  nop
-.globl func_80028120_mode_3
-func_80028120_mode_3:
+.globl EmitTerrainFaceMode3
+EmitTerrainFaceMode3:
 /* 800285C8 3C030001 */  lui $v1, 0x1
 /* 800285CC 01C37021 */  addu $t6, $t6, $v1
 /* 800285D0 8483006C */  lh $v1, 0x6C($a0)
@@ -505,8 +505,8 @@ func_80028120_mode_3:
 /* 80028714 ACAF0000 */  sw $t7, 0x0($a1)
 /* 80028718 1000FF4D */  b .L80028450
 /* 8002871C 20A5000C */  addi $a1, $a1, 0xC
-.globl func_80028120_mode_2
-func_80028120_mode_2:
+.globl EmitTerrainFaceMode2
+EmitTerrainFaceMode2:
 /* 80028720 C88600A0 */  lwc2 $6, 0xA0($a0)
 /* 80028724 8483006C */  lh $v1, 0x6C($a0)
 /* 80028728 95060016 */  lhu $a2, 0x16($t0)
@@ -950,8 +950,8 @@ SubmitTerrainCellFacesFar:
 /* 80028D98 01F97821 */  addu $t7, $t7, $t9
 .L80028D9C:
 /* 80028D9C 000F78C0 */  sll $t7, $t7, 3
-/* 80028DA0 3C0E8007 */  lui $t6, jtbl_8007D9F4_hi
-/* 80028DA4 35CED9F4 */  ori $t6, $t6, jtbl_8007D9F4_lo
+/* 80028DA0 3C0E8007 */  lui $t6, g_TerrainFaceHandlers_hi
+/* 80028DA4 35CED9F4 */  ori $t6, $t6, g_TerrainFaceHandlers_lo
 /* 80028DA8 01CFC821 */  addu $t9, $t6, $t7
 /* 80028DAC 8F2A0000 */  lw $t2, 0x0($t9)
 /* 80028DB0 8F2B0004 */  lw $t3, 0x4($t9)
@@ -1021,15 +1021,15 @@ SubmitModel:
 /* 80028E98 00000000 */  nop
 
 /* The model's per-face RTPT / NCLIP / AVSZ4 loop, dispatching each face
- * through jtbl_8007DA14. Outside the o32 ABI: sixteen slt instructions
+ * through g_ModelFaceHandlers. Outside the o32 ABI: sixteen slt instructions
  * write $at, and the dispatch jumps through $t2 with live values in
  * $t6-$t9. */
 .globl SubmitModelFaces
 SubmitModelFaces:
 /* 80028E9C 30AFFFFF */  andi $t7, $a1, 0xFFFF
 /* 80028EA0 000F78C0 */  sll $t7, $t7, 3
-/* 80028EA4 3C0E8007 */  lui $t6, jtbl_8007DA14_hi
-/* 80028EA8 35CEDA14 */  ori $t6, $t6, jtbl_8007DA14_lo
+/* 80028EA4 3C0E8007 */  lui $t6, g_ModelFaceHandlers_hi
+/* 80028EA8 35CEDA14 */  ori $t6, $t6, g_ModelFaceHandlers_lo
 /* 80028EAC 01CFC821 */  addu $t9, $t6, $t7
 /* 80028EB0 8F2A0000 */  lw $t2, 0x0($t9)
 /* 80028EB4 8F2B0004 */  lw $t3, 0x4($t9)
@@ -1591,8 +1591,8 @@ SubmitCourseModel:
 /* 800296C0 10A0000E */  beqz $a1, .L800296FC
 /* 800296C4 30A6FFFF */  andi $a2, $a1, 0xFFFF
 /* 800296C8 00063080 */  sll $a2, $a2, 2
-/* 800296CC 3C078007 */  lui $a3, jtbl_8007DA14_0x40_hi
-/* 800296D0 34E7DA54 */  ori $a3, $a3, jtbl_8007DA14_0x40_lo
+/* 800296CC 3C078007 */  lui $a3, g_CourseFaceHandlers_hi
+/* 800296D0 34E7DA54 */  ori $a3, $a3, g_CourseFaceHandlers_lo
 /* 800296D4 00C73021 */  addu $a2, $a2, $a3
 /* 800296D8 8CC90000 */  lw $t1, 0x0($a2)
 /* 800296DC AC880080 */  sw $t0, 0x80($a0)
@@ -2106,8 +2106,8 @@ SubmitCourseModel2:
 /* 80029E5C 10A0000E */  beqz $a1, .L80029E98
 /* 80029E60 30A6FFFF */  andi $a2, $a1, 0xFFFF
 /* 80029E64 00063080 */  sll $a2, $a2, 2
-/* 80029E68 3C078007 */  lui $a3, jtbl_8007DA14_0x50_hi
-/* 80029E6C 34E7DA64 */  ori $a3, $a3, jtbl_8007DA14_0x50_lo
+/* 80029E68 3C078007 */  lui $a3, g_CourseFogFaceHandlers_hi
+/* 80029E6C 34E7DA64 */  ori $a3, $a3, g_CourseFogFaceHandlers_lo
 /* 80029E70 00C73021 */  addu $a2, $a2, $a3
 /* 80029E74 8CC90000 */  lw $t1, 0x0($a2)
 /* 80029E78 AC880080 */  sw $t0, 0x80($a0)
@@ -2246,6 +2246,10 @@ EmitCoursePolyF4Fog:
 /* 8002A068 AC860000 */  sw $a2, 0x0($a0)
 /* 8002A06C 03E00008 */  jr $ra
 /* 8002A070 00000000 */  nop
+
+/* Loads the fog setup, then runs EmitCoursePolyFT4Fog for each face. */
+.globl BeginCoursePolyFT4Fog
+BeginCoursePolyFT4Fog:
 /* 8002A074 8C89004C */  lw $t1, 0x4C($a0)
 /* 8002A078 3C0A8002 */  lui $t2, EmitCoursePolyFT4Fog_hi
 /* 8002A07C 354AA218 */  ori $t2, $t2, EmitCoursePolyFT4Fog_lo
@@ -2583,10 +2587,10 @@ SubmitCourseSubdividedFaces:
 /* 8002A544 AC850000 */  sw $a1, 0x0($a0)
 /* 8002A548 03E00008 */  jr $ra
 /* 8002A54C 00000000 */  nop
-.globl func_8002A550
-func_8002A550:
-/* 8002A550 3C02800A */  lui $v0, %hi(D_8009E694)
-/* 8002A554 8C42E694 */  lw $v0, %lo(D_8009E694)($v0)
+.globl EmitCourseScrollingFT4
+EmitCourseScrollingFT4:
+/* 8002A550 3C02800A */  lui $v0, %hi(g_AnimTimer)
+/* 8002A554 8C42E694 */  lw $v0, %lo(g_AnimTimer)($v0)
 /* 8002A558 8C830084 */  lw $v1, 0x84($a0)
 /* 8002A55C 3042007F */  andi $v0, $v0, 0x7F
 /* 8002A560 00621821 */  addu $v1, $v1, $v0
@@ -2627,8 +2631,10 @@ func_8002A550:
 /* 8002A5EC 8D0C0008 */  lw $t4, 0x8($t0)
 /* 8002A5F0 1000FCCF */  b . + 4 + (-0x331 << 2)
 /* 8002A5F4 AC8C00A0 */  sw $t4, 0xA0($a0)
-/* 8002A5F8 3C02800A */  lui $v0, %hi(D_8009E694)
-/* 8002A5FC 8C42E694 */  lw $v0, %lo(D_8009E694)($v0)
+.globl EmitCourseScrollingFT4Fog
+EmitCourseScrollingFT4Fog:
+/* 8002A5F8 3C02800A */  lui $v0, %hi(g_AnimTimer)
+/* 8002A5FC 8C42E694 */  lw $v0, %lo(g_AnimTimer)($v0)
 /* 8002A600 8C830084 */  lw $v1, 0x84($a0)
 /* 8002A604 3042007F */  andi $v0, $v0, 0x7F
 /* 8002A608 00621821 */  addu $v1, $v1, $v0

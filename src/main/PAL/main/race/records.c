@@ -54,12 +54,12 @@ void *FormatLapTime(void *dst, s32 value) {
     s32 seconds = ticks - (minutes * 60);
     s32 fraction = value - (ticks * 1000);
 
-    sprintf(dst, g_FmtLapTime, minutes, seconds, fraction);
+    sprintf(dst, "%1d'%02d\"%03d", minutes, seconds, fraction);
     return dst;
 }
 
 void DrawCourseIntro(void) {
-    DrawProportionalText(0x10, 0x1C, g_TextTimeAttack, 0x7812);
-    DrawText8x8Trans(0x10, 0x39, g_TextCourseIn, 0x78CC);
+    DrawProportionalText(0x10, 0x1C, "TIME ATTACK", 0x7812);
+    DrawText8x8Trans(0x10, 0x39, "COURSE IN", 0x78CC);
     DrawResultScreen();
 }

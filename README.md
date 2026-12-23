@@ -66,8 +66,9 @@ either unchanged PAL C, a region-specific C file, or reconstructed GTE/COP2,
 MDEC, or startup assembly via `HANDWRITTEN_ASM` (not counted as completed C;
 handwritten origin is inferred from instruction idioms, not the macro name).
 `make port VERSION=<region>` bootstraps a new region from PAL and rejects any
-gap or overlap in the text range; selection and coverage totals for an
-already-ported region live in `configs/<version>/portable_text.json`.
+gap or overlap in the text range. It refuses a release whose data is already
+split into C files, which is every one in the tree; the record of the original
+ports is kept in `configs/<version>/portable_text.json`.
 
 | Target | Source-covered text | Coverage | Reused PAL C units |
 |---|---:|---:|---:|
@@ -102,6 +103,13 @@ translate Psy-Q style assembly to GNU assembler input; the wrapper fetches
 public helper tooling into `build/toolchain/` when needed, but this repository
 publishes neither compiler binaries nor SDK material.
 
+The compiler is `cc1` from the `gcc-2.6.3-psx` build of
+[old-gcc](https://github.com/decompals/old-gcc), expected at
+`build/toolchain/bin/cc1-psx-263`. That is a Linux i386 binary: elsewhere the
+wrapper runs it through `qemu-i386` or Docker, one process per file. On macOS a
+native build placed next to it as `cc1-psx-263-darwin` is preferred and makes a
+full build take seconds; `RAGE_CC1_DARWIN=0` disables it.
+
 Expects `assets/<version>/main.exe` locally for `PAL`, `USA`, `JAP10`,
 `JAP11`, and `DEMO`.
 
@@ -121,8 +129,13 @@ make progress
 ```
 
 Use `VERSION=USA`, `JAP10`, `JAP11`, or `DEMO` for another target; see
-`make help` for every target. `tools/scripts/stage_discs.py --version JAP10`
-stages one configured local disc dump, or omit `--version` to stage all of
+`make help` for every target. Instead of copying the executable by hand,
+`make stage` extracts it from raw track 1 images found under `disc/<version>/`
+or in the directories listed in `RAGE_DISC_PATH`; images are recognised by the
+SHA-1 of the executable inside, not by name.
+
+`make verify-all` splits, builds and checks every version whose executable is
+present. Run it before submitting a change: most sources are shared by all of
 them.
 
 ## License

@@ -62,7 +62,7 @@ void waitVSync(long target, long timeoutFrames) {
     if (g_VSyncCount < target) {
         do {
             if (--timeout == -1) {
-                puts(g_MsgVSyncTimeout);
+                puts("VSync: timeout\n");
                 ChangeClearRCnt(0);
                 ChangeClearInterruptMask(3, 0);
                 break;

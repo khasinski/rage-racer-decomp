@@ -17,7 +17,7 @@ long CdSetDebug(long level) {
 char *CdComstr(long cmd) {
     cmd &= 0xFF;
     if ((u_long)cmd >= 0x1C) {
-        return (char *)g_MsgCdNone;
+        return (char *)"none";
     }
     return g_CdCommandNames[cmd];
 }
@@ -25,7 +25,7 @@ char *CdComstr(long cmd) {
 char *CdIntstr(long intr) {
     intr &= 0xFF;
     if ((u_long)intr >= 7) {
-        return (char *)g_MsgCdNone;
+        return (char *)"none";
     }
     return g_CdIntrNames[intr];
 }

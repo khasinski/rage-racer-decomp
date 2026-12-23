@@ -34,10 +34,10 @@ endlabel MdecSetVlcBufferSize
 glabel func_80063DE4
     /* 545E4 80063DE4 0680083C */  lui        $t0, %hi(D_80063DB0)
     /* 545E8 80063DE8 B03D0825 */  addiu      $t0, $t0, %lo(D_80063DB0)
-    /* 545EC 80063DEC 0880063C */  lui        $a2, %hi(D_80083048)
-    /* 545F0 80063DF0 4830C624 */  addiu      $a2, $a2, %lo(D_80083048)
-    /* 545F4 80063DF4 0980073C */  lui        $a3, %hi(D_80093048)
-    /* 545F8 80063DF8 4830E724 */  addiu      $a3, $a3, %lo(D_80093048)
+    /* 545EC 80063DEC 0880063C */  lui        $a2, %hi(g_MdecVlcTable)
+    /* 545F0 80063DF0 4830C624 */  addiu      $a2, $a2, %lo(g_MdecVlcTable)
+    /* 545F4 80063DF4 0980073C */  lui        $a3, %hi(g_MdecVlcLongCodeTable)
+    /* 545F8 80063DF8 4830E724 */  addiu      $a3, $a3, %lo(g_MdecVlcLongCodeTable)
     /* 545FC 80063DFC 0F008014 */  bnez       $a0, .L80063E3C
     /* 54600 80063E00 0000098D */   lw        $t1, 0x0($t0)
     /* 54604 80063E04 0680083C */  lui        $t0, %hi(D_80064124)

@@ -11,6 +11,8 @@
 #include "game/scratchpad.h"
 #include "game/state.h"
 
+const char g_MenuBlankCaption[] = " ";
+
 
 void UpdateRankingScreen(void) {
     s32 state;

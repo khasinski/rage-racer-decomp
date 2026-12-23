@@ -141,7 +141,7 @@ extern long g_SpuWaitCount;
 /* Declared identically by 19 translation units before this
  * header carried them. */
 
-extern long D_8009A710;
+extern long g_UnusedSpuStartWord;
 extern u_short g_SpuVoiceCenterNoteLast;
 extern long g_SpuInTransfer;
 extern long _spu_AllocBlockNum;
@@ -149,16 +149,13 @@ extern long _spu_AllocLastNum;
 extern long g_SpuDmaBlockCount;
 extern long g_SpuDmaTransferAddr;
 extern volatile long *g_SpuDpcr;
-extern long g_SpuDummyAdpcmBlock;
+extern long g_SpuDummyAdpcmBlock[];
 extern u_char g_SpuMallocArea[];
 extern long g_SpuRevAttrDelay;
 extern short g_SpuRevAttrDepthLeft;
 extern short g_SpuRevAttrDepthRight;
 extern long g_SpuRevAttrFeedback;
 extern SpuReverbRegAttr g_SpuRevAttrTable[];
-extern u_char g_SpuTimeoutMsgDmaf[];
-extern char g_SpuTimeoutMsgReset[];
-extern u_char g_SpuTimeoutMsgWrdy[];
 extern long g_SpuZeroBuf[];
 extern void (*volatile g_SpuTransferCallback)(void);
 extern void (*volatile g_SpuIrqCallback)(void);
