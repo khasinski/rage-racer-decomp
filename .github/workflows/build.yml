@@ -16,7 +16,8 @@ jobs:
     # The game executable is not in this repository, so a fork has nothing to
     # build with. Failing every fork's first push is not a useful greeting.
     if: github.repository == 'khasinski/rage-racer-decomp'
-    runs-on: ubuntu-latest
+    # Later images no longer package gcc-mipsel-linux-gnu.
+    runs-on: ubuntu-24.04
     strategy:
       # One version failing says nothing about the others.
       fail-fast: false
