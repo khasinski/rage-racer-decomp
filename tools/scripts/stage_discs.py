@@ -1,20 +1,30 @@
 #!/usr/bin/env python3
+"""Stage the boot executables from your own disc dumps.
+
+Track 1 images are looked for in, in order:
+  1. --track01 FILE (with exactly one --version)
+  2. every --search DIR and every entry of $RAGE_DISC_PATH (':'-separated)
+  3. disc/<version>/
+
+Only the image whose boot executable has the expected SHA-1 is accepted, so
+directory and file names do not matter. Nothing outside the repo is modified.
+"""
+
 from __future__ import annotations
 
-import hashlib
 import argparse
+import hashlib
 import os
-import shutil
 import struct
-import subprocess
 import sys
-import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[2]
-HOME = Path.home()
+RAW_SECTOR = 2352
+DATA_OFFSET = 24
+DATA_SIZE = 2048
 
 
 @dataclass(frozen=True)
@@ -23,176 +33,139 @@ class Version:
     serial: str
     exe_name: str
     sha1: str
-    cue: Path | None = None
-    track01: Path | None = None
-    archive: Path | None = None
-    archive_cue: str | None = None
-    archive_track01: str | None = None
 
 
-VERSIONS = [
-    Version(
-        name="PAL",
-        serial="SCES-006.50",
-        exe_name="SCES_006.50",
-        sha1="2913e15648eddef40821c5f666460abc04155ee6",
-        cue=HOME / "Downloads/Rage Racer (Europe)/Rage Racer (Europe)/Rage Racer (Europe).cue",
-        track01=HOME / "Downloads/Rage Racer (Europe)/Rage Racer (Europe)/Rage Racer (Europe) (Track 01).bin",
-    ),
-    Version(
-        name="USA",
-        serial="SLUS-004.03",
-        exe_name="SLUS_004.03",
-        sha1="2661e8bf18d209c98fd70d33e18ab88b10abd52b",
-        cue=HOME / "Downloads/Rage Racer/Rage Racer.cue",
-        track01=HOME / "Downloads/Rage Racer/Rage Racer (Track 01).bin",
-    ),
-    Version(
-        name="JAP10",
-        serial="SLPS-006.00 (v1.0)",
-        exe_name="SLPS_006.00",
-        sha1="f0ca386e1c7b2c5961b8c2a53cc751a83ae0d406",
-        archive=HOME / "Downloads/Rage Racer (Japan) (v1.0).7z",
-        archive_cue="Rage Racer (Japan) (v1.0).cue",
-        archive_track01="Rage Racer (Japan) (v1.0) (Track 01).bin",
-    ),
-    Version(
-        name="JAP11",
-        serial="SLPS-006.00 (v1.1)",
-        exe_name="SLPS_006.00",
-        sha1="bfa7a4cf466480133c10845eae632a0c4e122360",
-        cue=HOME / "Downloads/old/Rage Racer (Japan)/Rage Racer (Japan).cue",
-        track01=HOME / "Downloads/old/Rage Racer (Japan)/Rage Racer (Japan) (Track 01).bin",
-    ),
-]
-
-
-def force_symlink(src: Path, dest: Path) -> None:
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    if dest.exists() or dest.is_symlink():
-        dest.unlink()
-    os.symlink(src, dest)
-
-
-def raw2352_to_iso(track_path: Path, iso_path: Path) -> None:
-    iso_path.parent.mkdir(parents=True, exist_ok=True)
-    with track_path.open("rb") as src, iso_path.open("wb") as dest:
-        while True:
-            sector = src.read(2352)
-            if not sector:
-                break
-            if len(sector) != 2352:
-                raise ValueError(f"{track_path}: partial sector of {len(sector)} bytes")
-            dest.write(sector[24 : 24 + 2048])
-
-
-def extract_from_iso(iso_path: Path, out_dir: Path, *names: str) -> None:
-    out_dir.mkdir(parents=True, exist_ok=True)
-    cmd = ["7z", "x", "-y", f"-o{out_dir}", str(iso_path), *names]
-    result = subprocess.run(cmd, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-    # 7z reports "Unexpected end of archive" because the ISO filesystem includes
-    # CDDA extents outside track 1. The requested small files still extract.
-    missing = [name for name in names if not (out_dir / name).exists()]
-    if missing:
-        sys.stderr.write(result.stdout)
-        raise RuntimeError(f"failed to extract {', '.join(missing)} from {iso_path}")
-
-
-def psx_header(path: Path) -> dict[str, int]:
-    data = path.read_bytes()[:0x800]
-    if data[:8] != b"PS-X EXE":
-        raise ValueError(f"{path}: not a PS-X EXE")
-    return {
-        "entry": struct.unpack_from("<I", data, 0x10)[0],
-        "text_addr": struct.unpack_from("<I", data, 0x18)[0],
-        "text_size": struct.unpack_from("<I", data, 0x1C)[0],
-        "stack": struct.unpack_from("<I", data, 0x30)[0],
-    }
-
-
-def sha1(path: Path) -> str:
-    h = hashlib.sha1()
-    with path.open("rb") as f:
-        for chunk in iter(lambda: f.read(1024 * 1024), b""):
-            h.update(chunk)
-    return h.hexdigest()
-
-
-def resolve_disc_inputs(version: Version, build_dir: Path) -> tuple[Path, Path]:
-    if version.archive is None:
-        if version.cue is None or version.track01 is None:
-            raise ValueError(f"{version.name}: incomplete disc input configuration")
-        return version.cue, version.track01
-
-    if not version.archive.exists():
-        raise FileNotFoundError(version.archive)
-    if version.archive_cue is None or version.archive_track01 is None:
-        raise ValueError(f"{version.name}: incomplete archive member configuration")
-    extracted_dir = build_dir / "disc"
-    cue = extracted_dir / version.archive_cue
-    track01 = extracted_dir / version.archive_track01
-    if not cue.exists() or not track01.exists():
-        extracted_dir.mkdir(parents=True, exist_ok=True)
-        result = subprocess.run(
-            [
-                "7z", "x", "-y", f"-o{extracted_dir}", str(version.archive),
-                version.archive_cue, version.archive_track01,
-            ],
-            text=True,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-        )
-        if not cue.exists() or not track01.exists():
-            sys.stderr.write(result.stdout)
-            raise RuntimeError(f"failed to extract {version.name} disc inputs")
-    return cue, track01
-
-
-def stage(version: Version) -> None:
-    disc_dir = ROOT / "disc" / version.name
-    asset_dir = ROOT / "assets" / version.name
-    build_dir = ROOT / "build" / "extract" / version.name
-    cue, track01 = resolve_disc_inputs(version, build_dir)
-    for path in (cue, track01):
-        if not path.exists():
-            raise FileNotFoundError(path)
-
-    force_symlink(cue, disc_dir / cue.name)
-    force_symlink(track01, disc_dir / track01.name)
-
-    iso_path = build_dir / "track01.iso"
-    raw2352_to_iso(track01, iso_path)
-    with tempfile.TemporaryDirectory(prefix=f"rage-{version.name.lower()}-") as tmp:
-        extracted = Path(tmp)
-        extract_from_iso(iso_path, extracted, version.exe_name, "SYSTEM.CNF")
-        asset_dir.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(extracted / version.exe_name, asset_dir / "main.exe")
-        shutil.copy2(extracted / "SYSTEM.CNF", asset_dir / "SYSTEM.CNF")
-
-    actual = sha1(asset_dir / "main.exe")
-    if actual != version.sha1:
-        raise RuntimeError(f"{version.name}: SHA-1 mismatch: expected {version.sha1}, got {actual}")
-
-    header = psx_header(asset_dir / "main.exe")
-    print(
-        f"{version.name}: {version.serial} staged, SHA-1 {actual}, "
-        f"entry=0x{header['entry']:08X}, text=0x{header['text_addr']:08X}/0x{header['text_size']:X}"
+VERSIONS = {
+    version.name: version
+    for version in (
+        Version("PAL", "SCES-006.50", "SCES_006.50", "2913e15648eddef40821c5f666460abc04155ee6"),
+        Version("USA", "SLUS-004.03", "SLUS_004.03", "2661e8bf18d209c98fd70d33e18ab88b10abd52b"),
+        Version("JAP10", "SLPS-006.00 (v1.0)", "SLPS_006.00", "f0ca386e1c7b2c5961b8c2a53cc751a83ae0d406"),
+        Version("JAP11", "SLPS-006.00 (v1.1)", "SLPS_006.00", "bfa7a4cf466480133c10845eae632a0c4e122360"),
+        Version("DEMO", "Demo One v5", "RAGE/RAGE.EXE", "6e706fd58000734707b2fe793161e5cc1ada7bed"),
     )
+}
+
+
+class DiscImage:
+    """Minimal ISO9660 reader for a raw MODE2/2352 track."""
+
+    def __init__(self, path: Path):
+        self.path = path
+
+    def read(self, sector: int, size: int) -> bytes:
+        chunks = []
+        with self.path.open("rb") as image:
+            for index in range((size + DATA_SIZE - 1) // DATA_SIZE):
+                image.seek((sector + index) * RAW_SECTOR + DATA_OFFSET)
+                chunks.append(image.read(DATA_SIZE))
+        data = b"".join(chunks)[:size]
+        if len(data) != size:
+            raise ValueError(f"{self.path}: truncated image")
+        return data
+
+    def root(self) -> tuple[int, int]:
+        descriptor = self.read(16, DATA_SIZE)
+        if descriptor[1:6] != b"CD001":
+            raise ValueError(f"{self.path}: not a raw 2352-byte ISO9660 track")
+        return struct.unpack_from("<I", descriptor, 158)[0], struct.unpack_from("<I", descriptor, 166)[0]
+
+    def entries(self, sector: int, size: int) -> dict[str, tuple[int, int]]:
+        data = self.read(sector, size)
+        found: dict[str, tuple[int, int]] = {}
+        offset = 0
+        while offset < len(data):
+            length = data[offset]
+            if length == 0:  # records never cross a sector boundary
+                offset = (offset // DATA_SIZE + 1) * DATA_SIZE
+                continue
+            name_length = data[offset + 32]
+            name = data[offset + 33 : offset + 33 + name_length].split(b";")[0]
+            found[name.decode("ascii", "replace").upper()] = (
+                struct.unpack_from("<I", data, offset + 2)[0],
+                struct.unpack_from("<I", data, offset + 10)[0],
+            )
+            offset += length
+        return found
+
+    def file(self, path: str) -> bytes | None:
+        location = self.root()
+        for part in path.upper().split("/"):
+            location = self.entries(*location).get(part)
+            if location is None:
+                return None
+        return self.read(*location)
+
+
+def candidates(roots: list[Path]) -> list[Path]:
+    images: list[Path] = []
+    for root in roots:
+        if root.is_file():
+            images.append(root)
+        elif root.is_dir():
+            images.extend(
+                path
+                for path in sorted(root.rglob("*.bin"))
+                # Audio tracks of a split dump cannot hold the filesystem.
+                if "(Track " not in path.name or "(Track 01)" in path.name or "(Track 1)" in path.name
+            )
+    return images
+
+
+def find_executable(version: Version, images: list[Path]) -> tuple[Path, bytes] | None:
+    for path in images:
+        try:
+            data = DiscImage(path).file(version.exe_name)
+        except (OSError, ValueError):
+            continue
+        if data is not None and hashlib.sha1(data).hexdigest() == version.sha1:
+            return path, data
+    return None
+
+
+def stage(version: Version, images: list[Path]) -> bool:
+    match = find_executable(version, images)
+    if match is None:
+        return False
+    image, data = match
+    asset_dir = ROOT / "assets" / version.name
+    asset_dir.mkdir(parents=True, exist_ok=True)
+    (asset_dir / "main.exe").write_bytes(data)
+    system_cnf = DiscImage(image).file("SYSTEM.CNF")
+    if system_cnf is not None:
+        (asset_dir / "SYSTEM.CNF").write_bytes(system_cnf)
+    entry, text_address, text_size = (struct.unpack_from("<I", data, at)[0] for at in (0x10, 0x18, 0x1C))
+    print(
+        f"{version.name}: {version.serial} staged from {image}, SHA-1 {version.sha1}, "
+        f"entry=0x{entry:08X}, text=0x{text_address:08X}/0x{text_size:X}"
+    )
+    return True
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser()
-    parser.add_argument(
-        "--version", action="append", choices=[version.name for version in VERSIONS],
-        help="stage only the selected version (repeatable; default: all)",
-    )
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--version", action="append", choices=list(VERSIONS),
+                        help="stage only this version (repeatable; default: all)")
+    parser.add_argument("--search", action="append", type=Path, default=[], metavar="DIR",
+                        help="directory to search recursively for track 1 images (repeatable)")
+    parser.add_argument("--track01", type=Path, help="track 1 image of the one selected version")
     args = parser.parse_args()
-    selected = set(args.version or [version.name for version in VERSIONS])
-    for version in VERSIONS:
-        if version.name not in selected:
-            continue
-        stage(version)
-    return 0
+
+    names = args.version or list(VERSIONS)
+    if args.track01 and len(names) != 1:
+        parser.error("--track01 needs exactly one --version")
+    shared = [args.track01] if args.track01 else [
+        *args.search, *(Path(entry) for entry in os.environ.get("RAGE_DISC_PATH", "").split(":") if entry)
+    ]
+    missing = []
+    for name in names:
+        roots = shared if args.track01 else [*shared, ROOT / "disc" / name]
+        if not stage(VERSIONS[name], candidates(roots)):
+            missing.append(name)
+    for name in missing:
+        print(f"{name}: no image with the expected executable found", file=sys.stderr)
+    # Asking for everything is best effort: few people own every release.
+    return 1 if missing and (args.version or len(missing) == len(names)) else 0
 
 
 if __name__ == "__main__":
