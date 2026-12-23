@@ -36,9 +36,9 @@ numbers.
 
 | Scope | Functions | Code bytes | Data bytes |
 |---|---:|---:|---:|
-| Game code | 704 / 704 (100.00%) | 100.00% | 99.88% |
-| PsyQ libraries | 496 / 496 (100.00%) | 100.00% | 4.18% |
-| **Whole executable** | **1200 / 1200 (100.00%)** | **100.00%** | **99.82%** |
+| Game code | 706 / 706 (100.00%) | 100.00% | 99.49% |
+| PsyQ libraries | 496 / 496 (100.00%) | 100.00% | 95.89% |
+| **Whole executable** | **1202 / 1202 (100.00%)** | **100.00%** | **99.26%** |
 
 The table comes from objdiff comparisons against objects reconstructed from
 the retail executable. Remaining data percentage is unpaired padding or
@@ -50,10 +50,10 @@ this separate partition of the same units:
 
 | Source form | Units | Code bytes in these units |
 |---|---:|---:|
-| C units (header intrinsics allowed) | 247 | 214012 |
-| C units with inline ASM or compiler constraints | 96 | 189684 |
+| C units (header intrinsics allowed) | 362 | 385540 |
+| C units with inline ASM or compiler constraints | 12 | 18156 |
 | Units with retained ASM or raw opcodes | 21 | 19724 |
-| Extracted data and BSS layout | 25 | 0 |
+| Extracted data and BSS layout | 10 | 0 |
 
 `complete` marks a C unit without included assembly or raw opcode arrays
 (inline instructions, header intrinsics, register pins and barriers are
@@ -72,14 +72,18 @@ ports is kept in `configs/<version>/portable_text.json`.
 
 | Target | Source-covered text | Coverage | Reused PAL C units |
 |---|---:|---:|---:|
-| USA | 422988 / 422988 bytes | 100% | 328 / 360 |
-| Japan v1.0 | 422316 / 422316 bytes | 100% | 314 / 359 |
-| Japan v1.1 | 422544 / 422544 bytes | 100% | 319 / 359 |
+| USA | 422988 / 422988 bytes | 100% | 346 / 355 |
+| Japan v1.0 | 422316 / 422316 bytes | 100% | 343 / 354 |
+| Japan v1.1 | 422544 / 422544 bytes | 100% | 345 / 354 |
 
-The pre-release Demo predates most of the above by months and diverges from
-PAL far more than any retail region does, so it isn't a PAL port in this same
-sense: no `asm`-only segment remains anywhere in `configs/DEMO/main.yaml`, but
-most of its source is written directly rather than reused from PAL.
+Differences between the releases are written as `#ifdef VERSION_...` in the
+shared file. A region has its own file only where the original link order or
+most of the function body differs.
+
+The pre-release Demo predates the retail builds by months, but it is built the
+same way: 351 of its 361 C units are the shared PAL files, and the other ten
+are its own startup code, title screen, car select and customise screens and
+the BIOS stubs PAL does not link.
 
 ## Layout
 

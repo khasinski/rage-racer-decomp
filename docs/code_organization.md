@@ -1,9 +1,8 @@
 # Code organization audit
 
 This audit covers every C translation unit listed in `configs/PAL/main.yaml`.
-At the time of the audit the manifest contains 345 C entries, and there is a
-one-to-one correspondence between those entries and the C files under
-`src/main/PAL`: no source is unconfigured and no configured source is missing.
+The manifest contains 359 C entries. Each names a C file under
+`src/main/PAL`, and no configured source is missing.
 The YAML manifest is therefore the exhaustive per-file inventory and the
 authoritative record of link order.
 
@@ -62,8 +61,6 @@ Every C entry in the manifest is classified by its directory:
 | `PAL/lib/libc` | C runtime | Standard C library routines linked into the image |
 
 There are no longer parallel `main/sdk`, `main/gte` or `lib/kernel` buckets.
-Paths inside `INCLUDE_ASM` still use their historical extraction locations;
-they name asm inputs, not the current C module classification.
 
 ## Confirmed mixed-source splits
 

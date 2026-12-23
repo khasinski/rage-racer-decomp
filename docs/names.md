@@ -98,14 +98,12 @@ finding new evidence. The lists are still worth reading for *what was observed*
 about each symbol; they are not evidence that anything is unnameable. Check with
 
 ```sh
-grep -rn 'asm("D_8019CB0C")' src/ include/
+grep -in 8019CB0C configs/PAL/sym.*main.txt linkers/PAL/undefined_syms_manual.txt
 ```
 
-Three `D_` symbols the document names do not exist anywhere in the tree —
-`D_80012748` (section 1's sound-cue table end), `D_8007DF32` (a scroll
-accumulator in `DrawRaceOptionMenu`) and `D_801E4B70` (the second pad-mapping
-row). They are plausibly interior addresses of larger objects that the split
-never gave their own symbol, so treat them as **UNVERIFIED** rather than wrong.
+Two `D_` labels the document uses have no symbol: `D_80012748` (the end of
+section 1's sound-cue table) and `D_801E4B70` (the second row of
+`g_PadButtonMapping`). They are interior addresses of larger objects.
 
 An audit against the tree at `0568a8af` folded the corrections in and marked
 what was wrong; the notes below carry that date where the reading changed.
@@ -138,17 +136,17 @@ what was wrong; the notes below carry that date where the reading changed.
 | 23 | Library globals pass | per-pass |
 | 24 | Shiftability: the program no longer contains its own addresses | convention |
 
-**Function names in this file lag the tree.** Roughly two-thirds of the
-`func_XXXXXXXX` spellings below now have a readable name in `src/`, because most
-sections were written before the naming pass that gave it one. The address is
-always the durable fact; resolve the current name with
+**Names in this file follow the tree; a few raw labels remain.** The sections
+were written while most symbols were still `D_XXXXXXXX` or `func_XXXXXXXX`, and
+those spellings have since been replaced by the current name wherever the
+address has one. What is left is either the address kept beside its name as
+evidence, or an address inside a larger object that has no symbol of its own.
+Resolve an address with
 
 ```sh
-grep -rn 'asm("func_8003F9C4")' src/ include/
+grep -in 8003F9C4 configs/PAL/sym.main.txt
+mipsel-none-elf-nm build/PAL/main.elf | grep -i 8003f9c4
 ```
-
-and if that finds nothing, the function is either still raw or (like
-`SelectTrackTexturePage`) defined under its readable name with no alias.
 
 Two numbering accidents are left alone because other sections cite them by
 these labels: **sections 8–11 do not exist**, and **section 16's
@@ -161,20 +159,8 @@ directory).
 
 ## 1. Remaining functions (what each IS)
 
-Every non-handwritten `INCLUDE_ASM` stub now carries a real name; the segment
-name, the source file name and the `INCLUDE_ASM` path argument were renamed
-together and `make check VERSION=PAL` stayed byte-identical. `func_8007010C` is
-now `SsSeqApplyDataEntry` (section 17d); in `src/main/PAL/main` the only symbol
-left on a `func_` name as a deliberate decision is `func_8006AB5C`
-(section 17i). Two qualifications the sentence needs:
-
-- Four `lib/` units are also still `func_`-named
-  (`lib/libspu/func_80078F4C.c`, `lib/libsnd/func_8006F90C_8006FA44.c`,
-  `lib/libsnd/func_80070A1C.c`, `lib/libsnd/func_800771AC.c`) — 17i's "the only
-  one" was scoped to that pass's directories, not to the tree.
-- It is about *unit files*, not symbols. About **55** addresses still have no
-  readable name anywhere in `src/` or `include/` — the ones sections 13h, 15g,
-  17i and 19h left generic on purpose, plus a handful of small library statics.
+Every function in the tree carries a real name, and no unit file is named after
+an address. `func_XXXXXXXX` spellings in the notes below are historical.
 
 Several rows below correct earlier descriptions in this file; where a name
 supersedes a wrong one the old claim is called out, because it is also repeated
@@ -200,101 +186,101 @@ controller-configuration block), `UpdateTeamLogoCanvas` and
 ### Controller-configuration screen (`0x80014A60`–`0x80015440`)
 
 `DrawControllerConfigScreen` (func_80015444) keeps **two** independent 0..7
-configuration selections: `D_8019CE08` for the standard pad, whose 8 rows of
-button bitmasks live at `D_8007C028`, and `D_8019CB08` for the NeGcon, whose rows
-live at `D_8007C0A8`. `LoadPadButtonMapping` installs one of each into
-`D_801E4B60` / `D_801E4B70`. The screen draws whichever one matches the pad type
-byte `D_801E4369` (`== 0x23` is the NeGcon), which is what identifies the two
+configuration selections: `g_PadMappingIndex` for the standard pad, whose 8 rows of
+button bitmasks live at `g_PadButtonPresets`, and `g_NegconMappingIndex` for the NeGcon, whose rows
+live at `g_NegconButtonPresets`. `LoadPadButtonMapping` installs one of each into
+`g_PadButtonMapping` / `D_801E4B70`. The screen draws whichever one matches the pad type
+byte `g_PadType` (`== 0x23` is the NeGcon), which is what identifies the two
 diagram functions. Rows 4 and 5 of the two mask tables are what differ: the pad
 table shifts on R1|R2 / L1|L2, the NeGcon table on Down / Up.
 
 | Name | Addr | Words | Purpose / how it is known |
 |---|---|---:|---|
-| `DrawLeftArrow` | 0x80014A60 | 68 | 16x32 arrow sprite (tpage 0x7F82, v = 0xB8, **u = 0x48**) plus an optional additive glow whose brightness is `rcos(D_8007C13C)`. The config screen draws it at (0x28, 0xE0) with the glow flag `selection != 0`. |
+| `DrawLeftArrow` | 0x80014A60 | 68 | 16x32 arrow sprite (tpage 0x7F82, v = 0xB8, **u = 0x48**) plus an optional additive glow whose brightness is `rcos(g_SetupArrowPulse)`. The config screen draws it at (0x28, 0xE0) with the glow flag `selection != 0`. |
 | `DrawRightArrow` | 0x80014B70 | 68 | Byte-identical except **u = 0x58**; drawn at (0x108, 0xE0) with the flag `(selection ^ 7) != 0`. The `!= 0` / `!= 7` pair against the 0..7 selection range is what proves which arrow is which. Both are reused by the NeGcon "steer play" and "maximum twist" screens. |
 | `DrawPadConfigSelector` | 0x80014C80 | 139 | The framed number panel: a 0x30x0xC caption sprite, three 8x16 glyphs whose middle one is `u = 0x50 + 8 * index`, and a white/black double frame. Called once per screen with the active selection. |
 | `DrawPadConfigLabels` | 0x80014EAC | 193 | The five action labels of one diagram, positions taken from a 5-byte row. |
-| `DrawPadConfigCallouts` | 0x800151B0 | 87 | Five lines (its only callee is `GameQueueLine`) from the label anchors `D_8007C168[6]` to the button positions `D_8007C180[16]` — entries 0..7 are the standard pad's buttons, 8..0xF the NeGcon's, which is why the two row tables have disjoint value ranges. |
-| `DrawPadConfigDiagram` | 0x8001530C | 30 | Standard-pad diagram: `DrawPadConfigLabels` then `DrawPadConfigCallouts` with `D_8007C1C0 + 5 * D_8019CE08` and `D_8007C1E8 + 5 * D_8019CE08`. |
-| `DrawNegconConfigDiagram` | 0x80015384 | 30 | Same shape with `D_8007C210` / `D_8007C238` and `D_8019CB08`; this is the branch taken when `D_801E4369 == 0x23`. |
-| `BeginControllerConfig` | 0x800153FC | 18 | Entry hook: copies both selections into the backup slots `D_8019C7A8` / `D_8019C76C` (which `UpdateControllerConfigScreen` restores on cancel) and clears `D_801E8AA4` / `D_801E8A9C` / `D_801E7A4C` / `D_801E6C7C`. Its caller sets `g_GameMode = 7` in the next instruction. |
+| `DrawPadConfigCallouts` | 0x800151B0 | 87 | Five lines (its only callee is `GameQueueLine`) from the label anchors `g_PadCalloutLabelPoints[6]` to the button positions `g_PadCalloutButtonPoints[16]` — entries 0..7 are the standard pad's buttons, 8..0xF the NeGcon's, which is why the two row tables have disjoint value ranges. |
+| `DrawPadConfigDiagram` | 0x8001530C | 30 | Standard-pad diagram: `DrawPadConfigLabels` then `DrawPadConfigCallouts` with `g_PadConfigLabelRows + 5 * g_PadMappingIndex` and `g_PadConfigButtonRows + 5 * g_PadMappingIndex`. |
+| `DrawNegconConfigDiagram` | 0x80015384 | 30 | Same shape with `g_NegconConfigLabelRows` / `g_NegconConfigButtonRows` and `g_NegconMappingIndex`; this is the branch taken when `g_PadType == 0x23`. |
+| `BeginControllerConfig` | 0x800153FC | 18 | Entry hook: copies both selections into the backup slots `g_PadMappingIndexSaved` / `g_NegconMappingIndexSaved` (which `UpdateControllerConfigScreen` restores on cancel) and clears `g_ControllerSceneAngleY` / `g_ControllerSceneAngleX` / `g_PadConfigFlipTimer` / `g_PadConfigFlipPhase`. Its caller sets `g_GameMode = 7` in the next instruction. |
 
 ### Car physics / collision
 | Name | Addr | Words | Purpose |
 |---|---|---:|---|
-| `CollidePlayerWithCars` | 0x8002D398 | 729 | Player-vs-field collision, **detection and response together**. Called only from the player physics driver func_8002DEFC (`func_8002DEFC(&D_8009E6D4)`), and returns 0 or the struck sub-quad 1..4. Early-returns unless `g_GrandPrixMode`. Builds rotated bilinearly-subdivided quads (func_80069D18 / func_80069678), point-in-quad tests (func_8002D2E8), then shake `D_801E4BA0`, grip/damage decay, func_80038CE8 impulses on **both** cars, and a `PlaySoundCue` crash cue 0xA..0xD chosen by proximity band and by `(hit & 1) != g_MirrorMode`. |
+| `CollidePlayerWithCars` | 0x8002D398 | 729 | Player-vs-field collision, **detection and response together**. Called only from the player physics driver UpdatePlayerCar (`UpdatePlayerCar(&g_PlayerCar)`), and returns 0 or the struck sub-quad 1..4. Early-returns unless `g_GrandPrixMode`. Builds rotated bilinearly-subdivided quads (RotMatrix / ApplyMatrix), point-in-quad tests (IsPointInQuad), then shake `g_GripLossTimer`, grip/damage decay, SetCarKnockback impulses on **both** cars, and a `PlaySoundCue` crash cue 0xA..0xD chosen by proximity band and by `(hit & 1) != g_MirrorMode`. |
 | `CollideRivalCars` | 0x80039980 | 498 | One row of the AI pairwise sweep: tests `car[index]` against `car[index + 1 .. 10]` only (base `D_801F19F0` + 0x19C * index; callers pass index 0..9, i.e. the upper triangle). Same quad tests and push-apart, but **no sound, no damage globals and no mode gate** — that is what separates it from `CollidePlayerWithCars`. |
-| `UpdateRaceCars` | 0x8003B0D4 | 671 | Race variant of the rival-car driver: ~10 sequential passes over `GameCarRuntime[11]`. Called from the race scene only when `g_RacePhase >= 2 && g_GrandPrixMode != 0`. Owns the three race-only passes func_8003A728 / func_8003A974 / func_8003A6A4 and time-slices cars 4..10 on `(i & 1) == (g_AnimTimer & 1)`. |
-| `UpdateAttractCars` | 0x8003BB50 | 622 | Attract/replay variant of the same driver, called by the three non-interactive 3D scenes (func_80025C58, func_80026570 — which writes `g_SceneId = 0x1E` — and func_80026AE0). No player to budget for, so every car runs every frame; additionally wraps `car->field_68` modulo `g_TrackLength`. |
-| `UpdateCarLaunch` | 0x80030030 | 505 | Car motion-state handler for `state98 == 1`, the one-frame takeoff of a jump. func_8002A810 dispatches `car + 0xBC + 0x98` over func_8002F690 (state 0, which also arms state 1), this, func_80030814 (state 2, airborne) and func_80030BC4. Turns the launch spin seeded in route+0x50 into clamped yaw, recomputes revs / tacho / world velocity, then sets route+0x38 = 0x14 and route+0x98 = 2. **Was described here as an "engine-sound update"** — the func_8005C104 call is 12 of 505 words and is a house idiom shared with the sibling handlers. |
-| `InitPlayerCar` | 0x8002C478 | 548 | Race-entry init for the player object: `g_RacePhase = 2`, `g_RaceSeries`, clear the runtime block, seat the car at the start pose from `g_TrackEventData + series * 0x90 + 0x354`, and build the speed/gear lookup tables `D_801E8884` (0x40 per gear), `D_801E4114`, `D_801E4154` from `g_CarSpec`. Its own `printf` labels are `init_car`, `h_tbl`, `init0`, `init1`, `init1b`, `init2`, `init4`..`init6`, `init_ok`. **Was described here as a "track-geometry sample builder"**; `g_TrackPoints` is touched once, to seat the car. |
-| `ResetCarTrackState` | 0x80032280 | 596 | The non-clamping twin of matched func_80031298: recomputes a car's track-relative placement (segment interpolation, progress modulo `g_TrackLength`, road heading and grade) from `car->trackPointIndex`, with none of func_80031298's boundary clamp or collision push, and writes the reference orientation triple at +0x50/0x54/0x58 rather than the live +0x20. All four call sites are the init/reset paths in func_80034F74. **Was described here as a "marker or sprite builder"**; it builds no primitives. |
+| `UpdateRaceCars` | 0x8003B0D4 | 671 | Race variant of the rival-car driver: ~10 sequential passes over `GameCarRuntime[11]`. Called from the race scene only when `g_RacePhase >= 2 && g_GrandPrixMode != 0`. Owns the three race-only passes RankContenders / UpdateRivalRubberBand / SlowRivalAhead and time-slices cars 4..10 on `(i & 1) == (g_AnimTimer & 1)`. |
+| `UpdateAttractCars` | 0x8003BB50 | 622 | Attract/replay variant of the same driver, called by the three non-interactive 3D scenes (DrawBgmSelectBar, UpdateBgmSelectScene — which writes `g_SceneId = 0x1E` — and UpdateAttractDemoScene). No player to budget for, so every car runs every frame; additionally wraps `car->field_68` modulo `g_TrackLength`. |
+| `UpdateCarLaunch` | 0x80030030 | 505 | Car motion-state handler for `state98 == 1`, the one-frame takeoff of a jump. UpdateCarDrivetrain dispatches `car + 0xBC + 0x98` over UpdateCarDriving (state 0, which also arms state 1), this, UpdateCarAirborne (state 2, airborne) and UpdateCarStandingStart. Turns the launch spin seeded in route+0x50 into clamped yaw, recomputes revs / tacho / world velocity, then sets route+0x38 = 0x14 and route+0x98 = 2. **Was described here as an "engine-sound update"** — the SetIndexedEffectVoice call is 12 of 505 words and is a house idiom shared with the sibling handlers. |
+| `InitPlayerCar` | 0x8002C478 | 548 | Race-entry init for the player object: `g_RacePhase = 2`, `g_RaceSeries`, clear the runtime block, seat the car at the start pose from `g_TrackEventData + series * 0x90 + 0x354`, and build the speed/gear lookup tables `g_GearTorqueCurve` (0x40 per gear), `g_TorqueBandEnd`, `g_TorqueLossBandEnd` from `g_CarSpec`. Its own `printf` labels are `init_car`, `h_tbl`, `init0`, `init1`, `init1b`, `init2`, `init4`..`init6`, `init_ok`. **Was described here as a "track-geometry sample builder"**; `g_TrackPoints` is touched once, to seat the car. |
+| `ResetCarTrackState` | 0x80032280 | 596 | The non-clamping twin of matched UpdateCarTrackState: recomputes a car's track-relative placement (segment interpolation, progress modulo `g_TrackLength`, road heading and grade) from `car->trackPointIndex`, with none of UpdateCarTrackState's boundary clamp or collision push, and writes the reference orientation triple at +0x50/0x54/0x58 rather than the live +0x20. All four call sites are the init/reset paths in SeedReplayCars. **Was described here as a "marker or sprite builder"**; it builds no primitives. |
 
 ### Animated course scenery with sound (see also 5b)
 | Name | Addr | Words | Purpose |
 |---|---|---:|---|
-| `UpdateFlybyScenery` | 0x8003E590 | 345 | The course's one scripted **airborne** prop, updated (not drawn) once a frame from the race scene and twice from func_8003F608. Armed when `D_8009E83C == D_801E4308 && D_8009E74C` matches the per-series entry in the course event block, then lives 0x1C3 = 451 frames. Linearly lerps three Euler angles over each keyframe's `duration` (-1 wraps), builds `rsinY(0x800 - rotY) * rsinX(rotX) * rsinZ(rotZ)` and **integrates** position by rotating the forward vector `(0, 0, -radius * 4)` through it, so the keyframes steer a heading rather than list waypoints. Sound: distance to the listener `D_8009E6D4/D8/DC` as `dx²/8 + dy²/16 + dz²/8` through func_8006888C, mapped to volume `0x74 - dist`, at fixed pitch 0x1900 — the halved vertical term is what says the object is above the track. `g_CourseIndex & 3` picks cue 1 (MYTHICAL COAST), cue 1 forced silent (OVER PASS CITY) or cue 2 (LAKESIDE GATE, THE EXTREME OVAL). **Was filed under "Sound & music" as a "car proximity/engine audio-cue driver".** |
-| `GameUpdatePathScenery` (**name not in the tree** — 0x8003F9C4 is still `INCLUDE_ASM(…, func_8003F9C4)` in `track/draw_scripted_scenery.c` with no alias; this row proposed the name and nobody applied it) | 0x8003F9C4 | 859 | The course's **permanently looping** prop, seeded by func_8003F700 and drawn by func_80040730. Two keyframe tracks: A at `D_801E42DC` stride 0x14 `{s32 x,y,z; s16 loopIndex; s16 duration; s16 easeFlag}` drives position `D_801E4DB8/BC/C0`, B at `D_801E42E8` stride 0x0C `{s16 rx,ry,rz; …}` drives rotation `D_801E4DC8/CA/CC`. Motion is a **sinusoidal ease** between waypoints (`P[i+1] - half - half*rcos(t*0x800/dur)>>12` then `P[i] + half + half*rsin(…-0x400)>>12`), not a lerp. Sound is cue 0, culled outside a ±0x1000 box, `vol = 0x64 - (sqrt(dx²/4 + dy²/8 + dz²/4) >> 10)`, slew-limited ±0x14 against `D_801E4DF0`, with pitch `((delta/2) + 0x3C) << 7` — an approximated Doppler shift. **Was described here as a "dual-channel record/marker state machine … stride 20"**, wrong on the framing and on both strides. |
+| `UpdateFlybyScenery` | 0x8003E590 | 345 | The course's one scripted **airborne** prop, updated (not drawn) once a frame from the race scene and twice from DrawScriptedScenery. Armed when `D_8009E83C == g_FlybySceneryLap && D_8009E74C` matches the per-series entry in the course event block, then lives 0x1C3 = 451 frames. Linearly lerps three Euler angles over each keyframe's `duration` (-1 wraps), builds `rsinY(0x800 - rotY) * rsinX(rotX) * rsinZ(rotZ)` and **integrates** position by rotating the forward vector `(0, 0, -radius * 4)` through it, so the keyframes steer a heading rather than list waypoints. Sound: distance to the listener `g_PlayerCar/D8/DC` as `dx²/8 + dy²/16 + dz²/8` through SquareRoot12, mapped to volume `0x74 - dist`, at fixed pitch 0x1900 — the halved vertical term is what says the object is above the track. `g_CourseIndex & 3` picks cue 1 (MYTHICAL COAST), cue 1 forced silent (OVER PASS CITY) or cue 2 (LAKESIDE GATE, THE EXTREME OVAL). **Was filed under "Sound & music" as a "car proximity/engine audio-cue driver".** |
+| `UpdatePathScenerySound` | 0x8003F9C4 | 859 | The course's **permanently looping** prop, seeded by InitPathScenery and drawn by DrawPathScenery. Two keyframe tracks: A at `g_PathSceneryPosKeys` stride 0x14 `{s32 x,y,z; s16 loopIndex; s16 duration; s16 easeFlag}` drives position `g_PathSceneryTransform/BC/C0`, B at `g_PathSceneryRotKeys` stride 0x0C `{s16 rx,ry,rz; …}` drives rotation `D_801E4DC8/CA/CC`. Motion is a **sinusoidal ease** between waypoints (`P[i+1] - half - half*rcos(t*0x800/dur)>>12` then `P[i] + half + half*rsin(…-0x400)>>12`), not a lerp. Sound is cue 0, culled outside a ±0x1000 box, `vol = 0x64 - (sqrt(dx²/4 + dy²/8 + dz²/4) >> 10)`, slew-limited ±0x14 against `g_PathSceneryVolume`, with pitch `((delta/2) + 0x3C) << 7` — an approximated Doppler shift. **Was described here as a "dual-channel record/marker state machine … stride 20"**, wrong on the framing and on both strides. |
 
 ### Sound & music
 | Name | Addr | Words | Purpose |
 |---|---|---:|---|
-| `SetPitchedSoundCue` | 0x8005C914 | 295 | Mono positional cue setter over `EffectVoice D_801E6D30[4]`. `arg0` is a **cue index**, not a mode: each cue owns a fixed pair of voices (cue 0 → voices 0..1 / hw 10,11; cues 1 and 2 → voices 2..3 / hw 12,13, hence mutually exclusive), and the call keys the pair on, updates it in place if it already holds the cue's programs, or keys it off at volume 0. `pitch` is a 7.7 note (0x1900 = note 50); volume 0..0x7F scaled by the record's volScale. Its two callers are `UpdateFlybyScenery` and `GameUpdatePathScenery`. |
-| `SetStereoSoundCue` | 0x8005C31C | 233 | The stereo twin, over `D_801E6D00[2]`, taking independent left/right volumes when `D_80082F40` (written by `SetStereoOutput` / `SetMonoOutput`) says stereo and the average in both when it says mono; func_80040ADC picks the argument order from `g_MirrorMode`. Cues {0,1} and {2,3} form two groups and a stop only lands within the requested group. **Was described here as a "sound-channel/state reset"** — it only looks like one because func_8003591C's teardown calls it four times in a row as (2,0,0) (3,0,0) (0,0,0) (1,0,0). |
+| `SetPitchedSoundCue` | 0x8005C914 | 295 | Mono positional cue setter over `EffectVoice g_EffectVoices[4]`. `arg0` is a **cue index**, not a mode: each cue owns a fixed pair of voices (cue 0 → voices 0..1 / hw 10,11; cues 1 and 2 → voices 2..3 / hw 12,13, hence mutually exclusive), and the call keys the pair on, updates it in place if it already holds the cue's programs, or keys it off at volume 0. `pitch` is a 7.7 note (0x1900 = note 50); volume 0..0x7F scaled by the record's volScale. Its two callers are `UpdateFlybyScenery` and `GameUpdatePathScenery`. |
+| `SetStereoSoundCue` | 0x8005C31C | 233 | The stereo twin, over `g_MusicChannels[2]`, taking independent left/right volumes when `g_StereoOutput` (written by `SetStereoOutput` / `SetMonoOutput`) says stereo and the average in both when it says mono; UpdatePointAmbience picks the argument order from `g_MirrorMode`. Cues {0,1} and {2,3} form two groups and a stop only lands within the requested group. **Was described here as a "sound-channel/state reset"** — it only looks like one because UpdateLapAndFinish's teardown calls it four times in a row as (2,0,0) (3,0,0) (0,0,0) (1,0,0). |
 
 Both share one 7-record table of stride 0x18 running contiguously from
-`D_800126D0` to `D_80012748`, shaped
+`g_SoundModes` to `D_80012748`, shaped
 `{ s32 voiceCount; s32 volScale; struct { s32 prog; s32 tone; } v[]; }` —
-records 0..3 are the stereo cues, 4..6 (`D_80012730` onwards) the mono ones.
+records 0..3 are the stereo cues, 4..6 (`g_EffectCueTable` onwards) the mono ones.
 Note that `EffectVoice`/`MusicChannel` +0x00/+0x04 are the VAB **program** and
 **tone** numbers, not the field names currently in `sound.h`.
 
 ### Menu / HUD / overlay renderers
 | Name | Addr | Words | Purpose |
 |---|---|---:|---|
-| `DrawSkyBackground` | 0x800418D4 | 1211 | The sky/horizon backdrop, drawn by every scene that has a horizon. A 4 × 8 sweep emits the visible half of a 16-segment panorama cylinder as POLY_FT4s, uv rows from `D_8007F510 + 8 * D_8007F470[…]` indexed by `(yaw >> 7) + j`, linked at OT + 0xAFC; the gradient bands underneath are shaded between successive colour slots with the same `g_CourseIndex == 2 ? slots 5,6 : slots 7,8` split func_80045CD4 uses. Yaw and roll are negated when `g_MirrorMode` disagrees with the scratchpad flag at 0x1F800068. **Was described here as a "HUD/billboard primitive builder".** |
-| `DrawTeamLogoCanvas` | 0x8004A248 | 1435 | Draw half of the logo painter (largest non-SDK function). `(0, 0)` resets both panel accumulators `g_TeamLogoPanelStep` / `g_TeamLogoEditorStep`; otherwise they ramp and gate the outer panel (12 slide steps) and the paint sub-panel. Uploads the 64×64 4bpp canvas `D_801E6F2C`, its raw CLUT `D_801E444C`, and a copy scaled by the fade level `g_TeamLogoFadeLevel` whose entry 0 is three phase-shifted sines of `g_TeamLogoColorCycleAngle` (the colour-cycling cursor), then emits the frame, the zoomed canvas, the 1:1 preview, the swatch boxes and the crosshair. |
-| `UpdateTeamLogoCanvas` | 0x8004C0D8 | 894 | Input half of the same widget, called from the PAINT branch of `UpdateTeamLogoScreen`. Plots with Circle held — replaces the nibble at `(u16 *)D_801E6F2C + (y << 4) + (x >> 2)` over a `g_TeamLogoBrushSize`-sized brush — and maps the d-pad through the auto-repeat timer `g_TeamLogoDpadRepeatTimer` onto the scroll/flip/rotate helpers func_8004B9B8..func_8004BF48. Holding all four shoulder buttons and pressing Select toggles `g_TeamLogoExpertMode`, a hidden palette editor over the 5-bit channels of the selected CLUT entry. **Was described here as a "4bpp texture / palette editor debug tool"** — it is the shipped feature. |
-| `DrawRankingTable` | 0x8004D384 | 1017 | The five record rows, called three times from `UpdateRankingScreen` as `(accumulator, step, table)`. Reads the `S22` records from `D_801E7744` (ranking) or `D_8019CB78` (time) and draws the place number, its suffix from the `"ST"/"ND"/"RD"/"TH"` table at `g_MsgOrdinalSt`, the holder's name and the row background. Sole caller of `FormatLapTime` in the image. |
-| `DrawCourseSelectScreen` | 0x8005290C | 849 | Slot 1 of the overlay table `g_MenuScreenDraw`, i.e. the fade/transition overlay of the **COURSE SELECT** screen: scroll accumulator `D_8009B2C0`, wave/colour offsets, sprite/number draws. |
+| `DrawSkyBackground` | 0x800418D4 | 1211 | The sky/horizon backdrop, drawn by every scene that has a horizon. A 4 × 8 sweep emits the visible half of a 16-segment panorama cylinder as POLY_FT4s, uv rows from `g_SkyTileUV + 8 * g_SkyTileMap[…]` indexed by `(yaw >> 7) + j`, linked at OT + 0xAFC; the gradient bands underneath are shaded between successive colour slots with the same `g_CourseIndex == 2 ? slots 5,6 : slots 7,8` split UpdateEnvironment uses. Yaw and roll are negated when `g_MirrorMode` disagrees with the scratchpad flag at 0x1F800068. **Was described here as a "HUD/billboard primitive builder".** |
+| `DrawTeamLogoCanvas` | 0x8004A248 | 1435 | Draw half of the logo painter (largest non-SDK function). `(0, 0)` resets both panel accumulators `g_TeamLogoPanelStep` / `g_TeamLogoEditorStep`; otherwise they ramp and gate the outer panel (12 slide steps) and the paint sub-panel. Uploads the 64×64 4bpp canvas `g_TeamLogoCanvas`, its raw CLUT `g_TeamLogoClut`, and a copy scaled by the fade level `g_TeamLogoFadeLevel` whose entry 0 is three phase-shifted sines of `g_TeamLogoColorCycleAngle` (the colour-cycling cursor), then emits the frame, the zoomed canvas, the 1:1 preview, the swatch boxes and the crosshair. |
+| `UpdateTeamLogoCanvas` | 0x8004C0D8 | 894 | Input half of the same widget, called from the PAINT branch of `UpdateTeamLogoScreen`. Plots with Circle held — replaces the nibble at `(u16 *)g_TeamLogoCanvas + (y << 4) + (x >> 2)` over a `g_TeamLogoBrushSize`-sized brush — and maps the d-pad through the auto-repeat timer `g_TeamLogoDpadRepeatTimer` onto the scroll/flip/rotate helpers func_8004B9B8..RotateTeamLogoCw. Holding all four shoulder buttons and pressing Select toggles `g_TeamLogoExpertMode`, a hidden palette editor over the 5-bit channels of the selected CLUT entry. **Was described here as a "4bpp texture / palette editor debug tool"** — it is the shipped feature. |
+| `DrawRankingTable` | 0x8004D384 | 1017 | The five record rows, called three times from `UpdateRankingScreen` as `(accumulator, step, table)`. Reads the `S22` records from `g_RankingRecords` (ranking) or `g_TimeRecords` (time) and draws the place number, its suffix from the `"ST"/"ND"/"RD"/"TH"` table at `g_MsgOrdinalSt`, the holder's name and the row background. Sole caller of `FormatLapTime` in the image. |
+| `DrawCourseSelectScreen` | 0x8005290C | 849 | Slot 1 of the overlay table `g_MenuScreenDraw`, i.e. the fade/transition overlay of the **COURSE SELECT** screen: scroll accumulator `g_CourseSelectScrollState`, wave/colour offsets, sprite/number draws. |
 | `UpdateCarSelectScreen` | 0x8005568C | 783 | Slot 4 of `g_MenuScreenUpdate`, the **CAR SELECT** hub (race start / customize / car shop / engineer shop / course select); a jump-table switch on `GameMenuBusy` picks the exit — a race, or screens 5 / 11 / 12 / 1. |
-| `DrawCarSpecGraph` | 0x800496F0 | 675 | The car performance bar chart, drawn obliquely: 45°-recession floor lines plus four bars at `x = 0x66 + 12i`, each a front face with a lightened top (+0x40) and darkened right (−0x40) face and a semi-transparent drop shadow, over the four violet colours at `D_80011870`. Bars 0..2 ease towards the car asset's spec bytes +0x0B/0x0C/0x0D, bar 3 towards one of 10/30/50/70/90 selected by the tire grade. func_8005ACA0 calls it every menu frame, but its `step` argument `g_CarSpecGraphStep` only leaves 0 on entry to and exit from CUSTOMIZE, so it is only visible there. **Was described here as a "debug palette/gradient UI renderer".** |
-| `DrawTeamNameEntry` | 0x8004E724 | 585 | The whole **TEAM NAME** widget: the 4×11 grid of 8px glyph cells at `x = 0x56 + 12*col` wiping in as `D_8007FB28` climbs to 25, the cursor cell redrawn with flags 0x5B, the pulsing highlight box (green channel from `rcos(D_8009B28C += 96)`), the 12×24 caret while `g_TeamNameLength < 6`, and the typed `g_TeamNameChars`. Grid cell 10 is a gap, hence the `index >= 11 ? index - 1` glyph fixup. **Was described here as a "HUD/standings renderer".** |
-| `DrawRaceOptionMenu` | 0x8003479C | 396 | The in-race option/pause overlay, drawn by both in-race scene handlers after they clamp the cursor `D_801E414C` against `2 - g_GrandPrixMode` and decrement `g_SceneTimer` to freeze the scene; `cursorRow` steps the 64×11 highlight outline 10 pixels per row. `"  RAGE RACER GE"` is not a title — it is the first 0x14-byte half of one entry in the 4 × 0x28 marquee table at `D_8007DF34` (`"  RAGE RACER GETS YOU GOING!  "` twice, `"   KICK BACK AND CHILL OUT!   "`, `"    SLASH THOSE RECORDS!     "`), selected by `g_SceneTimer & 3`, scrolled by the two accumulators `D_8007DF30`/`D_8007DF32` and clipped to (114, 138, 92, 12). **Was named `GameDrawTitleScreen` in screens.h; that alias is retired.** |
-| `DrawMenuCarView` | 0x8005131C | 396 | The 3D car view behind screens 3, 4, 5, 6, 10, 11, 12. Installs the menu view matrix from `D_80082D6C`, eases `g_MenuViewOffset` / `g_MenuViewAngle` (angle wraps modulo 600000), and on arrival with no load pending flips the two-slot model double buffer `D_8009E87C` and commits `D_8009B378` into `D_8009B374`. Then submits **two** models: the car through the render object at `D_8009E6D4`, and fixed model 14 (the showroom floor) with the OT cursor bumped 0x78. L2/R2 nudge the tilt `g_PlayerSteerAngle` within ±6144; L1/R1 nudge `D_801E8268` within ±64. |
+| `DrawCarSpecGraph` | 0x800496F0 | 675 | The car performance bar chart, drawn obliquely: 45°-recession floor lines plus four bars at `x = 0x66 + 12i`, each a front face with a lightened top (+0x40) and darkened right (−0x40) face and a semi-transparent drop shadow, over the four violet colours at `g_CarSpecGraphColors`. Bars 0..2 ease towards the car asset's spec bytes +0x0B/0x0C/0x0D, bar 3 towards one of 10/30/50/70/90 selected by the tire grade. UpdateMenuMode calls it every menu frame, but its `step` argument `g_CarSpecGraphStep` only leaves 0 on entry to and exit from CUSTOMIZE, so it is only visible there. **Was described here as a "debug palette/gradient UI renderer".** |
+| `DrawTeamNameEntry` | 0x8004E724 | 585 | The whole **TEAM NAME** widget: the 4×11 grid of 8px glyph cells at `x = 0x56 + 12*col` wiping in as `g_TeamNameEntrySlide` climbs to 25, the cursor cell redrawn with flags 0x5B, the pulsing highlight box (green channel from `rcos(g_TeamNameCursorPhase += 96)`), the 12×24 caret while `g_TeamNameLength < 6`, and the typed `g_TeamNameChars`. Grid cell 10 is a gap, hence the `index >= 11 ? index - 1` glyph fixup. **Was described here as a "HUD/standings renderer".** |
+| `DrawRaceOptionMenu` | 0x8003479C | 396 | The in-race option/pause overlay, drawn by both in-race scene handlers after they clamp the cursor `g_RaceOptionCursor` against `2 - g_GrandPrixMode` and decrement `g_SceneTimer` to freeze the scene; `cursorRow` steps the 64×11 highlight outline 10 pixels per row. `"  RAGE RACER GE"` is not a title — it is the first 0x14-byte half of one entry in the 4 × 0x28 marquee table at `g_RaceOptionMarquee` (`"  RAGE RACER GETS YOU GOING!  "` twice, `"   KICK BACK AND CHILL OUT!   "`, `"    SLASH THOSE RECORDS!     "`), selected by `g_SceneTimer & 3`, scrolled by the two accumulators `g_RaceOptionScroll0`/`g_RaceOptionScroll1` and clipped to (114, 138, 92, 12). **Was named `GameDrawTitleScreen` in screens.h; that alias is retired.** |
+| `DrawMenuCarView` | 0x8005131C | 396 | The 3D car view behind screens 3, 4, 5, 6, 10, 11, 12. Installs the menu view matrix from `g_MenuViewScale`, eases `g_MenuViewOffset` / `g_MenuViewAngle` (angle wraps modulo 600000), and on arrival with no load pending flips the two-slot model double buffer `g_CarModelSlot` and commits `g_CarSwapToIndex` into `g_CarSwapFromIndex`. Then submits **two** models: the car through the render object at `g_PlayerCar`, and fixed model 14 (the showroom floor) with the OT cursor bumped 0x78. L2/R2 nudge the tilt `g_PlayerSteerAngle` within ±6144; L1/R1 nudge `g_MenuViewSpin` within ±64. |
 | `DrawCarEngineSpec` | 0x80052158 | 376 | The two engine spec lines, `MAX POWER <n> ps / <n> rpm` at `y = 0xCC - yOffset` and `MAX TORQUE <n>.<n> kgm / <n> rpm` at `0xDA - yOffset`, each number through `sprintf("%d")` with `x` advanced 6 per digit; values are the car asset header fields +0x10/0x12 and +0x14/0x15/0x16. Its third argument is loaded and discarded. Shared by the id 5 / 11 / 12 draw halves. |
-| `DrawStartCountdown` | 0x8003425C | 336 | The race-start signal gantry, live for `105 <= g_SceneTimer < 300` behind a `g_RacePhase < 4` guard. `phase = (t - 90) / 30` selects one of the 32×16 dot-matrix bitmaps `g_CountdownGlyphTable[1..4]` — they read **"3", "2", "1", "GO"** — stamped bit by bit onto 512 TILE prims of stride 0x10, each cell taking one of the four `code \| rgb` words at `D_8007DF1C` (code 0x60 = TILE; red on/off then blue on/off), with the band `7 - t' < row < t' + 8` inverted so each digit wipes open. Phase 0 flashes every cell. Underneath: two 96×24 backings and a 3×2 array of 32×24 start lamps whose column `phase - 1` brightens over 16 frames; `D_8007DF18` then slides the board off at −16 a frame. **Was described here as a "debug colour-grid renderer".** |
-| `SeekEnvironmentScript` | 0x800458CC | 258 | Jumps the environment colour timeline to `time`: wraps modulo `D_8019C774`, walks the 0x30-stride cue list at `D_801E42F4` for the record containing it, backs up two records (wrapping to the tail), publishes that record's nine RGB words into the colour slots, sets the lerp numerator/denominator, applies one frame, enables the script unless `g_GrandPrixClass >= 5`, and programs `SetFarColor(slot 0)` + `SetFogNear(D_8009B24C, 320)`. Two of its callers pass the current position minus 1800 or 3000 frames, i.e. a rewind. **Was described here as writing "packed words into the `D_801E3FBx` framebuffer-head block"** — see the colour-slot layout below. |
+| `DrawStartCountdown` | 0x8003425C | 336 | The race-start signal gantry, live for `105 <= g_SceneTimer < 300` behind a `g_RacePhase < 4` guard. `phase = (t - 90) / 30` selects one of the 32×16 dot-matrix bitmaps `g_CountdownGlyphTable[1..4]` — they read **"3", "2", "1", "GO"** — stamped bit by bit onto 512 TILE prims of stride 0x10, each cell taking one of the four `code \| rgb` words at `g_CountdownCellColors` (code 0x60 = TILE; red on/off then blue on/off), with the band `7 - t' < row < t' + 8` inverted so each digit wipes open. Phase 0 flashes every cell. Underneath: two 96×24 backings and a 3×2 array of 32×24 start lamps whose column `phase - 1` brightens over 16 frames; `g_CountdownBoardOffset` then slides the board off at −16 a frame. **Was described here as a "debug colour-grid renderer".** |
+| `SeekEnvironmentScript` | 0x800458CC | 258 | Jumps the environment colour timeline to `time`: wraps modulo `g_EnvScriptLength`, walks the 0x30-stride cue list at `g_EnvScriptCues` for the record containing it, backs up two records (wrapping to the tail), publishes that record's nine RGB words into the colour slots, sets the lerp numerator/denominator, applies one frame, enables the script unless `g_GrandPrixClass >= 5`, and programs `SetFarColor(slot 0)` + `SetFogNear(g_FogNear, 320)`. Two of its callers pass the current position minus 1800 or 3000 frames, i.e. a rewind. **Was described here as writing "packed words into the `D_801E3FBx` framebuffer-head block"** — see the colour-slot layout below. |
 
 The block the last two share is nine 12-byte colour slots at
 `D_801E3FB6 + 0x0C * k`, each `{ u8 cur[3]; u8 pad; u8 from[3]; u8 pad; u8
 to[3]; u8 pad }`. Slot 0 is the GTE far/fog colour, slots 1..8 the sky gradient.
-func_80045CD4 is the per-frame lerp (fraction `(D_801E4022 << 12) /
-D_801E4024`), which also cross-fades a 16-colour CLUT and `StoreImage`s it to
-VRAM (0xE0, 0x1E6, 16, 1). `D_801E3FB4` is the fog-active flag, `D_8009B24C`
-the fog-near distance and `D_801E4026` the environment id (2 = the heavy-fog
+UpdateEnvironment is the per-frame lerp (fraction `(g_EnvLerpFrame << 12) /
+g_EnvLerpDuration`), which also cross-fades a 16-colour CLUT and `StoreImage`s it to
+VRAM (0xE0, 0x1E6, 16, 1). `g_EnvironmentColors` is the fog-active flag, `g_FogNear`
+the fog-near distance and `g_EnvironmentMode` the environment id (2 = the heavy-fog
 variant).
 
 ### Track & rendering
 | Name | Addr | Words | Purpose |
 |---|---|---:|---|
-| `DrawCar` | 0x8001DFC0 | 445 | Draws one car, from the func_800389F0 loop over the 11 runtime entries (`activeFlag != -1 && field_BC == 1`). Culls on `out[2] >= 0`, then picks a LOD by Manhattan camera distance: < 3328 gives the full body plus three extra prims and a two-pass mirrored sub-part (the pass negates matrix columns 0 and 2 and the model's render offset — the left/right wheels), < 9472 a single low-detail prim, beyond that nothing. Every submission is `*(s32 *)0x1F800084 = colour; func_80028DEC(0x1F800000, primId)` with primId clamped against the object-bank size `D_801E4168`. |
+| `DrawCar` | 0x8001DFC0 | 445 | Draws one car, from the DrawCars loop over the 11 runtime entries (`activeFlag != -1 && field_BC == 1`). Culls on `out[2] >= 0`, then picks a LOD by Manhattan camera distance: < 3328 gives the full body plus three extra prims and a two-pass mirrored sub-part (the pass negates matrix columns 0 and 2 and the model's render offset — the left/right wheels), < 9472 a single low-detail prim, beyond that nothing. Every submission is `*(s32 *)0x1F800084 = colour; SubmitModel(0x1F800000, primId)` with primId clamped against the object-bank size `g_ModelBankCount`. |
 
 ### CD / streaming
 | Name | Addr | Words | Purpose |
 |---|---|---:|---|
-| `StCdInterrupt` | 0x8006D1D0 | 604 | The libds streaming state machine: advances `D_80099418` through states 1..0xA, reads the CD result (error bit 0x04 → state 3), recomputes the ring cursor as `D_8009DF1C = (D_801E6C74 << 5) + D_801E8AAC`, DMAs sector header then body, compares the chunk against `StStrHeader.nFrames` and calls `StFreeRing`. Named as the public entry point rather than an internal because it takes no arguments, because the `CdReadyCallback` the library installs (func_8006CDA0) is a six-instruction stub whose whole body calls it, and because the game calls it directly — func_8001EBC8 does `if (D_8019CA00) { StCdInterrupt(); D_8019CA00 = 0; }`, the documented `StSetMask` use. Its TU already supplies `StClearRing`, `StGetBackloc` and `StSetStream`. |
+| `StCdInterrupt` | 0x8006D1D0 | 604 | The libds streaming state machine: advances `g_StInterruptState` through states 1..0xA, reads the CD result (error bit 0x04 → state 3), recomputes the ring cursor as `g_StActiveHeader = (g_StWriteCursor << 5) + g_StRingBase`, DMAs sector header then body, compares the chunk against `StStrHeader.nFrames` and calls `StFreeRing`. Named as the public entry point rather than an internal because it takes no arguments, because the `CdReadyCallback` the library installs (CdRead2Callback) is a six-instruction stub whose whole body calls it, and because the game calls it directly — UploadFmvSlice does `if (g_StInterruptPending) { StCdInterrupt(); g_StInterruptPending = 0; }`, the documented `StSetMask` use. Its TU already supplies `StClearRing`, `StGetBackloc` and `StSetStream`. |
 
 ### SDK library
 | Name | Addr | Words | Status | Purpose |
 |---|---|---:|---|---|
 | `sprintf` | 0x800632F0 | 535 | [INCLUDE_ASM] | PSY-Q libc `sprintf`, the whole formatter with no `vsprintf` split — all ~30 call sites pass varargs directly and nothing wraps it. Digit tables `"0123456789ABCDEF"` at `D_800131E4` and `"0123456789abcdef"` at `D_800131F8`; callees are the matched `memchr` / `memmove` / `strlen`. |
-| `TransposeMatrix` | 0x80069CC8 | 46 | matched C | libgte `TransposeMatrix(m0, m1)`: transposes only the 3×3 rotation part and returns `m1`. Sits next to `RotMatrix` (func_80069D18) and all nine callers are inside func_80043BCC. Body is decompiled with register pinning; the file also carries func_80069D18 as raw asm. |
-| `SsSeqApplyDataEntry` | 0x8007010C | 360 | [INCLUDE_ASM] | Named in section 17d. libsnd internal, so the name is descriptive rather than a recovered Sony symbol. Behaviourally it is the MIDI **Control Change #6 (Data Entry MSB)** handler: func_8006F1E0 routes status 0xB0 to func_8006F5F4, whose `case 6:` is this. It applies the pending RPN/NRPN to the channel's VAB program by rewriting the `VagAtr` of every tone — `SsUtGetProgAtr` for the tone count, then per tone `SsUtGetVagAtr` → mutate → `SsUtSetVagAtr` — with the field chosen by `SeqStruct + 0x13`: 0 → +0x0C/+0x0D (`pbmin`/`pbmax`, i.e. RPN 0 pitch-bend sensitivity), 1 → +0x05 (`shift`), 2 → +0x04 (`center`), all gated on `play_mode == 0`. **Was described here as the "libsnd sequence tick/step"** — that is `SsSeqCalledTbyT` at 0x800731CC. |
-| **GTE geometry/command engine** | 0x80027FF4–0x8002A2CC | ~2.6k | [proteza] | Hand-written scratchpad-`0x1F800000` GTE dispatch engine: custom calling convention (state in t0/t6-t9/a2), multiple mid-routine entry points, heavy COP2. 25 funcs incl. func_80027FF4 (75), func_80028120 (469), func_80028874 (248), func_800298B0 (360), func_80029FD8 (144), func_8002A2CC (249). |
-| **libgte matrix routines** | 0x80069110–0x800696C8 | — | [proteza] | Hand-written libgte matrix multiply/transpose/apply (narrow unsigned-multiply fixed-point idioms): func_80069110 (73), func_80069458 (68), func_80069568 (68), func_80069728 (76), func_80069CC8 (3×3 s16 matrix transpose). Siblings of matched func_80069D18 (RotMatrix). |
-| func_800689A8 | 0x800689A8 | 33 | [proteza] | GTE-LZC fixed-point square-root helper. |
-| func_80064588 | 0x80064588 | 217 | [proteza] | Hand-written MDEC/DCT bitstream-decoder inner loop (COP0 status read/modify/write). |
+| `TransposeMatrix` | 0x80069CC8 | 46 | matched C | libgte `TransposeMatrix(m0, m1)`: transposes only the 3×3 rotation part and returns `m1`. Sits next to `RotMatrix` (func_80069D18) and all nine callers are inside UpdateCamera. Body is decompiled with register pinning; the file also carries func_80069D18 as raw asm. |
+| `SsSeqApplyDataEntry` | 0x8007010C | 360 | [INCLUDE_ASM] | Named in section 17d. libsnd internal, so the name is descriptive rather than a recovered Sony symbol. Behaviourally it is the MIDI **Control Change #6 (Data Entry MSB)** handler: SsSeqDispatchMidiEvent routes status 0xB0 to SsSeqDispatchControlChange, whose `case 6:` is this. It applies the pending RPN/NRPN to the channel's VAB program by rewriting the `VagAtr` of every tone — `SsUtGetProgAtr` for the tone count, then per tone `SsUtGetVagAtr` → mutate → `SsUtSetVagAtr` — with the field chosen by `SeqStruct + 0x13`: 0 → +0x0C/+0x0D (`pbmin`/`pbmax`, i.e. RPN 0 pitch-bend sensitivity), 1 → +0x05 (`shift`), 2 → +0x04 (`center`), all gated on `play_mode == 0`. **Was described here as the "libsnd sequence tick/step"** — that is `SsSeqCalledTbyT` at 0x800731CC. |
+| **GTE geometry/command engine** | 0x80027FF4–0x8002A2CC | ~2.6k | [proteza] | Hand-written scratchpad-`0x1F800000` GTE dispatch engine: custom calling convention (state in t0/t6-t9/a2), multiple mid-routine entry points, heavy COP2. 25 funcs incl. SubmitTerrainCells (75), SubmitTerrainCellFaces (469), EmitSubdividedTerrainQuad (248), EmitCourseSubdividedFT4Fog (360), EmitCoursePolyF4Fog (144), SubmitCourseSubdividedFaces (249). |
+| **libgte matrix routines** | 0x80069110–0x800696C8 | — | [proteza] | Hand-written libgte matrix multiply/transpose/apply (narrow unsigned-multiply fixed-point idioms): ScaleMatrixL (73), MulMatrix (68), MulMatrix2 (68), ScaleMatrix (76), TransposeMatrix (3×3 s16 matrix transpose). Siblings of matched func_80069D18 (RotMatrix). |
+| SquareRoot0 | 0x800689A8 | 33 | [proteza] | GTE-LZC fixed-point square-root helper. |
+| MdecUnpackStatus | 0x80064588 | 217 | [proteza] | Hand-written MDEC/DCT bitstream-decoder inner loop (COP0 status read/modify/write). |
 | func_80063220 | 0x80063220 | 4 | [proteza] | PSY-Q kernel `ExitCriticalSection` syscall trampoline. |
 
 > The full `HANDWRITTEN_ASM` set is **47** functions (see PROGRESS.md /
@@ -315,7 +301,7 @@ variant).
 | Struct | Header | Size | Purpose |
 |---|---|---:|---|
 | GameCarEntry | car.h | 8 | Per-car static config: model variant, shape/texture index, enabled flag. |
-| GameCarRuntime | car.h | 0x19C | Per-car runtime physics/AI state. 11-entry array at `D_801F1854`. |
+| GameCarRuntime | car.h | 0x19C | Per-car runtime physics/AI state. 11-entry array at `g_Cars`. |
 | GameCarRuntimeProgressWindow | car.h | 0x19C | Alternate 0x19C-stride window (field_6C / activeFlag) onto the car array. |
 | GameCarDrive | car.h | 0xA8 | Drivetrain / input block at `car->field_BC`: pedals, gear, shift and launch state. |
 | GameCarAiBlock | car.h | 0xE0 | A second, halfword-wide view of the same block used by the traffic-avoidance / grid-seed code (see 3b). |
@@ -329,15 +315,15 @@ variant).
 | GameRenderSourcePoint | render.h | ~0xB0 | Sparse source-vertex record (u16 windows at 0/4/8/20/24/28…). |
 | GameRenderSinglePoint | render.h | 0x1C | Single transformed point (u16 x8 + s32/u32 + u16). |
 | GameRenderPairPoint | render.h | 0x30 | Point pair (first_* / second_* halfwords + two u32). |
-| MusicChannel | sound.h | 0x18 | Music/mode channel (left/right/mode/volLeft/volRight). Array at `D_801E6D00[2]`. |
-| EffectVoice | sound.h | 0x14 | Effect voice (note/tone/state/pitch/volume). Array at `D_801E6D30[4]` (HW voices 10..13). |
+| MusicChannel | sound.h | 0x18 | Music/mode channel (left/right/mode/volLeft/volRight). Array at `g_MusicChannels[2]`. |
+| EffectVoice | sound.h | 0x14 | Effect voice (note/tone/state/pitch/volume). Array at `g_EffectVoices[4]` (HW voices 10..13). |
 | GameScoreRecord | menu.h | 4 | Menu score record: value + count. |
 | GameSaveHeaderRow | memcard.h | 0x80 | Memory-card save-file header row: name, save counter, checksum. |
 | GameSaveBlock | memcard.h | 0x1000 | The whole memory-card payload (documentation only, see 3b). |
 | GameImageBlock | asset.h | var | Self-describing VRAM upload record: size + rect + pixels. |
-| GameSpriteDesc | render.h | 0x14 | Pre-baked SPRT description at `D_8007DAE0`. |
-| GameShuttleScenery | track.h | 0x34 | Shuttle scenery prop state, `D_801E4FB8[2]`. |
-| GameTrackPoint | track.h | 0x18 | Track centerline point: x/z/y, angle, segmentLength. Array at `D_8009E688`. |
+| GameSpriteDesc | render.h | 0x14 | Pre-baked SPRT description at `g_TachoNeedleSprite`. |
+| GameShuttleScenery | track.h | 0x34 | Shuttle scenery prop state, `g_ShuttleScenery[2]`. |
+| GameTrackPoint | track.h | 0x18 | Track centerline point: x/z/y, angle, segmentLength. Array at `g_TrackPoints`. |
 | WheelModeSeed | wheel_mode.h | 0xC | WheelMode wheel-line seed: origin + step. |
 | WheelModeWheel | wheel_mode.h | 0x38 | Wheel prop state: hit state, position, rotation, velocity and magnitude. |
 | GameRaceProgress | race.h | 0x14 | Race state/lap/progression/elapsedTime. |
@@ -373,7 +359,7 @@ variant).
 | DrawPacket | gpu.h | 0xC | GPU draw primitive (code + two packed coords). |
 | GpuCallbacks | gpu.h | ~0x40 | GPU driver function-pointer table (send/submit/putDispEnv/clearImage/resetGraph…). |
 | KernelCallback | kernel.h | 4 | `void(*)(void)` callback typedef. |
-| SeqStruct / SequenceState | snd.h | 0xAC | libsnd per-sequence channel state (read/loop pos, panpot/programs/vol[16], tempo, flags). Table at `D_801E79CC`. |
+| SeqStruct / SequenceState | snd.h | 0xAC | libsnd per-sequence channel state (read/loop pos, panpot/programs/vol[16], tempo, flags). Table at `g_SndSeqTable`. |
 | VabHdr | snd.h | 0x20 | VAB header (form/ver/id/fsize, program/tone/vag counts, master vol/pan). |
 | ProgAtr | snd.h | 0x10 | VAB program attributes. |
 | VagAtr | snd.h | 0x20 | VAB tone/VAG attributes (adsr, pan, pitch-bend range…). |
@@ -388,11 +374,11 @@ variant).
 ### Seed-only structs (were not in headers before this pass)
 | Struct | Size | Layout | Where used |
 |---|---:|---|---|
-| S22 | 0x10 | `s8 name[8]` (a.k.a. `pad[8]`); `s32 v8`; `s16 vC`; `s16 vE` | Ranking / time high-score record row. Tables `D_801E7744[][4][5]` (ranking) and `D_8019CB78[][4][5]` (time). Referenced by matched func_80021DB8 and by `DrawRankingTable`. |
-| TrackRenderTable | header 0x0C, model stride 0x08 | `s32 textureSectionLo`; `s32 textureSectionHi`; `s32 environmentScriptOffset`; `CarModelRenderParams models[]` | `D_8019C9A8` points to sub-block 0 of the track `.2ND` pack. The first three words are table-wide settings; the trailing records contain the per-model mirrored-part offset and Y bias used by `DrawCar`. |
-| CarModelRenderParams | 0x08 | `s16 axis0`; `u16 axis1`; `u16 axis2`; `s16 horizon` | Selected with `D_8007D3AC[g_CourseIndex][obj->field_AE]`. |
+| S22 | 0x10 | `s8 name[8]` (a.k.a. `pad[8]`); `s32 v8`; `s16 vC`; `s16 vE` | Ranking / time high-score record row. Tables `g_RankingRecords[][4][5]` (ranking) and `g_TimeRecords[][4][5]` (time). Referenced by matched DrawRankingPanel and by `DrawRankingTable`. |
+| TrackRenderTable | header 0x0C, model stride 0x08 | `s32 textureSectionLo`; `s32 textureSectionHi`; `s32 environmentScriptOffset`; `CarModelRenderParams models[]` | `g_TrackRenderTable` points to sub-block 0 of the track `.2ND` pack. The first three words are table-wide settings; the trailing records contain the per-model mirrored-part offset and Y bias used by `DrawCar`. |
+| CarModelRenderParams | 0x08 | `s16 axis0`; `u16 axis1`; `u16 axis2`; `s16 horizon` | Selected with `g_CarModelByCourse[g_CourseIndex][obj->field_AE]`. |
 | SoundScale | 0x0C | `s32 scale`; `s16 values[3]` | Volume-scale table at `D_801E6CA4`. Referenced by matched func_8005D414 and seed func_8005D050 (which aliases it via `asm("D_801E6CA4")` for a `.values` CSE). |
-| StStrHeader | 0x20 | `u16 state`; `u16 mode`; `u16 frame`; `u16 nSectors`; `u16 nFrames`; `u8 pad0A[0x12]`; `CdlLOC loc`@0x1C | CD stream ring header. Ring pointer `D_8009DF1C`, ring base `D_801E8AAC`. Referenced by seed func_8006D1D0 (`.state` read `lhu`). |
+| StStrHeader | 0x20 | `u16 state`; `u16 mode`; `u16 frame`; `u16 nSectors`; `u16 nFrames`; `u8 pad0A[0x12]`; `CdlLOC loc`@0x1C | CD stream ring header. Ring pointer `g_StActiveHeader`, ring base `g_StRingBase`. Referenced by seed StCdInterrupt (`.state` read `lhu`). |
 
 Landing status into headers is recorded in the change note at the end of this file.
 
@@ -405,16 +391,16 @@ Landing status into headers is recorded in the change note at the end of this fi
 | 0x801F1854 | `g_Cars` (`D_801F1854`) | `GameCarRuntime[11]`, stride 0x19C. `car[0]`=0x801F1854, `car[1]`=`D_801F19F0`, … (see car.h). Individual *fields* also have split symbols (`D_801F18BC` = `g_Cars[0].field_68`, `D_801F18C4` = `.trackProgress`, `D_801F198C/8E` = `.field_138/13A`), which is why some walkers still use them. |
 | 0x801E40BC | `g_RankedCars` (`D_801E40BC`) | `GameCarRuntime *[4]`, cars sorted by race progress, leader first (car.h). |
 | 0x801E4FB8 | `g_ShuttleScenery` (`D_801E4FB8`) | `GameShuttleScenery[2]`; instance 1's fields also split as `D_801E4FEC..D_801E5014` (track.h). |
-| 0x801E4FAC | `g_RaceProgress` (`D_801E4FAC`) | `GameRaceProgress *` into one of three save slots (`&D_801E4094`, `&D_801E6E7C`, `&D_8019C980`); see race.h. |
-| 0x801E6D00 | `D_801E6D00` | Sound work area: `MusicChannel[2]`@6D00, `EffectVoice[4]`@6D30, scalar control block (reverb depth / vol scale / flags)@6D80. Contiguous through 0x801E6DA8 (see sound.h). |
-| 0x801E6CA4 | `D_801E6CA4` | `SoundScale` volume-scale table (`.scale` + `.values[3]`). |
-| 0x801E79CC | `D_801E79CC` | libsnd `SeqStruct[]` sequence-state table, stride 0xAC (see snd.h / sequence.h). |
-| 0x801E7744 | `D_801E7744` | `S22[][4][5]` ranking record table. |
-| 0x8019CB78 | `D_8019CB78` | `S22[][4][5]` time record table. |
-| 0x8009B200 | (block) | Menu / UI state block (~0x550 B), accessed field-by-field: cursor `D_8009B2F4`, busy `D_8009B308`, cursor-anim `D_8009B380`, load phase `D_8009B740`, memcard sub-state `D_8009B71C…`, scroll counters `D_8009B270[4]` / `D_8009B2C0`, car index `D_8009B374` (see menu.h). |
-| 0x8009DF1C | `D_8009DF1C` | Active `StStrHeader *` for CD streaming; points into the ring based at `D_801E8AAC` (`= (D_801E6C74<<5)+D_801E8AAC`). Ring indices `D_801E6C74`/`D_801E6C84`. |
+| 0x801E4FAC | `g_RaceProgress` (`D_801E4FAC`) | `GameRaceProgress *` into one of three save slots (`&g_GrandPrixSave`, `&g_ExtraGrandPrixSave`, `&g_TimeAttackSave`); see race.h. |
+| 0x801E6D00 | `g_MusicChannels` | Sound work area: `MusicChannel[2]`@6D00, `EffectVoice[4]`@6D30, scalar control block (reverb depth / vol scale / flags)@6D80. Contiguous through 0x801E6DA8 (see sound.h). |
+| 0x801E6CA4 | `g_SoundScale` | `SoundScale` volume-scale table (`.scale` + `.values[3]`). |
+| 0x801E79CC | `g_SndSeqTable` | libsnd `SeqStruct[]` sequence-state table, stride 0xAC (see snd.h / sequence.h). |
+| 0x801E7744 | `g_RankingRecords` | `S22[][4][5]` ranking record table. |
+| 0x8019CB78 | `g_TimeRecords` | `S22[][4][5]` time record table. |
+| 0x8009B200 | (block) | Menu / UI state block (~0x550 B), accessed field-by-field: cursor `GameMenuCursor`, busy `GameMenuBusy`, cursor-anim `GameMenuCursorAnim`, load phase `GameMenuLoadPhase`, memcard sub-state `g_McMenuState…`, scroll counters `g_CarSpecBars[4]` / `g_CourseSelectScrollState`, car index `g_CarSwapFromIndex` (see menu.h). |
+| 0x8009DF1C | `g_StActiveHeader` | Active `StStrHeader *` for CD streaming; points into the ring based at `g_StRingBase` (`= (g_StWriteCursor<<5)+g_StRingBase`). Ring indices `g_StWriteCursor`/`g_StReadCursor`. |
 | 0x8009DF20 | (block) | Sound voice work buffer: voice*0x10 block at base + voice*0x34 block at 0x8009E0B8; per-voice status bytes `g_SndVoiceFlags` @ 0x8009E0A0 (see audio.h). |
-| 0x8019C9A8 | `D_8019C9A8` | A pointer to `TrackRenderTable`, installed by `SetTrackCameraTable` from sub-block 0 of the track `.2ND` pack. |
+| 0x8019C9A8 | `g_TrackRenderTable` | A pointer to `TrackRenderTable`, installed by `SetTrackCameraTable` from sub-block 0 of the track `.2ND` pack. |
 | 0x1F800000 | (scratchpad) | Render primitive scratch: `*(void**)0x1F800004` = OT/prim base; prims packed at 0x1F800000 (cursor `s2 += 0x28`). GTE engine state at 0x1F800068 / 0x1F80011C etc. |
 | 0x8007C704 | `g_AssetRequestType` (`D_8007C704`) | Active asset pipeline selector, `AssetRequestType` (asset.h). |
 | 0x8019CB14 | `g_GameMode` (`D_8019CB14`) | Current game mode; indexes `g_GameModeHandlers` (`D_8007D67C`). |
@@ -428,7 +414,7 @@ All of these keep their original emitted symbol via
 | Address | Name | Header | What it is |
 |---|---|---|---|
 | 0x8009E6A4 | `g_GrandPrixClass` | race.h | 0-based Grand Prix class; `CLASS%d` = +1. Also the track tier: asset index = `0x57 + (course << 1) + (class << 3)`. OVAL is gated to class >= 2 (i.e. CLASS 3). |
-| 0x801E428C | `g_CourseIndex` | race.h | Low 2 bits = course (0 BIG, 1 MID, 2 HI, 3 OVAL). Bits 2+ transiently carry `g_GrandPrixSeries` between func_80050C18 and func_80053730. |
+| 0x801E428C | `g_CourseIndex` | race.h | Low 2 bits = course (0 BIG, 1 MID, 2 HI, 3 OVAL). Bits 2+ transiently carry `g_GrandPrixSeries` between InitMenuMode and UpdateCourseSelectScreen. |
 | 0x8019CABC | `g_GrandPrixSeries` | race.h | 0 = first series (CALME..DIABLE, 6 classes), non-zero = advanced series (AISANCE..RAGE, 5 classes). Outer index of the record tables. |
 | 0x8007D3D8 | `g_GrandPrixNames` | race.h | `[0..5]` first-series class names, `[6..10]` advanced-series names, `[11..13]` course names (MYTHICAL COAST / OVER PASS CITY / LAKESIDE GATE). |
 | 0x8009EC90 | `g_GrandPrixRound` | race.h | Round within the class; `"R O U N D %d"` / `"ROUND%d IN"`. |
@@ -438,7 +424,7 @@ All of these keep their original emitted symbol via
 | 0x801F17A8 | `g_AssetBlockPtr` | asset.h | Asset sub-block currently being installed. |
 | 0x8009E688 | `g_TrackPoints` | track.h | Track centreline points of the loaded course. |
 | 0x8009E6A8 | `g_TrackPointCount` | track.h | Number of valid `g_TrackPoints` entries; every walker wraps modulo it. |
-| 0x8019C7C8 | `g_CarTable` | car.h | Active `GameCarEntry` table; repointed by func_8001B5DC. |
+| 0x8019C7C8 | `g_CarTable` | car.h | Active `GameCarEntry` table; repointed by UpdateMainMenuInput. |
 | 0x801E42E4 | `g_SceneId` | state.h | Identity of the running scene; queried, never dispatched. |
 | 0x801E40B8 | `g_SceneTimer` | state.h | Per-scene frame counter, reset with every `g_SceneId` write. |
 | 0x8009E694 | `g_AnimTimer` | state.h | Free-running animation phase counter (sine/blink/modulo effects). |
@@ -455,20 +441,20 @@ Second naming pass (race / car / menu / CD state, all still byte-neutral):
 
 | Address | Name | Header | What it is |
 |---|---|---|---|
-| 0x801E4DAC | `g_GrandPrixMode` | race.h | 1 = Grand Prix (championship), 0 = Time Attack. Set from `g_TitleMenuSelection` by func_8001B884; picks the pre-race panel (ROUND + prize money vs best-lap/best-total), the innermost index of the record tables, and the in-race option count (`2 - mode`). |
-| 0x801E408C | `g_RaceSeries` | race.h | In-race copy of `g_GrandPrixSeries`, latched by func_80038844 when the grid is built. Outer index of the per-series tables **and** the reverse-lap-direction flag, because the advanced series runs the courses backwards (mirrored progress `g_TrackLength - pos`, look-ahead instead of look-behind). Corrects the older "lap-direction flag" comments. |
+| 0x801E4DAC | `g_GrandPrixMode` | race.h | 1 = Grand Prix (championship), 0 = Time Attack. Set from `g_TitleMenuSelection` by UpdateMainMenuExit; picks the pre-race panel (ROUND + prize money vs best-lap/best-total), the innermost index of the record tables, and the in-race option count (`2 - mode`). |
+| 0x801E408C | `g_RaceSeries` | race.h | In-race copy of `g_GrandPrixSeries`, latched by BuildStartingGrid when the grid is built. Outer index of the per-series tables **and** the reverse-lap-direction flag, because the advanced series runs the courses backwards (mirrored progress `g_TrackLength - pos`, look-ahead instead of look-behind). Corrects the older "lap-direction flag" comments. |
 | 0x801E6E74 | `g_RacePhase` | race.h | Race phase: 0 pre-start (physics frozen), 1 countdown, 2 racing, 4/5 finished, 7 goal/retire, 8 aborted. |
 | 0x801E4034 | `g_SeriesSelection` | race.h | Series/save-file the title menu picked (0 first, 1 advanced); `InitMenuMode` copies it into `g_GrandPrixSeries`. |
-| 0x8019CAC0 | `g_AdvancedSeriesUnlocked` | race.h | Set by func_800206B8 after the last class of the first series; gates title-menu entry 1 and widens func_80053688's course limit from 2-3 to 6-7. Saved at save+0x4E. |
+| 0x8019CAC0 | `g_AdvancedSeriesUnlocked` | race.h | Set by DrawPrizeMoneyPanel after the last class of the first series; gates title-menu entry 1 and widens CanSelectNextCourse's course limit from 2-3 to 6-7. Saved at save+0x4E. |
 | 0x801E772C | `g_MaxClassReached[2]` | race.h | Highest class reached per series/save file (`[1]` is the old `g_MaxClassReachedAdvanced`). Unlocks courses and bounds the attract-demo class roll. Saved at save+0x50. |
-| 0x8019CACC | `g_MirrorMode` | race.h | Mirror mode, armed by the held `0x80C` pad combination as the race scene starts. Swaps the two steering masks and negates body roll (func_8002CD4C), swaps the stereo pan arguments (func_80040ADC / func_8004087C) and selects the mirrored sound cue (func_8002DEFC). |
-| 0x801E40D8 | `g_TrackLength` | track.h | Total lap distance: func_8002A6B0 sums every `segmentLength` into it. |
-| 0x801E4150 | `g_TrackEventData` | track.h | Base of the course's event/marker block, installed by func_80034E04 (which logs `"event ok"`). `*(s32 *)` is the walk start index; func_80038FF0 reads 8-entry 0x40-byte marker rows at `+ g_RaceSeries * 576 + 0x474`. |
+| 0x8019CACC | `g_MirrorMode` | race.h | Mirror mode, armed by the held `0x80C` pad combination as the race scene starts. Swaps the two steering masks and negates body roll (UpdateCarBodyRoll), swaps the stereo pan arguments (UpdatePointAmbience / UpdateTrackEventSound) and selects the mirrored sound cue (UpdatePlayerCar). |
+| 0x801E40D8 | `g_TrackLength` | track.h | Total lap distance: InstallTrackPoints sums every `segmentLength` into it. |
+| 0x801E4150 | `g_TrackEventData` | track.h | Base of the course's event/marker block, installed by InstallTrackEventData (which logs `"event ok"`). `*(s32 *)` is the walk start index; UpdateCarBodyKick reads 8-entry 0x40-byte marker rows at `+ g_RaceSeries * 576 + 0x474`. |
 | 0x801E40D4 | `g_PlayerCarIndex` | car.h | Index into `g_CarTable` of the car the player drives; selects the model/texture pack to install. |
 | 0x801E4B88 | `g_CarListCursor` | car.h | Cursor of the car list being browsed in the shop; buying sets `enabled` then copies it into `g_PlayerCarIndex`. |
-| 0x801E42D8 | `g_CarSpec` | car.h | The loaded car's spec block (`func_80034DF4` is just `g_CarSpec = arg0;`), now typed as `GameCarSpec *`: rev limit / top gear / redline / steer response, the per-gear ratio and shift-point tables, and the tachometer geometry. |
+| 0x801E42D8 | `g_CarSpec` | car.h | The loaded car's spec block (`SetCarSpec` is just `g_CarSpec = arg0;`), now typed as `GameCarSpec *`: rev limit / top gear / redline / steer response, the per-gear ratio and shift-point tables, and the tachometer geometry. |
 | 0x8019C9F8 | `g_MenuScreen` | menu.h | Menu-mode screen id; see section 3a for the id -> screen map. |
-| 0x80082EB8 | `g_MenuScreenUpdate[]` | menu.h | The per-screen state-machine table `func_8005ACA0` dispatches with `g_MenuScreen`. |
+| 0x80082EB8 | `g_MenuScreenUpdate[]` | menu.h | The per-screen state-machine table `UpdateMenuMode` dispatches with `g_MenuScreen`. |
 | 0x80082EF0 | `g_MenuScreenDraw[]` | menu.h | The parallel fade/overlay table, dispatched with `g_MenuHandlerIndex` / `g_MenuHandlerIndex2`. |
 | 0x8009B344 | `g_MenuHandlerIndex2` | menu.h | Second slot into `g_MenuScreenDraw`, run with `-10`; result kept in `g_MenuOutgoingScreenProgress`. |
 | 0x801E4184 | `g_TitleMenuSelection` | menu.h | Title-menu cursor 0..4 (two Grand Prix files, Time Attack, attract demo, options); entry 1 is skipped until `g_AdvancedSeriesUnlocked`. |
@@ -477,8 +463,8 @@ Second naming pass (race / car / menu / CD state, all still byte-neutral):
 | 0x8009B358 / 0x8009B35C | `g_MenuViewOffset` / `…Target` | menu.h | The second eased current/target pair, a translation component of the same view. |
 | 0x8007F45C / 0x8007F460 | `g_TeamNameLength` / `g_TeamNameChars[]` | menu.h | Renamed from `GameMenuStackDepth` / `GameMenuStack`: the team-name entry buffer written by screen 9, not a screen stack. |
 | 0x8007C700 | `g_CdLoadPhase` | asset.h | `LoadAsset`'s own CD state machine, 0..6 (seek / read / wait / `"read:%d"` / `"File read error:%s"`). |
-| 0x801E6834 | `g_AssetCdEntries[]` | asset.h | Disc location + size of each of the 135 assets, read from the `\RAGE.BIN;1` index by func_80017E8C. |
-| 0x8007C6A8 | `g_StreamCdEntries[]` | asset.h | Same for the 11 `\RAGE.STR;1` streams; func_80019B3C picks `1 + class` / `5 + class`. |
+| 0x801E6834 | `g_AssetCdEntries[]` | asset.h | Disc location + size of each of the 135 assets, read from the `\RAGE.BIN;1` index by LoadDiscArchiveIndex. |
+| 0x8007C6A8 | `g_StreamCdEntries[]` | asset.h | Same for the 11 `\RAGE.STR;1` streams; BeginClassFmv picks `1 + class` / `5 + class`. |
 | 0x8009F0B8 | `g_LoadBuffer[]` | asset.h | Boot CD scratch buffer: the RAGE.BIN index first, then asset 0. |
 | 0x801E6CA8 | `g_VabIds[]` | audio.h | libsnd VAB ids of the loaded banks; every key-on passes `g_VabIds[slot]`. |
 
@@ -501,7 +487,7 @@ left on a raw `D_` symbol for a name that exists.
 
 #### Deliberately still unnamed
 
-> **SUPERSEDED as a list.** Every symbol below except `D_801E42F8` has since been
+> **SUPERSEDED as a list.** Every symbol below except `g_SndVoiceCount` has since been
 > named — sections 12b, 18b and 19 took them, and the *reasoning* here (what was
 > known, and why it was not enough at the time) is what survives. Current names:
 > `D_8019CB0C` → `g_MenuAltLayout`, `D_8009B338` → `g_MenuAltLayoutSetting`,
@@ -514,43 +500,43 @@ left on a raw `D_` symbol for a name that exists.
 High-reach globals whose *meaning* was not settled when this was written, with
 what was actually known — naming these would have been a guess:
 
-- **`D_8019CB0C` (21 files) / `D_8009B338`** — a menu layout selector. When set,
+- **`g_MenuAltLayout` (21 files) / `g_MenuAltLayoutSetting`** — a menu layout selector. When set,
   x coordinates shift left (0xA8→0x69, 0xC0→0x92, `xBase -= 0x2C`), a sprite pair
-  widens (`halfWidth` 0x58 instead of 1), `func_80051D6C`'s offset bias becomes 64
-  instead of 40, one panel (func_8004F650) stops drawing entirely, and the timed
+  widens (`halfWidth` 0x58 instead of 1), `DrawTeamNameCharModel`'s offset bias becomes 64
+  instead of 40, one panel (DrawCarShopPricePanel) stops drawing entirely, and the timed
   draw script skips element types 9/19/29/39 while keeping 0/10/20/30. Each screen
-  either zeroes it (ids 2, 7, 8) or copies `D_8009B338` into it. **`D_8009B338` is
+  either zeroes it (ids 2, 7, 8) or copies `g_MenuAltLayoutSetting` into it. **`g_MenuAltLayoutSetting` is
   written `0` and nothing else** — verified by scanning every `lui`+lo pair in the
   retail image, not just the decompiled C — so the alternate layout is dead code in
   the shipped build and there is no way to observe which layout it is.
-- **`D_801E4030` (12 files)** — `func_800455EC` sets it to `sceneMode == 4`, where
-  `sceneMode` (`D_801E4026`) also indexes a 48-byte-stride colour table. It selects
-  object flag bit 2 instead of bit 1 in `func_8004123C` and writes `0x10000`
+- **`g_IsEnvironmentMode4` (12 files)** — `LoadEnvironmentCue` sets it to `sceneMode == 4`, where
+  `sceneMode` (`g_EnvironmentMode`) also indexes a 48-byte-stride colour table. It selects
+  object flag bit 2 instead of bit 1 in `DrawCourseObjects` and writes `0x10000`
   instead of `0` to the scratchpad render word `0x1F800084`. Consistent with a
   night/alternate-lighting variant but not proven.
-- ~~**`D_8019C768` (12 files)** — written `0x80` or `0x180` on entry to almost
+- ~~**`g_FrameSyncThreshold` (12 files)** — written `0x80` or `0x180` on entry to almost
   every scene; the only reader in the whole image is
   `AdvanceSaveHeaderCounter`, which advances the play-time counter by 1 when
   it is `0x80` and by 2 otherwise. Not enough to say what the number *is*.~~
   **DISPROVEN.** It is `g_FrameSyncThreshold`, the per-frame pacing deadline —
   see 12d for the evidence and why three passes in a row got it wrong.
-- **`D_801E6F2C` (13 files)** — a 0x200-word buffer that nine `func_8004Bxxx`
-  helpers scroll by 8 words at a time and that `StoreImage`/`func_80065B24` move
-  to and from the VRAM rect `D_8007BEE4`; also written to the memory card. Either a
+- **`g_TeamLogoCanvas` (13 files)** — a 0x200-word buffer that nine `func_8004Bxxx`
+  helpers scroll by 8 words at a time and that `StoreImage`/`LoadImage` move
+  to and from the VRAM rect `g_TeamLogoRect`; also written to the memory card. Either a
   scrolling text/log buffer or a saved VRAM tile, undecided.
-- **`D_8009E6D4` (10 files)** — a small transform struct (`func_8005194C` writes
-  `D_8009E6D4 = 23 - pos` and `D_8009E6DC = -20`) that is also passed by address to
+- **`g_PlayerCar` (10 files)** — a small transform struct (`DrawMenuCourseView` writes
+  `g_PlayerCar = 23 - pos` and `D_8009E6DC = -20`) that is also passed by address to
   the car/physics/render calls. Declared three incompatible ways.
-- **`D_8009E67C` (9 files)** — per-save-file course-progress record, repointed
-  like `g_CarTable` (`&D_801E42EC` / `&D_8009E874`); bytes [0..3] are per-course
+- **`g_CourseProgress` (9 files)** — per-save-file course-progress record, repointed
+  like `g_CarTable` (`&g_GrandPrixCourseProgress` / `&g_ExtraGrandPrixCourseProgress`); bytes [0..3] are per-course
   flags, +4 and +6 are s16 fields whose meaning is unclear.
-- ~~**SDK data** — `D_800941E0`/`E4`/`EA`, `D_800942BC` (libgpu), `D_801E79CC`
-  (libsnd `SeqStruct[]`), `D_8009AB7C`, `D_801E416C`, `D_801E42F8`, and everything
+- ~~**SDK data** — `g_GpuFuncs`/`E4`/`EA`, `g_GpuGp1` (libgpu), `g_SndSeqTable`
+  (libsnd `SeqStruct[]`), `g_SpuRegBase`, `g_SndCurrentToneTable`, `g_SndVoiceCount`, and everything
   at or above 0x80063200 need matching against Sony sources, not invented
   names.~~ **SUPERSEDED by section 23**, which named the library globals from
   external ground truth (the hardware map in `6BE64.data.s`, the psyq function
   names the files already carry, and the rodata trace strings) rather than from
-  Sony sources. All of these are named now except `D_801E42F8`:
+  Sony sources. All of these are named now except `g_SndVoiceCount`:
   `D_800941E0` → `g_GpuFuncs`, `D_800942BC` → `g_GpuGp1`,
   `D_801E79CC` → `g_SndSeqTable`, `D_8009AB7C` → `g_SpuRegBase`,
   `D_801E416C` → `g_SndCurrentToneTable`. `g_SndKeyOnHigh` is referenced *only* from
@@ -561,7 +547,7 @@ what was actually known — naming these would have been a guess:
 ## 3a. The menu-mode screen table (identified by emulation)
 
 Everything the front end draws while `g_GameMode == 3` (i.e. after GRAND PRIX or
-TIME ATTACK is chosen) is one of fourteen screens. `func_8005ACA0` dispatches
+TIME ATTACK is chosen) is one of fourteen screens. `UpdateMenuMode` dispatches
 them through **two parallel tables indexed by the same screen id in
 `g_MenuScreen`** (`func_8005ACA0` is `UpdateMenuMode`):
 
@@ -572,7 +558,7 @@ g_MenuScreenDraw[g_MenuHandlerIndex](0x14)  /* fade/transition overlay -> GameDr
 
 Each `GameDraw...Screen` owns one accumulator in `0x8009B2C4..0x8009B2EC`,
 clamped to `[0, 0x1FC]`; `InitMenuMode` (func_80050C18) resets all fourteen
-by calling them with 0. Slots 0/3/13 point at the no-op `func_8005AC98`.
+by calling them with 0. Slots 0/3/13 point at the no-op `ShopScreenNoOp`.
 
 Identified by booting the retail PAL disc on an instrumented psx-ruby, sampling
 `g_MenuScreen` once per vblank and screenshotting every transition, so each row is
@@ -584,7 +570,7 @@ durable fact and the C spellings follow from them.
 | id | `GameUpdate…Screen` | `GameDraw…Screen` | accumulator | on-screen title / rows |
 |---:|---|---|---|---|
 | 0 | `EnterCourseSelectScreen` (0x80052778) | – | – | menu-mode bootstrap; falls straight into id 1 |
-| 1 | `UpdateCourseSelectScreen` (0x80053730) | `DrawCourseSelectScreen` | (`D_8009B2F0`, shared) | **COURSE SELECT** (TIME ATTACK header in TA mode) |
+| 1 | `UpdateCourseSelectScreen` (0x80053730) | `DrawCourseSelectScreen` | (`g_MenuSubCursor`, shared) | **COURSE SELECT** (TIME ATTACK header in TA mode) |
 | 2 | `UpdateRankingScreen` (0x80054D10) | `DrawRankingScreen` (0x80054C84) | `g_RankingScrollState` | **RANKING** — total time / lap time / exit |
 | 3 | `EnterCarSelectScreen` (0x80055618) | – | – | one-frame bridge into id 4 |
 | 4 | `UpdateCarSelectScreen` | `DrawCarSelectScreen` (0x800551BC) | `g_CarSelectFadeAccum` | **CAR SELECT** — race start / customize / car shop / engineer shop / course select |
@@ -600,7 +586,7 @@ durable fact and the C spellings follow from them.
 
 Ids 6..12 are the GRAND PRIX-only design/shop subtree; TIME ATTACK only reaches
 0..5. **SAVE&LOAD and OPTION are not in this table** — they are separate
-`g_GameMode` scenes (2 and 7, entered from func_800182D0 / func_80018B98).
+`g_GameMode` scenes (2 and 7, entered from RequestSaveScreenAssets / RequestOptionScreenAssets).
 
 The game's internal pad bit layout (`g_PadHeld` = `D_801E436A`, `g_PadPressed` =
 `D_801E436E`) is *not* the SIO0 order; measured by holding
@@ -623,10 +609,10 @@ left/right.
 
 Four functions that `InitMenuMode` also resets are **not** per-screen and
 must not be named as screens — they are shared menu drawing helpers with no slot
-in `D_80082EF0`: `DrawCarSpecGraph` (called unconditionally by
+in `g_MenuScreenDraw`: `DrawCarSpecGraph` (called unconditionally by
 `UpdateMenuMode` (func_8005ACA0) every frame, but only visible on
-CUSTOMIZE — see section 1), `func_8004CF30`
-(brightness overlay used by ids 1/3/4/5), `func_800509C4` (counter in
+CUSTOMIZE — see section 1), `DrawMenuLightBurst`
+(brightness overlay used by ids 1/3/4/5), `DrawTimeAttackPlate` (counter in
 `g_TimeAttackPlateProgress`) and `DrawCarEngineSpec` (the engine spec lines shared by the
 id 5/11/12 draw halves).
 
@@ -652,25 +638,25 @@ Raw-offset dereferences in `src/main/PAL/{main,lib}`:
 | Struct | Header | Size | What it is |
 |---|---|---:|---|
 | `g_Cars` | car.h | `GameCarRuntime[11]` | `D_801F1854` finally has one canonical declaration and a name. It had been declared four incompatible ways (`Arr412`, `GameCarRuntime`, `s32`, `u8`), which is exactly why the earlier naming pass could not name it. `Arr412` (0x19C, `f120`) was folded into `GameCarRuntime.field_78`. |
-| `g_RankedCars` | car.h | `GameCarRuntime *[4]` | `D_801E40BC`: the four contenders sorted by race progress (`field_68 + field_6C`), rewritten every frame by func_8003A728 and read by func_8003A974 to rubber-band the AI. Slots 1..3 also carry their own split symbols `D_801E40C0/C4/C8`. |
+| `g_RankedCars` | car.h | `GameCarRuntime *[4]` | `D_801E40BC`: the four contenders sorted by race progress (`field_68 + field_6C`), rewritten every frame by RankContenders and read by UpdateRivalRubberBand to rubber-band the AI. Slots 1..3 also carry their own split symbols `D_801E40C0/C4/C8`. |
 | `GameCarSpec` | car.h | >= 0x15C | The car spec block behind `g_CarSpec` (`D_801E42D8`), previously a bare `u8 *` read by raw offset in 10 files: `gearLoad[6]`@0xCC, `gearRatio[7]`@0xE4 (both indexed by 1-based gear), `revLimit`@0x100, `unk102`, `topGear`@0x104, `redline`@0x106, `steerResponse`@0x10A, `unk10C/10E/110/112`, `shiftPoints[6]`@0x120 (`{downshiftSpeed, upshiftSpeed}` per gear), `tachoNeedleX/Y`@0x138/13A, `tachoFaceDX/DY`@0x13C/13E, `tachoDigitsX/Y`@0x140/142, `needleQuad[4]`@0x14C, `needleAngleMin/Max`@0x150/152, `needleColor[4]`@0x154, `needleColorAlt[4]`@0x158. |
-| `GameCarDrive` | car.h | 0xA8 | The drivetrain/input block at `car->field_BC`, promoted out of func_8002DEFC's local `CarDrive` and extended (`unk42/unk44`, `unk6C..unk72`, `unk84/unk88`, `unk9C/unk9E`) so func_80030814 and func_8002F690 could adopt it too. |
-| `GameCarAiBlock` | car.h | 0xE0 | A **second, irreconcilable** view of that same block: func_8003A280 and func_800385FC load 0x104..0x134 as halfwords where `GameCarDrive` declares words. Both views reproduce their own translation unit, so both are kept and cross-referenced. |
-| `GameShuttleScenery` | track.h | 0x34 | `D_801E4FB8[2]`, previously three mutually incompatible local typedefs (`Unk3F0F8State`, `Unk3F2A4`, plain `u8[]`): `dwellCounter`, `travelStep`, `startEndpoint`, `pathIndex`, `x/y/z`@0x10, `angleX/Y/Z`@0x20. Confirms the layout the header comment had only described in prose. |
+| `GameCarDrive` | car.h | 0xA8 | The drivetrain/input block at `car->field_BC`, promoted out of UpdatePlayerCar's local `CarDrive` and extended (`unk42/unk44`, `unk6C..unk72`, `unk84/unk88`, `unk9C/unk9E`) so UpdateCarAirborne and UpdateCarDriving could adopt it too. |
+| `GameCarAiBlock` | car.h | 0xE0 | A **second, irreconcilable** view of that same block: UpdateCarTrafficAvoidance and InitRivalCarAi load 0x104..0x134 as halfwords where `GameCarDrive` declares words. Both views reproduce their own translation unit, so both are kept and cross-referenced. |
+| `GameShuttleScenery` | track.h | 0x34 | `g_ShuttleScenery[2]`, previously three mutually incompatible local typedefs (`Unk3F0F8State`, `Unk3F2A4`, plain `u8[]`): `dwellCounter`, `travelStep`, `startEndpoint`, `pathIndex`, `x/y/z`@0x10, `angleX/Y/Z`@0x20. Confirms the layout the header comment had only described in prose. |
 | `g_RaceProgress` | race.h | `GameRaceProgress *` | `D_801E4FAC` named, and the three incompatible declarations (`GameRaceProgress *`, `s32 *`, `u8 *`, plus a local `RaceProg`) unified. The struct's field names were corrected from the code that reads them: `state`→`course`, `pad4`→`carIndex`, `lap`→`classIndex`, `progression`→`maxClassReached`, `elapsedTime`→`unk10` (the last is mode-overloaded: elapsed time in Grand Prix, `g_GrandPrixSeries` in Time Attack). |
-| `GameSaveBlock` | memcard.h | 0x1000 | The complete memory-card payload, reconstructed from func_8005F88C and LoadSaveStateBlock and verified to add up to exactly 0x1000 with the checksum at +0xFFC. Documentation only — see the revert list below. |
-| `GameImageBlock` | asset.h | var | The self-describing VRAM upload record func_8001A3C0 chains and func_8001A2E0 uploads: `size`, `x/y/w/h`, `pixels[]`. |
-| `GameSpriteDesc` | render.h | 0x14 | The ready-made SPRT description at `D_8007DAE0` that func_80032BD0 fills from the car spec's tacho fields and func_80032FF0 expands into a real SPRT. |
+| `GameSaveBlock` | memcard.h | 0x1000 | The complete memory-card payload, reconstructed from StoreSaveStateBlock and LoadSaveStateBlock and verified to add up to exactly 0x1000 with the checksum at +0xFFC. Documentation only — see the revert list below. |
+| `GameImageBlock` | asset.h | var | The self-describing VRAM upload record UploadImageAsset chains and UploadImageBlock uploads: `size`, `x/y/w/h`, `pixels[]`. |
+| `GameSpriteDesc` | render.h | 0x14 | The ready-made SPRT description at `g_TachoNeedleSprite` that BuildTachoNeedleQuad fills from the car spec's tacho fields and BuildSpriteFromDesc expands into a real SPRT. |
 | `P_TAG`, `POLY_F3`, `POLY_F4`, `POLY_FT4`, `SPRT`, `TILE`, `LINE_F2`, `LINE_F3`, `LINE_G2` | psyq/gpu.h | 0x10..0x28 | The libgpu primitive packets in their PSY-Q layout. `func_800468FC.c` (the game's whole 2D drawing layer: `DrawSprite`, `DrawFlatTriangle`, `DrawFlatQuad`, `GameDrawTexturedQuad`, `DrawSolidRect`, `DrawLine`, `DrawPolyLine3`, `DrawGradientLine`) went from 47 raw offsets to zero, and every `prim += 0x14` became `prim++`. |
 
 Structs that already existed and were merely applied for the first time:
-`GameSceneAssetHeader` (func_80018FC4's 21 sub-block lookups, via an
-`ASSET_SUB(base, k)` macro), `GameCarModelAsset` (func_80018A70 /
-func_80018530), `GameTrackPoint` (func_8002BF68), `MusicChannel` /
+`GameSceneAssetHeader` (RequestRaceAssets's 21 sub-block lookups, via an
+`ASSET_SUB(base, k)` macro), `GameCarModelAsset` (LoadUpgradedCarModel /
+RequestCarSelectAssets), `GameTrackPoint` (SeedCarLapProgress), `MusicChannel` /
 `EffectVoice` (ResetSoundState, InitEffectVoiceRuntime,
-ForceBasicEffectVoicesEnabled, func_8005C6C0), `DrawPacket`
-(SetTexWindow.c's four packet builders), `GameCarRuntime` (func_80037808's
-func_800383A8 / func_800385FC, 70 offsets).
+ForceBasicEffectVoicesEnabled, UpdateBasicEffectVoices), `DrawPacket`
+(SetTexWindow.c's four packet builders), `GameCarRuntime` (IsCarNearWheelModeWheel's
+InitRivalCar / InitRivalCarAi, 70 offsets).
 
 ### Compiler
 
@@ -688,7 +674,7 @@ match. This is the single reason every revert below happened, and the reason
 some conversions had to keep one or two accesses raw.
 
 The corollary is a cheap trick that *does* work: addressing a field through
-another symbol at a fixed offset (`&D_801E6D00[0].mode + offset` instead of
+another symbol at a fixed offset (`&g_MusicChannels[0].mode + offset` instead of
 `g_MusicChannelMode + offset`) changes only the relocation's displacement, and the
 linker resolves it to the identical instruction word as long as the two symbols
 share a `%hi`. The unlinked `.o` diff shows `sw v,8(at)` where retail has
@@ -696,7 +682,7 @@ share a `%hi`. The unlinked `.o` diff shows `sw v,8(at)` where retail has
 
 ### Reverted, and why
 
-- **`GameSaveBlock` applied to func_8005F88C and LoadSaveStateBlock.** Both
+- **`GameSaveBlock` applied to StoreSaveStateBlock and LoadSaveStateBlock.** Both
   functions are nothing but a flat copy between the block and ~30 plain globals.
   As struct members, gcc hoists every global load to the top of the function
   (+3 saved registers in the writer, +2 in the reader). The struct is kept in
@@ -704,21 +690,21 @@ share a `%hi`. The unlinked `.o` diff shows `sw v,8(at)` where retail has
   but the bodies stay on raw offsets. Secondary reason on the reader side: its
   body needs a `u8 *` parameter and the header's prototype is `void *`, which
   gcc 2.6.3 reports as `conflicting types` (and still leaves a usable `.o`).
-- **`GameCarSpec` applied to func_80032BD0.** Same aliasing rule: the function
+- **`GameCarSpec` applied to BuildTachoNeedleQuad.** Same aliasing rule: the function
   interleaves spec loads with stores to the `D_8019C7Dx` globals, and member
   reads let gcc reorder the two groups. Reverted to `u8 *data = (u8 *)g_CarSpec`
   with the offsets named in a comment.
-- **`GameCarAiBlock` in func_8003A280's inner loop.** Three accesses
+- **`GameCarAiBlock` in UpdateCarTrafficAvoidance's inner loop.** Three accesses
   (`field_104`, `field_10C`) had to stay raw casts behind file-local
   `AVOID_BLOCKED` / `AVOID_NEARBY` macros, because as struct members they let
-  gcc hoist the `D_8009E778` load out of the loop. The other ten accesses in the
+  gcc hoist the `g_PlayerSpeed` load out of the loop. The other ten accesses in the
   function convert fine.
 - **`WheelModeWheel` in `UpdateWheelModeWheels`.** An initial conversion lost
   retail's second induction variable biased to `&wheel->motion.velocityMagnitude`.
   Later source reshaping recovered the same allocation with direct typed fields;
   the complete 0x38-byte runtime record is now expressed without raw offsets.
-- **`GameCarSpec`'s colour fields in func_8003351C, and `GameCarRuntime` in
-  func_8003A728 / func_8003A280 / func_80038FF0.** Same class of problem from
+- **`GameCarSpec`'s colour fields in DrawTachometer, and `GameCarRuntime` in
+  RankContenders / UpdateCarTrafficAvoidance / UpdateCarBodyKick.** Same class of problem from
   the other direction: retail addresses these off a *biased* base register
   (`spec + 0x138`, `&g_Cars[0].field_A4`) or through a field's own split symbol
   (`D_801F18BC`, `D_801F198C`), so the displacement the struct member would
@@ -726,27 +712,27 @@ share a `%hi`. The unlinked `.o` diff shows `sw v,8(at)` where retail has
   rewritten to name the struct field it points at (`(u8 *)&g_Cars[0].field_A4`,
   `(u8 *)&p->tachoNeedleX`) and the offsets from there are commented, which is
   as far as this can go without changing bytes.
-- **`func_8003591C` left entirely raw.** `route + i*4 + 0xAC / 0xC0 / 0xC4` are
+- **`UpdateLapAndFinish` left entirely raw.** `route + i*4 + 0xAC / 0xC0 / 0xC4` are
   per-lap arrays inside the drive block whose element counts and relationship
   are not established (0xC0 and 0xC4 overlap when indexed the way the code
   indexes them), and every access is deliberately written through an explicit
   offset temporary to force the match. Typing it would mean inventing a layout.
 - **libsnd (`SsSetTableSize`, `SsUtPitchBend`, `SpuVmSetSeqVol`) and
-  func_8003E464 / func_8003EBCC / func_8003F700 left raw.** These walk `SeqStruct`
+  SeedFlybyScenery / SeedRouteScenery / InitPathScenery left raw.** These walk `SeqStruct`
   and hardware voice work areas through doubly-indirected pinned registers
   (`*(s32 *)(offset + (s32)*slot + 0x90)`); the data's meaning is not settled
   enough to name fields honestly.
 
 ### Still on raw offsets, by size
 
-`func_8003591C` (46), `LoadSaveStateBlock` (42), `func_80037808` (39, the
-WheelMode tail plus the handful of width casts), `func_8005F88C` (33),
-`func_80048078` (27), `func_80038FF0` (24), `func_8003F700` (20),
-`func_80074D1C` (18), `func_8003351C` (18), `func_80046600` (16),
-`SsUtPitchBend` / `SsSetTableSize` (16 each), `func_8003F0F8` (12, static
-position tables), `func_8003E464` (12), `SpuVmSetSeqVol` (12).
+`UpdateLapAndFinish` (46), `LoadSaveStateBlock` (42), `IsCarNearWheelModeWheel` (39, the
+WheelMode tail plus the handful of width casts), `StoreSaveStateBlock` (33),
+`DrawScriptedSprite` (27), `UpdateCarBodyKick` (24), `InitPathScenery` (20),
+`SpuVmAutoVol` (18), `DrawTachometer` (18), `UpdateScriptedCamera` (16),
+`SsUtPitchBend` / `SsSetTableSize` (16 each), `InitShuttleScenery` (12, static
+position tables), `SeedFlybyScenery` (12), `SpuVmSetSeqVol` (12).
 
-Down from a "before" list where seven files were over 30 and `func_80037808`
+Down from a "before" list where seven files were over 30 and `IsCarNearWheelModeWheel`
 alone held 101.
 
 ---
@@ -759,17 +745,17 @@ not already recorded elsewhere in this file:
 
 **Boot / frame spine (was in `state.h`).** The crt0 entry stub at `0x800630B4`
 calls `MainLoop` (`func_80016510`), which runs the one-shot init chain
-(`InitSubsystems`, `func_80018038`, …) and then never returns: an endless
+(`InitSubsystems`, `InitAssetSystem`, …) and then never returns: an endless
 per-frame loop that ticks CD audio, the sequencer and the pending asset loads,
 dispatches the current screen through `g_GameModeHandlers` (indexed by
-`D_801E42E4`), waits on VSync, swaps the display env and finally calls
-`UpdatePadState`. The frontend (`func_8001BB58`) and the 3D scene
-(`func_80026AE0`) are two entries of that table, which is why they are mutually
+`g_SceneId`), waits on VSync, swaps the display env and finally calls
+`UpdatePadState`. The frontend (`UpdateFrontend`) and the 3D scene
+(`UpdateAttractDemoScene`) are two entries of that table, which is why they are mutually
 exclusive per frame.
 
 **Pad button mapping (was in `state.h`).** `LoadPadButtonMapping` copies one
-8-entry row of button bitmasks out of `D_8007C0A8` and one out of `g_NegconSteerDeadZone`
-into `D_801E4B60` / `D_801E4B70`; `ApplyPadButtonMapping` re-applies it from
+8-entry row of button bitmasks out of `g_NegconButtonPresets` and one out of `g_NegconSteerDeadZone`
+into `g_PadButtonMapping` / `D_801E4B70`; `ApplyPadButtonMapping` re-applies it from
 the two saved selections. The controller-config and NeGcon calibration screens
 are `g_GameModeHandlers` entries 7..11, identified by the strings they draw:
 `"INSERT CONTROLLER"`, `"CONTROLLER ERROR"`, `"Hold the \"NeGcon\" in an
@@ -777,35 +763,35 @@ untwisted position and press start button."`, `"Steer play."`, `"Maximum twist."
 
 **Frontend sub-state machine (was in `screens.h`).** `UpdateFrontend`
 (`func_8001BB58`) is `g_GameModeHandlers` slot 4 and runs one of four handlers
-each frame through the 4-entry jump table at `D_8007C748`, indexed by the
-frontend sub-state `D_8009F098`:
+each frame through the 4-entry jump table at `g_FrontendDrawHandlers`, indexed by the
+frontend sub-state `g_FrontendState`:
 
-| `D_8009F098` | handler | hand-off |
+| `g_FrontendState` | handler | hand-off |
 |---:|---|---|
 | 0 | `UpdateTitleScreen` | waits for Start (`g_PadPressed & 0x800`) |
-| 1 | `UpdateMainMenuOpen` | 48-frame row wipe-in (`D_801E6F1C` to 0x30) |
-| 2 | `UpdateMainMenuInput` | cursor `% 5` skipping the locked entry 1; move plays cue 1, confirm cue 2, reseeds the opponent order (`func_8001B488`) |
-| 3 | `UpdateMainMenuExit` | fades out over 0x81 frames (`func_80033AA0(2*t, 0x59)`), then requests scene 6 / 0x1F (race), 0x19 (SAVE&LOAD) or 0x16 (OPTION) |
+| 1 | `UpdateMainMenuOpen` | 48-frame row wipe-in (`g_MainMenuSlide` to 0x30) |
+| 2 | `UpdateMainMenuInput` | cursor `% 5` skipping the locked entry 1; move plays cue 1, confirm cue 2, reseeds the opponent order (`ShuffleBgmOrder`) |
+| 3 | `UpdateMainMenuExit` | fades out over 0x81 frames (`DrawFullscreenFadeTile(2*t, 0x59)`), then requests scene 6 / 0x1F (race), 0x19 (SAVE&LOAD) or 0x16 (OPTION) |
 
 All four end by calling `DrawMainMenuRows` or `DrawPressStartPrompt`, so
 the visible frontend is always drawn by whichever state is active. The prompt is
 a 112x16 cell (tpage code `0x7E84`, uv `0x70,0xA0`) at `(0x68, 0xC8)` whose
-brightness comes from `func_80068568(g_AnimTimer * 96)`; the rows are the same
+brightness comes from `rsin(g_AnimTimer * 96)`; the rows are the same
 page at `x = 0x68`, `y = 0x64 + 0x18*row`, uv `(0, 0xA0 + 0x10*entry)`, with each
-row's wipe height `D_801E6F1C - 8*row` clamped to `0..0x10`.
+row's wipe height `g_MainMenuSlide - 8*row` clamped to `0..0x10`.
 
 **`g_AssetPaths[0..9]` (was in `asset.h`).** `LOGO.TMS`, `TITLE.TMS`, `RG3.VH`,
 `RG3.VB`, `RES.DAT`, `CAR.TMS`, `SAVE.TMS`, `SELBGM.BIN`, `SELECT.BIN`,
 `OPTION.BIN`. `[10..73]` are `CAR_xx.1ST` / `CAR_xx.2ND` (32 car models in two
 halves), `[74..85]` `GP0..GP11.TMS`, `[86]` `VOICE.BIN`, `[87..134]` the track
-packs. `func_80017BD4` logs each load as `"Now Loading [%s]->[0x%08x] ..."`.
+packs. `SetTrackCameraTable` logs each load as `"Now Loading [%s]->[0x%08x] ..."`.
 
 **Sound work-area provenance (was in `sound.h`).** The 0x801E6D00 layout was
 reconstructed from the retail disassembly (base loaded as `lui rX,0x801e` plus a
 decimal offset from 27904) and cross-checked against every C file that casts
 these symbols. Retired symbol equivalences: `g_MusicChannelMode ==
-D_801E6D00[0].mode`, `D_801E6D18 == D_801E6D00[1].left`, `D_801E6D38/3C/40 ==
-D_801E6D30[0].state/pitch/volume`, `g_EffectVoice1Prog/58/6C == D_801E6D30[1..3].note`.
+g_MusicChannels[0].mode`, `D_801E6D18 == g_MusicChannels[1].left`, `D_801E6D38/3C/40 ==
+g_EffectVoices[0].state/pitch/volume`, `g_EffectVoice1Prog/58/6C == g_EffectVoices[1..3].note`.
 
 **`g_SceneTimer` signedness (was in `state.h`).** Four translation units need an
 unsigned load and carry their own `extern u32 g_SceneTimer asm("D_801E40B8");`,
@@ -855,21 +841,21 @@ wrappers each calling the same helper with different constants — no edges amon
 themselves, but clearly one family); shared `D_` global blocks; same structs.
 Units are capped (~12 functions / ~800 lines) so grouping cannot run away.
 
-### Car physics / AI (`func_80034DCC`–`func_800396FC`)
+### Car physics / AI (`InstallResourceData`–`UpdateCarAiTargetSpeed`)
 
 | Unit leader | Funcs | Lines | Closed by |
 |---|---:|---:|---|
-| func_80034DCC | 6 | 92 | seam (thin wrappers sharing helper `func_8001674C`) |
-| func_80034F74 | 5 | 394 | byte-proven boundary |
-| func_800357BC | 1 | 70 | byte-proven boundary (singleton) |
-| func_8003591C | 3 | 990 | cap |
-| func_80037200 | 2 | 275 | byte-proven boundary |
-| func_80037808 | 10 | 876 | cap |
-| func_80038844 | 6 | 284 | seam |
-| func_80038CE8 | 2 | 252 | byte-proven boundary |
-| func_80038FF0 | 7 | 599 | end of range |
+| InstallResourceData | 6 | 92 | seam (thin wrappers sharing helper `printf`) |
+| SeedReplayCars | 5 | 394 | byte-proven boundary |
+| DrawSplitTimes | 1 | 70 | byte-proven boundary (singleton) |
+| UpdateLapAndFinish | 3 | 990 | cap |
+| UpdateFreeCameraRaceScene | 2 | 275 | byte-proven boundary |
+| IsCarNearWheelModeWheel | 10 | 876 | cap |
+| BuildStartingGrid | 6 | 284 | seam |
+| SetCarKnockback | 2 | 252 | byte-proven boundary |
+| UpdateCarBodyKick | 7 | 599 | end of range |
 
-`func_8001674C` is declared **un-prototyped** in the `func_8003591C` unit: the
+`printf` is declared **un-prototyped** in the `UpdateLapAndFinish` unit: the
 frame-matching hack there calls it with seven arguments against one declared
 parameter, which only compiles without a prototype. That is evidence the
 original translation unit also declared it K&R-style.
@@ -915,48 +901,48 @@ per-frame runtime trace and the course-name table.
 ### 5a. Frontend state machine (`func_8001Bxxx`)
 
 `UpdateFrontend` (`func_8001BB58`, frame-mode table slot 4) runs one of four
-handlers per frame through the **4-entry jump table at `D_8007C748`**, indexed by
-the frontend sub-state `D_8009F098`. Dumping that table settles the whole
+handlers per frame through the **4-entry jump table at `g_FrontendDrawHandlers`**, indexed by
+the frontend sub-state `g_FrontendState`. Dumping that table settles the whole
 cluster: its entries are exactly `0x8001B260, 0x8001B440, 0x8001B5DC,
 0x8001B884`.
 
 | vaddr | name | role |
 |---|---|---|
-| `0x8001B014` | `EnterTitleScreen` | frame-mode slot 3 — the scene the 3D scene requests when the attract race or a race ends. `func_8001AF70` is its slot-2 twin, entered from the menu/story screens |
+| `0x8001B014` | `EnterTitleScreen` | frame-mode slot 3 — the scene the 3D scene requests when the attract race or a race ends. `EnterFrontend` is its slot-2 twin, entered from the menu/story screens |
 | `0x8001B260` | `UpdateTitleScreen` | state 0: wait for Start (`g_PadPressed & 0x800`), then state = 1 |
-| `0x8001B440` | `UpdateMainMenuOpen` | state 1: the row wipe-in. Advances `D_801E6F1C` and hands over the frame it hits `0x30`, so it runs for exactly 48 frames |
-| `0x8001B5DC` | `UpdateMainMenuInput` | state 2: Up `0x1000` / Down `0x4000` on the cursor `D_801E4184` (`% 5`), confirm `0x860` |
+| `0x8001B440` | `UpdateMainMenuOpen` | state 1: the row wipe-in. Advances `g_MainMenuSlide` and hands over the frame it hits `0x30`, so it runs for exactly 48 frames |
+| `0x8001B5DC` | `UpdateMainMenuInput` | state 2: Up `0x1000` / Down `0x4000` on the cursor `g_TitleMenuSelection` (`% 5`), confirm `0x860` |
 | `0x8001B884` | `UpdateMainMenuExit` | state 3: fade over `0x81` frames, then request the scene for the chosen row |
-| `0x8001B170` | `DrawPressStartPrompt` | the pulsing 112x16 "PRESS START" sprite at `(0x68, 0xC8)`, brightness driven by `func_80068568(g_AnimTimer * 96)` |
+| `0x8001B170` | `DrawPressStartPrompt` | the pulsing 112x16 "PRESS START" sprite at `(0x68, 0xC8)`, brightness driven by `rsin(g_AnimTimer * 96)` |
 | `0x8001B2D4` | `DrawMainMenuRows` | all five rows: 112x16 cells at `x = 0x68`, `y = 0x64 + 0x18*row`, `uv (0, 0xA0 + 0x10*entry)` |
 
 `DrawPressStartPrompt` and `DrawMainMenuRows` share one texture page —
 the prompt is the `u = 0x70` column (code `0x7E84`), the rows are the `u = 0`
 column (`0x7E85`, or `0x7E86` under the cursor). Entry 1 is skipped while
-`D_8019CAC0 == 0`, which is why the screen shows four rows (GRAND PRIX, TIME
+`g_AdvancedSeriesUnlocked == 0`, which is why the screen shows four rows (GRAND PRIX, TIME
 ATTACK, SAVE&LOAD, OPTION) out of five. The exit handler's targets confirm
-`D_801E4DAC`: it is set to 1 for the two Grand Prix rows and 0 for TIME ATTACK.
+`g_GrandPrixMode`: it is set to 1 for the two Grand Prix rows and 0 for TIME ATTACK.
 
 `CanSelectNextCourse` (`func_80053688`) is the course-select gate:
 `g_CourseIndex < (class < 2 ? 2 : 3)`, or `6 : 7` for the advanced series whose
 number is packed into bits 2+ of `g_CourseIndex`. It is the OVAL unlock, i.e.
-the predicate form of the `func_80018C88` re-roll.
+the predicate form of the `RequestRoundAssets` re-roll.
 
 ### 5b. Animated course scenery (`func_8003Dxxx` / `func_8003Fxxx`)
 
 Not an ending sequence — the recurring `g_GrandPrixClass == 5` test is just the
 last class suppressing prop animation. `DrawCourseScenery2` runs **once per
 frame for the whole attract scene** (164/164 frames in the trace, from
-`func_80026920`), and `DrawCourseScenery` is the race-path copy.
+`UpdateAttractDemoRace`), and `DrawCourseScenery` is the race-path copy.
 
 All four courses share one coordinate space — they are different routes through
 the same landscape, with THE EXTREME OVAL shifted `+0x5000` in z — so the prop
 positions are a single static table at `0x8007E2C0..0x8007E3E8` and each prop
-culls itself against `D_801E6828`, the 32x32 bitmask of visible 2048-unit
-terrain cells that `func_800414F0` rebuilds every frame from the camera. Each
+culls itself against `g_VisibleCellMask`, the 32x32 bitmask of visible 2048-unit
+terrain cells that `BuildVisibleCells` rebuilds every frame from the camera. Each
 leaf then builds a rotation matrix, calls `SetGteObjectMatrix` and submits a
 model by index into the course object bank, clamping against the bank size
-`D_801E40E4` with a fallback to model 1.
+`g_CourseModelCount` with a fallback to model 1.
 
 | vaddr | name | evidence |
 |---|---|---|
@@ -971,7 +957,7 @@ model by index into the course object bank, clamping against the bank size
 | `0x8003F4BC` | `DrawShuttleScenery` | draws it (model `0x3F`, or `0x3C` from course 2 up) |
 | `0x8003F0F8` | `InitShuttleScenery` | seeds both instances at course load |
 
-Shuttle paths, from `D_8007E360` / `D_8007E3D8` / `D_8007E3E0`: OVER PASS CITY
+Shuttle paths, from `g_ShuttlePathPoints` / `g_ShuttlePathTravelMax` / `g_ShuttlePathDwellMax`: OVER PASS CITY
 gets one instance that descends 2938 units over 628 frames and waits 300;
 LAKESIDE GATE gets two on paths 1 and 2, the same near-level 3400-unit run
 traversed in opposite directions so the pair passes mid-way (512-frame
@@ -1010,7 +996,7 @@ This is the correlation that confused readers, and it is one variable, not two.
       -> which 48-byte (16 x RGB) sky palette record is the lerp target
       -> plus fog near/far, plus g_IsEnvironmentMode4's prop and model choices
 
-`func_80018A70` re-rolls `g_GrandPrixClass` on every Time Attack race start,
+`LoadUpgradedCarModel` re-rolls `g_GrandPrixClass` on every Time Attack race start,
 bounded by `g_MaxClassReached[g_GrandPrixSeries]`, with a re-roll to `>= 2` on
 THE EXTREME OVAL (which corroborates the earlier finding that OVAL variants 1
 and 2 were never authored). Because the same value is the track-variant index,
@@ -1019,7 +1005,7 @@ appear at all (the dispatcher gates them on class `>= 2`). There is no separate
 weather variable. `g_GrandPrixClass` keeps its name: it really is the class, and
 Time Attack simply picks one per race.
 
-The colour timeline itself (`func_800455EC` loads a keyframe, `func_80045CD4`
+The colour timeline itself (`LoadEnvironmentCue` loads a keyframe, `UpdateEnvironment`
 lerps one frame of it) is nine 12-byte `{ cur, from, to }` RGB slots at
 `D_801E3FB6`; slot 0 is the GTE far/fog colour, slots 1..8 the sky gradient.
 `g_EnvironmentMode` indexes `g_EnvPaletteTable` for the 16-colour CLUT that gets
@@ -1032,11 +1018,11 @@ is the lerp's source palette. Mode 2 alone ramps `SetFogNear` up to 0x7FFF
 `0x3B` over `0x3A` and the `flags & 2` prop set over `flags & 1`, and every car
 and track renderer forwards it to scratchpad `0x1F800084`. Whether mode 4 is
 night, dusk or rain cannot be settled from the executable: `g_EnvPaletteTable`
-is a runtime pointer installed by `func_8004553C` from the loaded variant asset,
+is a runtime pointer installed by `SetEnvPaletteTable` from the loaded variant asset,
 so the palette contents are on the disc, which this repo does not have. The name
 is therefore deliberately mechanical rather than descriptive.
 
-**`D_801E4028` left unnamed.** It is `((*(u16 *)(src + 0x2E) >> 15) ^ 1)`, and it
+**`g_EnvSpareLerp` left unnamed.** It is `((*(u16 *)(src + 0x2E) >> 15) ^ 1)`, and it
 gates lerping `D_801E3FB9` - the fourth, spare byte of colour slot 0 - toward
 that halfword's low bits. No decompiled function anywhere reads `D_801E3FB9`, so
 what the flag is *for* is unrecoverable and any name would be a guess.
@@ -1048,40 +1034,40 @@ what the flag is *for* is unrecoverable and any name would be a guess.
 | `D_801E4030` | `g_IsEnvironmentMode4` | `s32` | 12 | `g_EnvironmentMode == 4`; picks static-landmark model `0x3B` and the `flags & 2` props |
 | `D_801E4026` | `g_EnvironmentMode` | `s16` | 2 | variant data `+0x2C`; indexes the 48-byte sky palette records |
 | `D_801E4FB0` | `g_EnvironmentModePrev` | `s32` | 2 | the previous mode, i.e. the CLUT lerp's source palette |
-| `D_801E4140` | `g_EnvPaletteTable` | `u8 *` | 2 | base of those records; installed by `func_8004553C` |
-| `D_801E6F2C` | `g_TeamLogoCanvas` | per-file | 13 | 2048 bytes = 64x64 4bpp; VRAM rect `D_8007BEE4` {0x290,0x30,16,64}; the 4-bit nibble-carry scroll helpers only make sense at 4bpp |
-| `D_8009E6D4` | `g_PlayerCar` | per-file | 10 | 0x19C bytes, the `g_Cars[]` stride; `func_80034F74` calls the same helper on it and on `g_Cars[0]` at the same field offsets |
+| `D_801E4140` | `g_EnvPaletteTable` | `u8 *` | 2 | base of those records; installed by `SetEnvPaletteTable` |
+| `D_801E6F2C` | `g_TeamLogoCanvas` | per-file | 13 | 2048 bytes = 64x64 4bpp; VRAM rect `g_TeamLogoRect` {0x290,0x30,16,64}; the 4-bit nibble-carry scroll helpers only make sense at 4bpp |
+| `D_8009E6D4` | `g_PlayerCar` | per-file | 10 | 0x19C bytes, the `g_Cars[]` stride; `SeedReplayCars` calls the same helper on it and on `g_Cars[0]` at the same field offsets |
 | `D_80082460` | `g_UiChromeScript` | `u8` | 9 | always `RunTimedDrawScript`'s table arg paired with `g_UiScriptProgress`; 15 records + terminator, limit 25 |
-| `D_801E40E4` | `g_CourseModelCount` | `s32` | 9 | written from `bank[0]` by `func_80017848`; every scenery drawer clamps a model id against it and falls back to 1 |
+| `D_801E40E4` | `g_CourseModelCount` | `s32` | 9 | written from `bank[0]` by `GetCarAssetIndex`; every scenery drawer clamps a model id against it and falls back to 1 |
 | `D_8019C70C` | `g_BestTotalTimes` | per-file | 8 | `[series][course][mode]` ms, lower-is-better; the 3x/6x default ratio vs `g_BestLapTimes` proves total-vs-lap |
-| `D_801E6828` | `g_VisibleCellMask` | per-file | 8 | `func_800414F0` rebuilds 32 words as `mask[sy] |= 1 << sx` from `camera / 2048`; consumers cull on the cell bit |
-| `D_801E444C` | `g_TeamLogoClut` | per-file | 8 | 16 `u16`, uploaded through the 16x1 rect `D_8007BEDC`, always back-to-back with the canvas |
-| `D_8009E698` | `g_CarModelAsset` | per-file | 8 | sole writer `func_80017BAC` sets it from the loaded-asset registry; readers use `GameCarModelAsset` `+0x18/+0x20/+0x24` |
-| `D_8009E67C` | `g_CourseProgress` | per-file | 8 | repointed to `D_801E42EC` / `D_8009E874` with the file's car table; bytes 0..3 are best place per course |
+| `D_801E6828` | `g_VisibleCellMask` | per-file | 8 | `BuildVisibleCells` rebuilds 32 words as `mask[sy] |= 1 << sx` from `camera / 2048`; consumers cull on the cell bit |
+| `D_801E444C` | `g_TeamLogoClut` | per-file | 8 | 16 `u16`, uploaded through the 16x1 rect `g_TeamLogoClutRect`, always back-to-back with the canvas |
+| `D_8009E698` | `g_CarModelAsset` | per-file | 8 | sole writer `SelectCarModelSlot` sets it from the loaded-asset registry; readers use `GameCarModelAsset` `+0x18/+0x20/+0x24` |
+| `D_8009E67C` | `g_CourseProgress` | per-file | 8 | repointed to `g_GrandPrixCourseProgress` / `g_ExtraGrandPrixCourseProgress` with the file's car table; bytes 0..3 are best place per course |
 | `D_8009E83C` | `g_PlayerLap` | per-file | 8 | `g_PlayerCar + 0x168`; incremented when progress passes lap x `g_TrackLength` |
-| `D_801E4B30` | `g_ImageBlockBuffer` | per-file | 8 | `g_AssetBlockPtr + 0x40000`; every read hands it to the image-block installer `func_8001A3C0` |
-| `D_801E4168` | `g_ModelBankCount` | `s32` | 7 | same clamp idiom as `g_CourseModelCount` but for the bank `func_80017A10` last bound |
+| `D_801E4B30` | `g_ImageBlockBuffer` | per-file | 8 | `g_AssetBlockPtr + 0x40000`; every read hands it to the image-block installer `UploadImageAsset` |
+| `D_801E4168` | `g_ModelBankCount` | `s32` | 7 | same clamp idiom as `g_CourseModelCount` but for the bank `SelectModelBank` last bound |
 | `D_801E4364` | `g_LapCount` | `s32` | 7 | `= (g_CourseIndex == 3) ? 6 : 3` at race init; bound of the per-lap time arrays |
 | `D_8009E744` | `g_PlayerTrackProgress` | per-file | 7 | `g_PlayerCar + 0x70`, matched against `obj->field_70` at a shared callee |
 | `D_8009E74C` | `g_PlayerTrackSection` | `s16` | 7 | `g_PlayerCar + 0x78`; drives the tunnel tpage swap and track-event triggers |
-| `D_8007F604` | `g_CdCommandPending` | `s32` | 7 | `-1` idle, 1 play / 2 pause / 3 resume; dispatched by `func_80043974` |
+| `D_8007F604` | `g_CdCommandPending` | `s32` | 7 | `-1` idle, 1 play / 2 pause / 3 resume; dispatched by `TickCdAudio` |
 | `D_8007F60C` | `g_CdCommandStep` | `s32` | 7 | 0..6 sub-state of the running CD-DA command; reset by every setter |
 | `D_801E4369` | `g_PadType` | `u8` | 6 | only ever compared against `0x41` (digital pad) and `0x23` (NeGcon); never written from C |
 | `D_80082790` | `g_UiChromeScript2` | `u8` | 6 | the `g_UiScriptProgress2` sibling table, 8 records, limit 16 |
 | `D_8009B300` | `g_MenuConfirmTimer` | `s32` | 6 | set to `0x23` the frame a confirm is accepted, decremented to 0, then the screen advances |
-| `D_8009B320` | `g_MenuPlateCarIndex` | `s32` | 6 | `func_8004FCE8`'s car index; latched from `g_CarListCursor` / `g_PlayerCarIndex` |
-| `D_8009B194` | `g_CdVolume` | `u8` | 6 | divided by 127 into the four CD mix words; `func_80043134` rescales the 0..15 option into it |
-| `D_8009E870` | `g_CameraViewMode` | per-file | 6 | `func_80043BCC`'s mode arg; 0 chase (only mode with a mirror), 1 in-car, 2 replay |
+| `D_8009B320` | `g_MenuPlateCarIndex` | `s32` | 6 | `DrawCarNamePlate`'s car index; latched from `g_CarListCursor` / `g_PlayerCarIndex` |
+| `D_8009B194` | `g_CdVolume` | `u8` | 6 | divided by 127 into the four CD mix words; `SetCdVolumeSetting` rescales the 0..15 option into it |
+| `D_8009E870` | `g_CameraViewMode` | per-file | 6 | `UpdateCamera`'s mode arg; 0 chase (only mode with a mirror), 1 in-car, 2 replay |
 | `D_8007BEDC` | `g_TeamLogoClutRect` | per-file | 6 | literal `RECT{16,480,16,1}` in `.data`, used only with `g_TeamLogoClut` |
 | `D_8019CB40` | `g_ClassRecords` | per-file | 6 | 0x2C bytes = 11 x `{s16 grade, s16 clears}`, index `series * 6 + class`; `-1` locked |
 | `D_801E4388` | `g_TimeAttackCars` (this row proposed `g_CarTable3`; the tree settled on `g_TimeAttackCars`, in 4 files, and that is the current name) | per-file | 6 | save block `+0x128`, the third 13 x `GameCarEntry`; `g_CarTable` is repointed at it |
 | `D_8019CAFC` | `g_AssetLoadCursor` | `u8 *` | 6 | advanced by each `LoadAsset`'s returned size; its settled value becomes `g_AssetBase` |
 | `D_801E6D90` | `g_SeqHandle` | `s16` | 6 | the `SsSeqOpen` return value, passed as `seq` to `SsSeqPlay/Stop/SetVol` (its old header comment said "sequence volume" and was wrong) |
-| `D_8007F600` | `g_CdTrackPending` | `s32` | 5 | indexes the per-track `CdlLOC` table `D_8009AFD4`; `-1` = none |
-| `D_8007F608` | `g_CdTrackStep` | `s32` | 5 | 0..7 sub-state of the track-change sequence in `func_800432A8` |
+| `D_8007F600` | `g_CdTrackPending` | `s32` | 5 | indexes the per-track `CdlLOC` table `g_CdTrackLocs`; `-1` = none |
+| `D_8007F608` | `g_CdTrackStep` | `s32` | 5 | 0..7 sub-state of the track-change sequence in `StepCdTrackRequest` |
 | `D_8009B2F0` | `g_MenuSubCursor` | `u8` | 5 | the open modal's cursor; deliberately generic, its range differs per screen |
 | `D_80011BA0` | `g_MenuBlankCaption` | `u8` | 5 | the `.asciz " "` literal, always `GameDrawMenuButton`'s caption with flag `0x10` clear |
-| `D_801E40A8` | `g_BgmTrackCount` | `s32` | 5 | `9`, or `10` once five class records are grade 1; bound of the `D_801E7734` shuffle bag |
+| `D_801E40A8` | `g_BgmTrackCount` | `s32` | 5 | `9`, or `10` once five class records are grade 1; bound of the `g_BgmShuffleOrder` shuffle bag |
 | `D_8019C8EC` | `g_SeriesCleared` | `s32` | 5 | set only when the series' final class is completed; wipes the save and starts the ending |
 | `D_8019C760` | `g_StreamReturnScene` | per-file | 5 | `g_SceneId` is restored from it when the stream ends; non-zero also skips title re-init |
 | `D_8009E87C` | `g_CarModelSlot` | `u32` | 5 | `= (self < 1)`, a pure 0/1 flip selecting one of two 0x20000 model buffers |
@@ -1094,7 +1080,7 @@ what the flag is *for* is unrecoverable and any name would be a guess.
 | `D_801E8A50` | `g_SfxVolumeSetting` | `s32` | 5 | OPTIONS row 1, 0..15, feeds `g_EffectVolumeScale = (n << 7) / 15` |
 | `D_801E6C70` | `g_MonoOutput` | `s32` | 5 | OPTIONS row 2, 0/1; `0 -> SetStereoOutput`, non-zero `-> SetMonoOutput` |
 | `D_8019C704` | `g_BgmVolumeSetting` | `s32` | 5 | OPTIONS row 0, 0..15, feeds `SetSequenceVolumeSetting` |
-| `D_801E4408` | `g_BestLapTimes` | per-file | 5 | updated from the best-lap accumulator `D_801E4BCC`; printed one line under `g_BestTotalTimes` |
+| `D_801E4408` | `g_BestLapTimes` | per-file | 5 | updated from the best-lap accumulator `g_BestLapThisRace`; printed one line under `g_BestTotalTimes` |
 | `D_801E41E8` | `g_BestSectorTimes` | per-file | 5 | `[series][course][3]`; the three sector boundaries are `trackLength/3` and `2/3` |
 | `D_8009E73C` | `g_PlayerProgressA` | `s32` | 5 | `g_PlayerCar + 0x68` |
 | `D_8009E740` | `g_PlayerProgressB` | `s32` | 5 | `g_PlayerCar + 0x6C`; `A + B` is the value the position sort and lap test use |
@@ -1149,10 +1135,10 @@ and their local `extern`s were deleted.
 Two mechanical traps worth recording for the next pass:
 
 * **Inline asm does not follow `asm()` labels.** `func_8005F88C.c` references
-  `D_8019C70C`, `D_801E4408`, `D_801E41E8`, `D_8019C704`, `D_801E8A50` and
-  `D_801E6C70` inside `asm volatile` strings as `%hi(...)`/`%lo(...)`. Those
+  `g_BestTotalTimes`, `g_BestLapTimes`, `g_BestSectorTimes`, `g_BgmVolumeSetting`, `g_SfxVolumeSetting` and
+  `g_MonoOutput` inside `asm volatile` strings as `%hi(...)`/`%lo(...)`. Those
   files must keep the raw `D_` spelling; the same applies to `func_8001D338.c`
-  for `D_801E444C`. Renaming them there produces `undefined reference` at link.
+  for `g_TeamLogoClut`. Renaming them there produces `undefined reference` at link.
 * **Multi-declarator lines.** `extern s32 A, B, C;` with an `asm()` label
   appended attaches the label to the last declarator only. Every such line had
   to be split.
@@ -1167,10 +1153,10 @@ Two mechanical traps worth recording for the next pass:
 > only what the flag *does*). The observations are kept; the verdicts are not
 > current.
 
-* **`D_8019CB0C` (20 files)** - an alternate menu layout selector: it shifts
+* **`g_MenuAltLayout` (20 files)** - an alternate menu layout selector: it shifts
   panel x from `0xA8` to `0x69`, adds a `0x2C` wide offset, and makes
   `DrawScriptedSprite` skip script element types 9/19/29/39. It is only ever
-  assigned from `D_8009B338`, which round 2 proved is only ever written zero, so
+  assigned from `g_MenuAltLayoutSetting`, which round 2 proved is only ever written zero, so
   the alternate layout is unreachable in retail and cannot be characterised.
   Confirms and keeps the round-2 entry.
 * **`D_8019C768` — DISPROVEN, it is `g_FrameSyncThreshold`.** This entry read:
@@ -1202,16 +1188,16 @@ Two mechanical traps worth recording for the next pass:
   a "nothing reads this" claim made by grepping `src/` is only as complete as
   the split, and needs an objdump cross-reference before it is stated as fact.**
   Sections 3, 15g and 18f repeated this entry and are corrected in place.
-* **`D_8009B31C` (6 files)** - the fade-step argument of `func_8004FCE8`'s car
+* **`g_CarNamePlateStep` (6 files)** - the fade-step argument of `DrawCarNamePlate`'s car
   name plate. Its only write in the whole program is `= 0` in
-  `InitMenuMode`, and `func_8004FCE8` returns immediately when the argument
+  `InitMenuMode`, and `DrawCarNamePlate` returns immediately when the argument
   is 0, so the plate never draws in the shipped build. Same reasoning that left
-  `D_8009B338` unnamed in round 2.
-* **`D_801E4BC8` (5 files)** - swapped in lockstep with `g_VisibleCellMask`
+  `g_MenuAltLayoutSetting` unnamed in round 2.
+* **`g_VisibleCellList` (5 files)** - swapped in lockstep with `g_VisibleCellMask`
   (main view `-> &g_MainVisibleCellList`, mirror `-> &g_MirrorVisibleCellList`) and walked 64 times while
   the bitmask is rebuilt, then DMA'd to scratchpad with count `0x40`. The role is
   clear but the 16-byte element is still four unidentified words, so no name.
-* **`D_801E4028` (2 files)** - see 12a.
+* **`g_EnvSpareLerp` (2 files)** - see 12a.
 
 ### 12e. SDK data: identified, deliberately not renamed — SUPERSEDED
 
@@ -1235,33 +1221,33 @@ not lost.
 
 | address | files | what it is | how it was pinned |
 |---|---|---|---|
-| `D_80099048` | 7 | libcd debug verbosity 0/1/2 | `CdSetDebug` is its setter |
-| `D_8009905D` | 7 | last CD command byte | `CdLastCom` returns it |
-| `D_80099060` | 6 | 32 x `const char *` CdlCOM name table | `CdComstr` indexes it; strings are in `.rodata` |
-| `D_800990E0` | 5 | 8 x `const char *` interrupt-code names | `CdIntstr` indexes it |
-| `D_8009903C` | 7 | user sync/command-complete callback | `CdSyncCallback` swaps it; called as `fn(status, D_8009BAF0)` |
-| `D_80099040` | 6 | user data-ready (INT1) callback | `CdReadyCallback` swaps it |
-| `D_80099318` | 7 | 3 status bytes: sync / ready / data-end | the CD ISR writes each byte per interrupt code |
-| `D_80099300` | 6 | `-> 0x1F801800`, CD index/status register | literal address in `.data`; bit 5 tested as FIFO-not-empty |
-| `D_8009BAF0` / `D_8009BAF8` | 5 each | the two 8-byte CD result buffers | the ISR copies 8 response bytes into one or the other per interrupt |
-| `D_8009A588` | 9 | `-> 0x1F801C00`, SPU register base | literal address; `[0x1AA/2]` is SPUCNT |
-| `D_8009A4C0` | 6 | `-> 0x1F801074`, I_MASK | `GetIntrMask` / `SetIntrMask` are its accessors |
-| `D_8009DF20` | 10 | 24 x 16-byte SPU voice register shadow | `SsUtFlush` copies it to the SPU 16 bytes per voice; zeroed as 192 `u16` |
-| `D_8009E0B8` +0x04/0x0E/0x12/0x14/0x1B | 14/6/5/5/6/7 | one 24 x 0x34 libsnd voice-state table, and its `pitch`/`seq_sep`/`program`/`tone`/`status` fields | stride 0x34 in four places; count 24 from `SsUtFlush`'s terminator `< D_8009E0B8` |
-| `D_801E4BD0` +0x07/0x0C/0x16/0x1A | 6/6/5/5/11 | one 0x20-byte libsnd current-key-on record and its `program_index`/`tone`/`seq_sep`/`voice` fields | six offset-compatible local typedefs |
+| `g_CdDebugLevel` | 7 | libcd debug verbosity 0/1/2 | `CdSetDebug` is its setter |
+| `g_CdLastCommand` | 7 | last CD command byte | `CdLastCom` returns it |
+| `g_CdCommandNames` | 6 | 32 x `const char *` CdlCOM name table | `CdComstr` indexes it; strings are in `.rodata` |
+| `g_CdIntrNames` | 5 | 8 x `const char *` interrupt-code names | `CdIntstr` indexes it |
+| `g_CdSyncCallback` | 7 | user sync/command-complete callback | `CdSyncCallback` swaps it; called as `fn(status, g_CdSyncResult)` |
+| `g_CdReadyCallback` | 6 | user data-ready (INT1) callback | `CdReadyCallback` swaps it |
+| `g_CdSyncStatus` | 7 | 3 status bytes: sync / ready / data-end | the CD ISR writes each byte per interrupt code |
+| `g_CdReg0` | 6 | `-> 0x1F801800`, CD index/status register | literal address in `.data`; bit 5 tested as FIFO-not-empty |
+| `g_CdSyncResult` / `g_CdReadyResult` | 5 each | the two 8-byte CD result buffers | the ISR copies 8 response bytes into one or the other per interrupt |
+| `g_SndSpuRegs` | 9 | `-> 0x1F801C00`, SPU register base | literal address; `[0x1AA/2]` is SPUCNT |
+| `g_IrqMask` | 6 | `-> 0x1F801074`, I_MASK | `GetIntrMask` / `SetIntrMask` are its accessors |
+| `g_SndVoiceRegs` | 10 | 24 x 16-byte SPU voice register shadow | `SsUtFlush` copies it to the SPU 16 bytes per voice; zeroed as 192 `u16` |
+| `g_SndVoiceState` +0x04/0x0E/0x12/0x14/0x1B | 14/6/5/5/6/7 | one 24 x 0x34 libsnd voice-state table, and its `pitch`/`seq_sep`/`program`/`tone`/`status` fields | stride 0x34 in four places; count 24 from `SsUtFlush`'s terminator `< g_SndVoiceState` |
+| `g_SndCurrentAttr` +0x07/0x0C/0x16/0x1A | 6/6/5/5/11 | one 0x20-byte libsnd current-key-on record and its `program_index`/`tone`/`seq_sep`/`voice` fields | six offset-compatible local typedefs |
 | `g_SndKeyOffLow` / `g_SndKeyOffHigh` | 10 each | pending SPU KEY-OFF masks, voices 0-15 / 16-23 | `SsUtFlush` writes them to SPU halfword `0xC6/0xC7` |
-| `D_801E6C6C` | 5 | libsnd tick rate (50/60/120/240) | `SsSetTickMode` sets it; it is the tempo divisor |
-| `D_801E40AC` | 7 | libsnd voice-manager re-entrancy guard | the same `if (x != 1) { x = 1; ...; x = 0; }` in five API bodies |
-| `D_801E3FB0` | 6 | libsnd mono/stereo flag | `SsSetMono` sets 1, `SsSetStereo` sets 0 |
-| `D_801E4110` / `D_801E413C` | 6 / 5 | open VAB's `ProgAtr` table / `VabHdr` | both written in `SpuVmVSetUp` from the per-VAB registries |
-| `D_801E4CFC` | 6 | `u8[16]` per-VAB-id state, 0 free / 1 open / 2 allocated | `SsVabOpen` sets, `SsVabTransBody` promotes, `SsVabClose` frees |
+| `g_SndTickResolution` | 5 | libsnd tick rate (50/60/120/240) | `SsSetTickMode` sets it; it is the tempo divisor |
+| `g_SndUpdateLock` | 7 | libsnd voice-manager re-entrancy guard | the same `if (x != 1) { x = 1; ...; x = 0; }` in five API bodies |
+| `g_SndMonoMode` | 6 | libsnd mono/stereo flag | `SsSetMono` sets 1, `SsSetStereo` sets 0 |
+| `g_SndCurrentProgTable` / `g_SndCurrentVabHeader` | 6 / 5 | open VAB's `ProgAtr` table / `VabHdr` | both written in `SpuVmVSetUp` from the per-VAB registries |
+| `g_SndVabStatus` | 6 | `u8[16]` per-VAB-id state, 0 free / 1 open / 2 allocated | `SsVabOpen` sets, `SsVabTransBody` promotes, `SsVabClose` frees |
 
 ---
 
 ## 6. Disc asset archive (RAGE.BIN)
 
 All 135 assets live in one archive, `\RAGE.BIN;1`, indexed by a table of
-contents in its **first sector**. `func_80017BD4`'s loader reads that sector
+contents in its **first sector**. `SetTrackCameraTable`'s loader reads that sector
 once at boot and expands it into `g_AssetCdEntries`:
 
 ```
@@ -1283,7 +1269,7 @@ x 2 halves in the order BIG, MID, HI, OVAL - hence the loader's
 ### Car data block
 
 The first bytes of a car's `.1ST` are read directly by the menus through
-`D_8009E698`:
+`g_CarModelAsset`:
 
 | offset | meaning |
 |---|---|
@@ -1301,10 +1287,10 @@ Measured from the disc: all six OVAL variants are distinct data of normal size
 low-tier Oval data was never produced is **wrong**. What is true is that the
 course-select gate (`CanSelectNextCourse`) and the attract re-roll both
 require class >= 2 before Oval can be chosen, so variants 1 and 2 are not
-reachable that way; the no-save first-run path in `func_8001B5DC` does set
+reachable that way; the no-save first-run path in `UpdateMainMenuInput` does set
 class 0 with course 3, which selects OVAL1.
 
-### Default car table (`D_8007BE68`)
+### Default car table (`g_SaveDefaults`)
 
 Thirteen 8-byte entries, one per model, copied into the car table for a new
 game. Only **model 3 has `enabled = 1`**, so `CAR_3x` is the car the player
@@ -1315,7 +1301,7 @@ exactly the models whose asset data clears the automatic-gearbox flag. Two
 independent sources agree, which settles the encoding: **0 = automatic,
 1 = manual**.
 
-Models 10-12 sit outside the gradeable range (`func_80018A70` and the design
+Models 10-12 sit outside the gradeable range (`LoadUpgradedCarModel` and the design
 screen both gate on `g_PlayerCarIndex < 10`), so the game shows `GRADE ?` for
 them - its own handling of the four single-grade specials, not a defect.
 ---
@@ -1334,20 +1320,20 @@ verified with `make check VERSION=PAL` staying at
 |---|---|---:|---|
 | `MulMatrix2` | 0x80069568 | 21 | Loads m0 into the GTE rotation control registers (`ctc2 $0..$4`), pushes each column of m1 through `MVMVA` (`cop2 0x486012`: mx=rotation, v=V0, cv=none, sf=12) and stores the three result columns **back into m1**, returning m1. That destination is what separates it from `MulMatrix`/`MulMatrix0`. |
 | `SetDispMask` | 0x80065860 | 18 | Its own trace string at `g_MsgGpuSetDispMask` is `"SetDispMask(%d)...\n"`. Body issues GP1(03h): `0x03000000` when enabling, `0x03000001` when disabling, and clears the 0x14-byte cached DISPENV on disable. |
-| `ApplyMatrix` | 0x80069678 | 11 | Same `MVMVA` as the multiply family, but with a single vector: `lwc2 $0/$1` load an SVECTOR from arg1 and `swc2 $25/$26/$27` store MAC1..3 into the VECTOR at arg2. Callers confirm the widths (`SVec` in, `LVec` out in func_80031E98). |
-| `SsUtKeyOnV` | 0x80077C7C | 10 | Eight arguments `(voice, vabId, prog, tone, note, fine, volL, volR)`; rejects `voice >= 24` and an unknown program with -1, stamps the libsnd utility sep number `0x21` into the current-voice record `D_801E4BD0`, derives volume/pan from the two volumes, copies the ProgAtr/VagAtr fields and returns the voice number. Call sites pass note 0x3C. |
+| `ApplyMatrix` | 0x80069678 | 11 | Same `MVMVA` as the multiply family, but with a single vector: `lwc2 $0/$1` load an SVECTOR from arg1 and `swc2 $25/$26/$27` store MAC1..3 into the VECTOR at arg2. Callers confirm the widths (`SVec` in, `LVec` out in SampleTrackSurfaceHeight). |
+| `SsUtKeyOnV` | 0x80077C7C | 10 | Eight arguments `(voice, vabId, prog, tone, note, fine, volL, volR)`; rejects `voice >= 24` and an unknown program with -1, stamps the libsnd utility sep number `0x21` into the current-voice record `g_SndCurrentAttr`, derives volume/pan from the two volumes, copies the ProgAtr/VagAtr fields and returns the voice number. Call sites pass note 0x3C. |
 | `MulMatrix` | 0x80069458 | 9 | Instruction-for-instruction identical to `MulMatrix2` except that the four result stores target `a0` and the return is `a0` — the in-place form. |
-| `SquareRoot12` | 0x8006888C | 5 | Normalises with `Lzc`, runs the hyperbolic CORDIC in func_80068738 (the repeated shift-4 iteration is the giveaway) and re-scales. Simulated over the input range it returns exactly `64 * sqrt(a)` = `sqrt(a << 12)`, i.e. 12 fractional bits in and out — the `12` variant, not `SquareRoot0`. |
+| `SquareRoot12` | 0x8006888C | 5 | Normalises with `Lzc`, runs the hyperbolic CORDIC in CordicRotate (the repeated shift-4 iteration is the giveaway) and re-scales. Simulated over the input range it returns exactly `64 * sqrt(a)` = `sqrt(a << 12)`, i.e. 12 fractional bits in and out — the `12` variant, not `SquareRoot0`. |
 | `MemCopy` | 0x800681BC | 5 | Byte copy returning `dst`, NULL-guarded; shares a translation unit with the already-named `MemFill` (func_80068180). |
 | `MulMatrix0` | 0x80068B98 | 4 | The three-argument form of the same MVMVA multiply: result written to m2, m2 returned. |
 | `RotMatrix` | 0x80069D18 | 4 | Already identified in section 1; the callers now use the name. |
 
 Deliberately **left generic** in this region, because the Sony symbol could not
-be pinned: func_80067F38 and func_80067F04 (the libgpu timeout watchdog — they
+be pinned: Gpu_CheckTimeout and Gpu_ArmTimeout (the libgpu timeout watchdog — they
 own the `"GPU timeout:que=%d,..."` / `"func=(%08x)(%08x,%08x)"` strings and the
-`VSync(-1) + 240` deadline, but the public name is unknown), func_8006AB5C (a
-libcd interrupt decoder, see section 15d), and the software matrix routines func_80069110 /
-func_80069728 / func_800696C8.
+`VSync(-1) + 240` deadline, but the public name is unknown), CdReadInterruptStatus (a
+libcd interrupt decoder, see section 15d), and the software matrix routines ScaleMatrixL /
+ScaleMatrix / ApplyMatrixSV.
 
 ### Namco game code (< 0x80063200)
 
@@ -1357,40 +1343,40 @@ func_80069728 / func_800696C8.
 | `BuildRotMatrixY` | 0x8001A530 | 24 | Fills `m[0][0]=c, m[0][2]=-s, m[1][1]=0x1000, m[2][0]=s, m[2][2]=c` from rsin/rcos of a 12-bit angle — the Y rotation. Siblings differ only in which row/column holds the identity. |
 | `BuildRotMatrixZ` | 0x8001A4C0 | 13 | Same shape with `m[2][2] = 0x1000`. |
 | `BuildRotMatrixX` | 0x8001A5A0 | 12 | Same shape with `m[0][0] = 0x1000`. |
-| `Atan2` | 0x8001A6AC | 12 | Four-quadrant arctangent over the table `D_8007B664`, in 12-bit angle units (`0x400` = 90 degrees). **Argument order is (x, y)**, the reverse of C's `atan2`: `Atan2(0, +y)` is `0x400`, and callers pass `(dx, dz)` / `(dx, dy)`. |
-| `SelectModelBank` | 0x80017A10 | 12 | Points the scratchpad bank cursor (0x1F800050/54/58) and `g_ModelBankCount` at entry `index` of the registered bank table `D_801E41A8`; `SubmitModel` reads exactly those slots. |
+| `Atan2` | 0x8001A6AC | 12 | Four-quadrant arctangent over the table `g_AtanTable`, in 12-bit angle units (`0x400` = 90 degrees). **Argument order is (x, y)**, the reverse of C's `atan2`: `Atan2(0, +y)` is `0x400`, and callers pass `(dx, dz)` / `(dx, dy)`. |
+| `SelectModelBank` | 0x80017A10 | 12 | Points the scratchpad bank cursor (0x1F800050/54/58) and `g_ModelBankCount` at entry `index` of the registered bank table `g_ModelBanks`; `SubmitModel` reads exactly those slots. |
 | `SetupDisplay240` | 0x8001BE9C | 11 | `SetGeomOffset(0xA0, 0x78)` + `SetGeomScreen(0x140)`, then the def-draw/def-disp env pair for two 320x240 buffers stacked at y=0 and y=0xF0, with (r, g, b) as the background clear colour. |
 | `GetAngleDelta` | 0x8002A7C4 | 10 | Signed shortest delta between two 12-bit angles (already documented in-file). |
 | `StartCdVolumeFade` | 0x80042CCC | 10 | Sets the remaining frame count of the CD-DA volume fade, clamped to +/-0xFFF; callers pass 1, 8, 30, 60, 120, 250 frames. |
-| `UploadImageAsset` | 0x8001A3C0 | 10 | Walks the chain of `GameImageBlock` records in a loaded image asset and hands each to func_8001A2E0, which `LoadImage`s it into VRAM. |
-| `SubmitCourseModel` | 0x800296B4 | 9 | Hand-written GTE engine entry point. Reads the **course** object bank pointer from scratchpad 0x1F800048 (the one func_80017A6C installs, stride 12 bytes, size `g_CourseModelCount`), indexes it by arg1 and interprets the model's opcode list through `jtbl_8007DA54`. Every caller clamps arg1 against `g_CourseModelCount` with a fallback of 1. |
+| `UploadImageAsset` | 0x8001A3C0 | 10 | Walks the chain of `GameImageBlock` records in a loaded image asset and hands each to UploadImageBlock, which `LoadImage`s it into VRAM. |
+| `SubmitCourseModel` | 0x800296B4 | 9 | Hand-written GTE engine entry point. Reads the **course** object bank pointer from scratchpad 0x1F800048 (the one RegisterCourseModels installs, stride 12 bytes, size `g_CourseModelCount`), indexes it by arg1 and interprets the model's opcode list through `jtbl_8007DA54`. Every caller clamps arg1 against `g_CourseModelCount` with a fallback of 1. |
 | `SetCameraRotMatrix` | 0x8001A610 | 9 | Composes Y*X*Z from the scratchpad camera angles at 0x1F800018 / 0x1C / 0x20 into the scratchpad matrix 0x1F800028 and installs it with `SetRotMatrix`; `g_MirrorViewMatrix` receives the same product pre-multiplied by a 180-degree Y turn. |
-| `DrawCourseObjects` | 0x8004123C | 9 | The per-frame loop over the world object array `D_801E4B2C` (`D_801E4BBC` entries): sector-bitmask cull, Z rotation, GTE transform, shade/semi-trans mode word, then `SubmitCourseModel` / `...2`. |
+| `DrawCourseObjects` | 0x8004123C | 9 | The per-frame loop over the world object array `g_CourseObjects` (`g_CourseObjectCount` entries): sector-bitmask cull, Z rotation, GTE transform, shade/semi-trans mode word, then `SubmitCourseModel` / `...2`. |
 | `AddTilePrim` | 0x80032F34 | 8 | `SetTile` + `AddPrim` on a caller-supplied 0x10-byte packet, returning the advanced cursor. Declared per translation unit rather than in a header: callers disagree on whether `ot`/`prim` are pointers or `s32`. |
 | `UpdateCamera` | 0x80043BCC | 8 | The camera-mode state machine (already documented in-file). Also per-TU, for the same reason. |
-| `UpdateEnvironment` | 0x80045CD4 | 8 | Advances the course environment command script `D_801E40E8`, cross-fades the 16-entry sky/fog CLUT between `g_EnvironmentModePrev` and `g_EnvironmentMode` into VRAM at (0xE0, 0x1E6), then updates the GTE far colour and fog distance. **It draws nothing** — the "draws the sky/background" reading is wrong; `DrawSkyBackground` (func_800418D4) is the drawing half. |
+| `UpdateEnvironment` | 0x80045CD4 | 8 | Advances the course environment command script `g_EnvScriptCursor`, cross-fades the 16-entry sky/fog CLUT between `g_EnvironmentModePrev` and `g_EnvironmentMode` into VRAM at (0xE0, 0x1E6), then updates the GTE far colour and fog distance. **It draws nothing** — the "draws the sky/background" reading is wrong; `DrawSkyBackground` (func_800418D4) is the drawing half. |
 | `SubmitModel` | 0x80028DEC | 7 | The same engine entry point for the bank at scratchpad 0x1F800050, i.e. the one `SelectModelBank` installs; it also mirrors the GTE rotation matrix when the scratchpad mirror flag is set. |
-| `StartCdAudio` | 0x80042BF0 | 7 | Posts CD command 1, whose handler (func_80043494) issues `CdControl(CdlPlay)`. |
-| `RequestCdTrack` | 0x80042BC0 | 6 | Posts a pending track index for the func_800432A8 seek/play state machine. |
+| `StartCdAudio` | 0x80042BF0 | 7 | Posts CD command 1, whose handler (StepCdPlayRequest) issues `CdControl(CdlPlay)`. |
+| `RequestCdTrack` | 0x80042BC0 | 6 | Posts a pending track index for the StepCdTrackRequest seek/play state machine. |
 | `ResetCdAudioState` | 0x80042C94 | 6 | Clears the pending track and command and resets the current track index to 2. |
-| `SetCdVolume` | 0x80042FA0 | 6 | Scales the four `D_8007F5A8` mix values by 0..0x7F into both current and target levels and pushes them through `CdMix` (func_8006A94C, a one-line `CD_mix` wrapper returning 1). |
+| `SetCdVolume` | 0x80042FA0 | 6 | Scales the four `g_CdMixPresets` mix values by 0..0x7F into both current and target levels and pushes them through `CdMix` (func_8006A94C, a one-line `CD_mix` wrapper returning 1). |
 | `DrawCars` | 0x800389F0 | 6 | Selects model bank 1 and calls `DrawCar` for each of the 11 runtime cars with `activeFlag != -1 && field_BC == 1`. |
 | `FindTrackSegment` | 0x80030EB4 | 6 | Spiral search for the track segment quad containing the car (already documented in-file). |
-| `GetCarUnlockLevel` | 0x8001785C | 6 | `g_CarTable[i].modelVariant + D_8007C474[i]` — the progress level a purchase of this model's next grade requires. (Listed here as `GameGetCarModelIndex` until section 17b; the source name was always the right one.) |
-| `GetAngleDistance` | 0x8002A788 | 6 | Unsigned companion of `GetAngleDelta`. Declared **unprototyped** in the header on purpose: func_8002A810 calls it with two extra arguments the original left live in a2/a3. |
+| `GetCarUnlockLevel` | 0x8001785C | 6 | `g_CarTable[i].modelVariant + g_CarModelUnlockBase[i]` — the progress level a purchase of this model's next grade requires. (Listed here as `GameGetCarModelIndex` until section 17b; the source name was always the right one.) |
+| `GetAngleDistance` | 0x8002A788 | 6 | Unsigned companion of `GetAngleDelta`. Declared **unprototyped** in the header on purpose: UpdateCarDrivetrain calls it with two extra arguments the original left live in a2/a3. |
 | `SetupDisplay480` | 0x8001C088 | 5 | The 320x480 variant of `SetupDisplay240` (`SetGeomOffset(0xA0, 0xF0)`, both envs full height). |
 | `SubmitCourseModel2` | 0x80029E50 | 5 | Byte-identical to `SubmitCourseModel` except it dispatches through `jtbl_8007DA64`. Selected by `DrawCourseObjects` on the per-object flag (bit 2 when `g_IsEnvironmentMode4`, else bit 1). The `2` is deliberate — what the second opcode table renders differently is not proven. |
-| `RegisterModelBank` | 0x80017948 | 5 | Rebases a freshly loaded model bank's internal offsets to absolute addresses and stores it at `D_801E41A8[index]`. |
+| `RegisterModelBank` | 0x80017948 | 5 | Rebases a freshly loaded model bank's internal offsets to absolute addresses and stores it at `g_ModelBanks[index]`. |
 | `InitRenderState` | 0x80017884 | 5 | Seeds the scratchpad render state: draw distance 0xA, fog/far colours, 0x140x0xF0 screen, mirror flag from `g_MirrorMode`, visibility-mask pointer. |
 | `PauseCdAudio` | 0x80042C0C | 3 | Posts CD command 2, whose handler captures `CdlGetlocP` and then issues `CdlPause`. |
 | `ResumeCdAudio` | 0x80042C28 | 2 | Undoes the pause, replaying the track when the pause crossed a track boundary. |
 | `StepCdVolumeFade` | 0x80042D10 | 2 | One frame of the fade, then `CdMix`. |
 
-Deliberately **left generic** here: func_80019EFC (8 files) picks the target
-page of the two-state VRAM texture swap that func_8001A030 walks one row at a
-time — the mechanism is clear but what the two states *are* is not; func_8004FCE8
+Deliberately **left generic** here: RequestTrackTexturePage (8 files) picks the target
+page of the two-state VRAM texture swap that StepTrackTextureSwap walks one row at a
+time — the mechanism is clear but what the two states *are* is not; DrawCarNamePlate
 (6) draws an 8x16 glyph out of a strip indexed by the car model index, subject
-unproven; func_80018410 (6) requests main-state 3 asset loading, and what state
+unproven; RequestSelectBgmAssets (6) requests main-state 3 asset loading, and what state
 3 selects is not established.
 
 ### Existing names propagated to their call sites
@@ -1444,7 +1430,7 @@ names the phase:
 | Name | Addr | Evidence |
 |---|---|---|
 | `ServiceAssetLoad` | 0x80019C04 | 12-way `switch (g_AssetRequestType)` over the loaders below, gated on `g_AssetLoadState != 0` |
-| `SetTrackCameraTable` | 0x80017BD4 | stores its argument in D_8019C9A8, the camera/horizon row base documented in `game/render.h`; fed sub-block 0 of the `.2ND` track pack |
+| `SetTrackCameraTable` | 0x80017BD4 | stores its argument in g_TrackRenderTable, the camera/horizon row base documented in `game/render.h`; fed sub-block 0 of the `.2ND` track pack |
 | `ResetAssetLoader` | 0x80017BE4 | aborts a running CdRead (`g_CdLoadPhase == 4`) and clears all three state words |
 | `EnableCdAudioMode` | 0x80017C2C | `CdSync` then `CdControl(CdlSetmode, 0x07)` = report/autopause/CDDA; the last step of every track load |
 | `LoadAssetBlocking` | 0x80017E48 | `while (LoadAsset(...) == 0) {}` |
@@ -1454,7 +1440,7 @@ names the phase:
 | `LoadSaveScreenAssets` | 0x80018344 | phase 2, asset 6 = SAVE.TMS |
 | `LoadSelectBgmAssets` | 0x80018484 | phase 3, asset 7 = SELBGM.BIN, split into its three sub-blocks |
 | `LoadCarSelectAssets` | 0x80018588 | phase 4: uploads the SELBGM bank, loads asset 8 = SELECT.BIN, then the player's `CAR_xx.1ST`. **The dynamic trace guessed "GameLoadRaceAudioBank" for this one; the asset indices say otherwise.** |
-| `LoadCarModel` | 0x800188B8 | phase 5, `10 + 2 * GetCarAssetIndex(car, car->modelVariant)` into the double-buffered showroom slot D_801E4090 (+0x20000 when `g_CarModelSlot == 0`) |
+| `LoadCarModel` | 0x800188B8 | phase 5, `10 + 2 * GetCarAssetIndex(car, car->modelVariant)` into the double-buffered showroom slot g_CarModelBuffer (+0x20000 when `g_CarModelSlot == 0`) |
 | `LoadUpgradedCarModel` | 0x80018A70 | phase 6, the same body but with `modelVariant + 1` — the next grade's car, i.e. the upgrade preview |
 | `LoadOptionScreenAssets` | 0x80018C0C | phase 7, asset 9 = OPTION.BIN |
 | `LoadRoundAssets` | 0x80018DF8 | phase 8, the `GP*.TMS` round screen then asset 0x56 = VOICE.BIN; its requester also rolls a random class when `g_GrandPrixMode == 0` |
@@ -1479,7 +1465,7 @@ the exact arithmetic inverse of `RegisterModelBank`;
 `g_CourseModelCount`; `SetCarImageSlot` / `UploadCarImage` (0x80017B44 /
 0x80017B5C) and `SetCarModelSlot` / `SelectCarModelSlot` (0x80017B94 /
 0x80017BAC) are two tiny registries — the second pair is what `game/asset.h`
-already described as "the entry selected by func_80017BAC".
+already described as "the entry selected by SelectCarModelSlot".
 
 ### 13b. FMV playback (`0x8001E6B4`–`0x8001F018`)
 
@@ -1492,7 +1478,7 @@ class is cleared) and `BeginEndingFmv` (0x80019BB8, stream 10, return scene
 
 `BeginFmv` (0x8001E6B4) stops the sound, resets CD audio, sets
 `g_SceneId = 5` and stores the return scene in `g_StreamReturnScene`.
-`UpdateFmv` (0x8001E71C) then walks `D_8009F094`: 0 →
+`UpdateFmv` (0x8001E71C) then walks `g_FmvState`: 0 →
 `StartFmvPlayback` (0x8001E79C, display setup + `SetupFmvBuffers`
 0x8001EB14 + `InitFmvContext` 0x8001EA7C + `OpenFmvStream` 0x8001EB5C),
 1 → `DecodeFmvFrame` (0x8001E8A4), 2 → `EndFmv` (0x8001EA34).
@@ -1530,7 +1516,7 @@ names rather than libcd's lowercase static names, since the project already uses
 `func_8006DF94` was declared `ResetCallback` in `psyq/kernel.h`; it is really
 `DMACallback`, a kernel-table thunk whose wrappers pass 0, 1, 2, 3 and 4 —
 MDECin, MDECout, GPU, CD-ROM and SPU. **It carries that name in the tree now**,
-and the freed name `ResetCallback` belongs to func_8006DF34 (17b item 4). That
+and the freed name `ResetCallback` belongs to KernelCallbackSlot3 (17b item 4). That
 settles several names at once:
 
 | Name | Addr | Evidence |
@@ -1560,7 +1546,7 @@ that really takes arguments is the tell: look for a caller that names them.
 
 ### 13e. CD-DA pump (`0x8004310C`–`0x80043974`)
 
-`game/cd.h` already documented the request words D_8007F600..D_8007F60C; this
+`game/cd.h` already documented the request words D_8007F600..g_CdCommandStep; this
 pass names the machine that drains them. `TickCdAudio` (0x80043974) runs
 once per frame and issues at most one `CdControl`: a pending track goes to
 `StepCdTrackRequest` (0x800432A8, `CdlSeekP 0x16`), otherwise
@@ -1570,7 +1556,7 @@ or `StepCdResumeRequest` (0x800437B8, `CdlPlay`). The play and resume steps
 are byte-identical duplicates; they are told apart by which pending value each
 serves — `StartCdAudio` posts 1 and `ResumeCdAudio`'s
 crossed-a-track-boundary branch posts 3. `InitCdAudio` (0x800438BC) is the
-one-time setup, `BuildCdTrackTable` (0x800431BC) fills D_8009AFD4 from
+one-time setup, `BuildCdTrackTable` (0x800431BC) fills g_CdTrackLocs from
 `CdGetToc` (each audio track pushed 0x3C sectors in) plus `DsSearchFile` rows,
 and `ApplyCdVolume` / `SetCdVolumeSetting` / `SetCdMixPreset`
 (0x8004310C / 0x80043134 / 0x8004318C) are the three ways the attenuator is
@@ -1602,7 +1588,7 @@ independent split along the same line.
 
 `InitSaveDefaults` (0x80021338, called once from `InitSubsystems`) fills
 every memory-card-backed global with new-game values: the three car tables from
-D_8007BE68, the three `GameRaceProgress` slots via `ResetProgressSlot`
+g_SaveDefaults, the three `GameRaceProgress` slots via `ResetProgressSlot`
 (0x80021288), both course-progress blocks via `ResetCourseProgress`
 (0x800212F0), `g_MaxClassReached`, the BGM selection and the three audio
 settings, which it hands to `ApplyAudioSettings` (0x80021224).
@@ -1618,29 +1604,29 @@ what makes "apply", not "init", the right verb. `SetEffectVolumeSetting`
 > named `func_80019EFC` `RequestTrackTexturePage`. The *functions* below are
 > still raw.
 
-- `func_800271EC`, `func_80026570`, `func_80026AE0` and `func_80026920`, plus
-  their handler tables g_PrologueSteps / D_8007D6B8 / D_8007D6D0, are attract- and
+- `TickPrologueStep`, `UpdateBgmSelectScene`, `UpdateAttractDemoScene` and `UpdateAttractDemoRace`, plus
+  their handler tables g_PrologueSteps / g_BgmSelectSteps / g_AttractDemoSteps, are attract- and
   replay-sequence drivers. The dynamic trace proposed `UpdateRaceScene` and
   `GameDrawRaceSceneSubsystems` for the last two, but reading them shows they
   are per-sequence step functions with hard-coded frame thresholds, not a race
   driver and not a subsystem fan-out. Naming them needs each sequence
   identified first.
-- `func_80017AD0` registers a 0x800 + 0x1000 + table triple out of the `.2ND`
+- `InstallTerrainCellData` registers a 0x800 + 0x1000 + table triple out of the `.2ND`
   pack; what the first two blocks are is not established.
-- `func_8004B8B4` clamps two globals (0x40..0x100 and 0..0x100) and derives
+- `RampTeamLogoCanvas` clamps two globals (0x40..0x100 and 0..0x100) and derives
   g_TeamLogoZoomSpan from the second; it has one caller and nothing else reads them.
 - `func_8004B5C8`, `func_8004B6CC`, `func_8004B764`, `func_8004B7F8`,
   `func_8004CBE4`, `func_8004CC14` and `func_8004CC44` draw UI widgets but are
   reached only through tables, so which panel each belongs to is unproven.
-- `func_8004CED0` / `func_8004CF00` both `LoadImage` into `g_TeamLogoClutRect`,
+- `RestoreTeamLogoClut` / `UploadTeamLogoClut` both `LoadImage` into `g_TeamLogoClutRect`,
   one from a ROM table and one from `g_TeamLogoClut`; which is "default" and
   which is "current" is a guess until their two callers are named.
-- `func_80027874` draws a proportional string of 0x18-tall glyphs into the
+- `DrawSpriteString` draws a proportional string of 0x18-tall glyphs into the
   scratchpad primitive buffer. It is clearly a third text renderer alongside
   `DrawProportionalText` and `DrawText8x8`, but nothing yet pins which
   font it uses.
 - `func_8001E684` is not a function at all: it is a nonmatching label inside
-  `func_8001DFC0`'s epilogue, already listed in
+  `DrawCar`'s epilogue, already listed in
   `configs/PAL/nonmatching_labels.main.txt`.
 
 ## 14. Subsystem directory pass (`src/main/PAL/main/<subsystem>/`)
@@ -1650,7 +1636,7 @@ track render audio cd fmv asset save pad gte sdk`. Moving a unit rewrites three
 things in lockstep — the `.c` path, the `configs/PAL/main.yaml` name token, and
 the `INCLUDE_ASM` first argument.
 
-### 14a. The scene-handler table `D_8007C268`
+### 14a. The scene-handler table `g_SceneHandlers`
 
 The 34-entry word table at `0x8007C268` is indexed by `g_SceneId`
 (`D_801E42E4`) and holds the per-frame handler of every scene. Dumping it is
@@ -1659,31 +1645,31 @@ are scene handlers with no other distinguishing globals:
 
 | id | handler | what it is |
 |---:|---|---|
-| 1 | func_800232B4 | boot logo sequence, hands over to `BeginIntroFmv` |
-| 2 / 3 | func_8001AF70 / `EnterTitleScreen` | title entry (menu-side / 3D-side) |
+| 1 | UpdateBootLogoScene | boot logo sequence, hands over to `BeginIntroFmv` |
+| 2 / 3 | EnterFrontend / `EnterTitleScreen` | title entry (menu-side / 3D-side) |
 | 4 | `UpdateFrontend` | title + main menu |
 | 5 | `UpdateFmv` | FMV playback |
 | 6 | `InitMenuMode` | enter the fourteen-screen menu mode |
-| 7 | func_80022EE4 | return scene of `BeginClassFmv` |
-| 8 | func_8005ACA0 | menu-mode per-frame dispatcher |
-| 9 / 10 | func_8001C7BC / func_8001CFB4 | ROUND screen: prize money, best times, BGM selector |
-| 11 / 12 | func_8003609C / func_800363D4 | the race |
-| 13..16 | func_800215FC / func_80021748 / func_80021920 / func_80021964 | LOST RACE → TRY AGAIN / END RACE prompt, then the continue countdown |
-| 17..20 | func_8001FD3C / func_80020C24 / func_80020DDC / func_80022748 | RESULT, prize money / promotion, OPTION, record entry |
-| 21 | func_80022794 | record name entry |
-| 22 | func_800235D8 | enter the attract 3D scene |
-| 23 | func_80025870 | attract 3D scene |
-| 24..26 | func_800613B8 / func_80061458 / func_80061520 | SAVE & LOAD |
-| 27..32 | func_80025A14 … func_800271EC | attract / replay sequence steps |
-| 33 | func_80022F2C | return scene of `BeginEndingFmv` |
-| 34 | func_80022FAC | the post-ending still, fades back to the title |
+| 7 | ReturnFromClassFmv | return scene of `BeginClassFmv` |
+| 8 | UpdateMenuMode | menu-mode per-frame dispatcher |
+| 9 / 10 | EnterRoundScreen / UpdateRoundScreen | ROUND screen: prize money, best times, BGM selector |
+| 11 / 12 | EnterRaceScene / UpdateRaceScene | the race |
+| 13..16 | EnterLostRaceScreen / UpdateLostRaceScreen / EnterRaceEndScreen / UpdateRaceEndScreen | LOST RACE → TRY AGAIN / END RACE prompt, then the continue countdown |
+| 17..20 | UpdateReplayScene / EnterPrizeScreen / UpdatePrizeMoneyScreen / EnterRecordEntry | RESULT, prize money / promotion, OPTION, record entry |
+| 21 | UpdateRecordEntry | record name entry |
+| 22 | EnterAttractScene | enter the attract 3D scene |
+| 23 | UpdateOptionScene | attract 3D scene |
+| 24..26 | EnterMemoryCardMenu / EnterMemoryCardMenuFromLoad / UpdateMemoryCardMenu | SAVE & LOAD |
+| 27..32 | EnterBgmSelectScreen … TickPrologueStep | attract / replay sequence steps |
+| 33 | ReturnFromEndingFmv | return scene of `BeginEndingFmv` |
+| 34 | UpdateEndingStill | the post-ending still, fades back to the title |
 
 `g_GameMode` (`D_8019CB14`) is a *second*, independent dispatcher over
 `g_GameModeHandlers` (`D_8007D67C`, 12 entries). Reading its rows shows it is
 the setup menu: 0 is the fade transition, 1 the six-row root menu, 2/3/4 its
 sub-panels, 5 the sound settings (BGM / SFX / mono), 6 the screen-position
 adjust, and 7..11 the already-named controller-configuration screens. That is
-what files `func_80023A60`, `func_80023BB4` and `func_800250BC` under `menu/`.
+what files `DrawFullscreenFadeTile480`, `DrawOptionRootMenu` and `UpdateSoundSettingAdjust` under `menu/`.
 
 ### 14b. Named in this pass
 
@@ -1711,30 +1697,30 @@ These straddle two subsystems; each was filed by which functions dominate the
 unit by word count, and the losing half is recorded here so the choice can be
 revisited.
 
-- `func_8001DAB0` → `render/`: the render-object submitter and `DrawCar`
+- `DrawPlayerCarModel` → `render/`: the render-object submitter and `DrawCar`
   (769 words) against `BeginFmv` / `UpdateFmv` (58 words).
-- `func_8002317C` → `boot/`: the boot logo scene against the attract-scene
-  entry `func_800235D8`.
-- `func_80020DDC` → `menu/`: the OPTION screen against `InitSaveDefaults`
+- `DrawBootLogo` → `boot/`: the boot logo scene against the attract-scene
+  entry `EnterAttractScene`.
+- `UpdatePrizeMoneyScreen` → `menu/`: the OPTION screen against `InitSaveDefaults`
   and its `GameReset*` helpers, which are boot-time.
-- `func_80041840` → `track/`: `DrawSkyBackground` (1211 words) against the
+- `DrawTerrainCells` → `track/`: `DrawSkyBackground` (1211 words) against the
   five one-line CD-DA request wrappers at the tail (67 words), which belong to
   `cd/`.
-- `func_800271EC` → `sdk/`: scene 32's handler (19 words) against libcd
+- `TickPrologueStep` → `sdk/`: scene 32's handler (19 words) against libcd
   `cdread.c`'s three statics (276 words).
-- `func_800333DC` → `race/`: the tachometer HUD against `func_80033AA0`, the
+- `DrawWrongWayWarning` → `race/`: the tachometer HUD against `DrawFullscreenFadeTile`, the
   fade overlay every screen in the game calls.
-- `func_80043B18` / `func_80043BCC` (`UpdateCamera`) → `track/`, on the
+- `FindNearestTrackCamera` / `func_80043BCC` (`UpdateCamera`) → `track/`, on the
   strength of "track cameras" being the only camera entry in the taxonomy;
   `render/` is equally arguable.
-- The libgpu internals `func_80065738`–`func_80067F38` → `sdk/`. The placed
+- The libgpu internals `SetGraphQueue`–`Gpu_CheckTimeout` → `sdk/`. The placed
   libgpu units are already split between `render/` (`DrawOTag`, `GetPrimAddr`,
   `SetDrawTPage`, `GetDrawEnv`) and `sdk/` (`LoadImage`, `GetDispEnv`,
   `Gpu_WriteGp1`, `DumpClut`, `Gpu_LoadTexImageAndGetTPage`), so there is no
   consistent precedent to follow. libgte went to `render/` instead, where all
   five already-placed libgte units (`SetRotMatrix`, `SetFogNear`,
   `MatrixApply*`) live.
-- `func_8005ECE0` → `save/` on its own `"bu%1d%1d:"` device strings and
+- `PollMemoryCardStatus` → `save/` on its own `"bu%1d%1d:"` device strings and
   `BiosFormatDevice` call, against an adjacency that says `cd/`. Note that its
   two neighbours `cd/GameCdReadStatusPair` and `cd/GameClearCdResultEvents` are
   the same family and one of them includes `game/memcard.h`; the three probably
@@ -1755,8 +1741,8 @@ Names that leak into `render/`, `menu/`, `asset/`, `cd/`, `fmv/`, `sdk/` or
 `boot/` were applied **only inside the three gameplay directories**; those files
 keep the raw `D_` / `func_` spelling and still link, because the emitted symbol
 never changed. The same applies to the four inline-`asm` `%hi`/`%lo` references
-in `car/paint_color.c`, which must keep the raw `D_8019CB38` /
-`D_8019CB3A` spelling (see 12c).
+in `car/paint_color.c`, which must keep the raw `g_PaintBlendShade0` /
+`g_PaintBlendShade1` spelling (see 12c).
 
 ### 15a. The wrong-way warning — one chain, four names
 
@@ -1778,7 +1764,7 @@ reaches three directories and a HUD element nobody had placed.
 
 Hence `field_B8` is now `facingBackwards`, `D_8009E78C` (the player's copy) is
 `g_PlayerFacingBackwards`, and the test `g_PlayerFacingBackwards != g_RaceSeries`
-that guards `func_800333DC` is the wrong-way condition. `D_801E8A8C`, which
+that guards `DrawWrongWayWarning` is the wrong-way condition. `D_801E8A8C`, which
 counts those frames, is `g_WrongWayTimer`: past 10 frames the banner shows and a
 cue repeats, `UpdateRivalCueGate` mutes the rival cues, and in Time Attack 60
 frames on lap 0 forces `g_RacePhase = 5` and ends the run. `func_800333DC` is
@@ -1829,7 +1815,7 @@ clamped to `[500, g_CarSpec->revLimit]`, handed to the engine-sound driver, and
 passed to `DrawTachometer` (`func_8003351C`), which turns it into the needle
 angle `needleAngleMin + rpm * (needleAngleMax - needleAngleMin) / 10000`.
 `D_801E4170` (`g_EngineRpmJitter`) is the idle/redline wobble added to it for
-both the sound and the needle. `D_8009E806` is `g_PlayerCar.field_132`, the
+both the sound and the needle. `g_PlayerGear` is `g_PlayerCar.field_132`, the
 current gear, drawn as a single glyph by `DrawHudDigit` (`func_80033B7C`,
 an 8x8 `SPRT_8` with `u = digit * 8`).
 
@@ -1913,7 +1899,7 @@ symbols `g_PrologueLine{X,Y,Text}` — see 18d.) Race spine:
 - **`D_8009E6A0` → `g_RivalCueEnabled`, not `g_CommentaryEnabled`.** Every
   reader is inside `UpdateRivalRubberBand`, where all eight cues (0x2D,
   0x2F, 0x30, 0x32-0x34, 0x36, 0x37) are individually wrapped in
-  `if (D_8009E6A0 != 0)`, and those cues fire from rival-proximity events. It is
+  `if (g_RivalCueEnabled != 0)`, and those cues fire from rival-proximity events. It is
   tri-state (`EnterRaceScene` writes 1, `UpdateLapAndFinish` writes 2),
   so it is not a boolean "enabled". "Commentary" would assert that the cues are
   speech; the call sites only prove they are about rivals. Same reasoning
@@ -1931,19 +1917,19 @@ symbols `g_PrologueLine{X,Y,Text}` — see 18d.) Race spine:
 - **`func_8003351C` keeps `DrawTachometer`; `func_8002F458` is
   `DrawPlayerTachometer`.** The wrapper only picks the dial-lighting mode
   from `g_EnvScriptClock` and forwards `g_EngineRpm + g_EngineRpmJitter`; the
-  drawing is all in `func_8003351C`.
+  drawing is all in `DrawTachometer`.
 - **`D_8007D404` → `g_CourseNames` is an alias of `&g_GrandPrixNames[11]`.** The
   same four pointers are reachable both ways; the second name is kept because
-  every user of `D_8007D404` indexes it with `g_CourseIndex`, not with a class
+  every user of `g_CourseNames` indexes it with `g_CourseIndex`, not with a class
   number.
 - **`D_801E774C` → `g_RankingTimes` is `&g_RankingRecords[0][0][0].v8`**, the
   `S22` record's time field, indexed with stride 20 words. It is a split symbol
-  of `D_801E7744`, in the pattern section 3 documents for `g_Cars`.
+  of `g_RankingRecords`, in the pattern section 3 documents for `g_Cars`.
 
 ### 15f. Dead code found while naming
 
 Verified against a full `objdump -d build/PAL/main.elf`, checking both the symbol
-and the encoded `jal` word, and against the scene table `D_8007C268`. **Re-checked
+and the encoded `jal` word, and against the scene table `g_SceneHandlers`. **Re-checked
 at `0568a8af` and still true** — every address below has zero `jal`/`j` sites in
 the linked image. The check is one command, so re-run it rather than trusting
 this paragraph:
@@ -1955,12 +1941,12 @@ objdump -d build/PAL/main.elf | grep -cE 'jal[ \t]+8003cdf4 '
 
 - **`race/wheel_mode.c` and the WheelMode half of `race/race_runtime.c` are an
   unreachable game mode.**
-  `func_80037200` and `func_80037D90` have zero references and are not in the
+  `UpdateFreeCameraRaceScene` and `UpdateWheelModeScene` have zero references and are not in the
   scene table, and with them go `SeedWheelModeWheels`, `UpdateWheelModeWheels`,
   `DrawWheelModeWheels`, `CountHitWheelModeWheels`, `DrawLapNumber`,
-  `ApplyTrackReverbZone` and `func_80038288`. `UpdateFreeLookCamera`
+  `ApplyTrackReverbZone` and `GetWheelModeAngle`. `UpdateFreeLookCamera`
   (`func_8003CF14`) and `g_FreeCameraAngleOffset` are reachable only from it.
-  `func_80037D90` draws `"CONGRATULATIONS!!"` and counts to 257 laps, so the cut
+  `UpdateWheelModeScene` draws `"CONGRATULATIONS!!"` and counts to 257 laps, so the cut
   The scene's operative counter is the lap number. Six wheels from model 2 of
   the player's car bank are placed in a line and react physically when hit,
   while `g_WheelModeHitCount` is never consulted by the completion logic. A
@@ -1985,32 +1971,32 @@ The names are kept: the code is in the ROM and has to be read by someone.
 > `D_8019C90C` is `g_TileStripBuffers`, `D_801E4FB4` is `g_DragScale` (it *is*
 > read — see 18e) and `D_8019C768` is `g_FrameSyncThreshold` (12d).
 
-- **`func_800340D8`** (called once from race init) builds two 12000-byte buffers
+- **`BuildTileStrips`** (called once from race init) builds two 12000-byte buffers
   of 512 chained 2x1 `TILE`s on a skewed 16x32 grid at `x = 0xCD - 3*col`,
-  `y = 0x5A + 2*row`, colour 0x20, into `D_8019C90C[0..1]`. The geometry is
-  certain; nothing in the decompiled tree ever reads `D_8019C90C`, so what the
+  `y = 0x5A + 2*row`, colour 0x20, into `g_TileStripBuffers[0..1]`. The geometry is
+  certain; nothing in the decompiled tree ever reads `g_TileStripBuffers`, so what the
   strip renders is not established.
-- **`func_800218A0`** draws one 0xA0x0x18 sprite at (0x50, 0x6C), uv (0, 0x28),
+- **`DrawRaceEndBanner`** draws one 0xA0x0x18 sprite at (0x50, 0x6C), uv (0, 0x28),
   from the race-end scenes, the retire path and the post-ending still. The
   caller set does not choose between "GAME OVER", "THE END" and a logo, and the
   texture is on the disc.
-- **`func_8004087C`** walks 8-byte rows in `g_TrackEventData + 0x1B7C` keyed by
+- **`UpdateTrackEventSound`** walks 8-byte rows in `g_TrackEventData + 0x1B7C` keyed by
   the player's track section and pans a continuous sound by the car's `+0x3C`
   value. The other use of `field_3C` treats it as an unsigned 0..0x800 width
   fraction while this one branches on its sign; until that is reconciled, any
   "roadside wall on the left/right" name would be a guess.
-- **`func_8003D6E8`** has an empty body. Positionally it is the first of the
+- **`ResetFreeLookCamera`** has an empty body. Positionally it is the first of the
   five scenery seeders `EnterRaceScene` calls in a row, but there is no
   side effect to name it from.
-- **`g_EngineRpmSnapshot`, `g_StandingStartState`, `g_DriveBoostTimer`, `D_801E4D84`** are each written but
+- **`g_EngineRpmSnapshot`, `g_StandingStartState`, `g_DriveBoostTimer`, `g_SkyRowBase`** are each written but
   never read anywhere in the image (`g_DriveBoostTimer` is read but only ever written
-  zero). Naming them would be inventing a feature. **`D_801E4FB4` was in this
+  zero). Naming them would be inventing a feature. **`g_DragScale` was in this
   list and should not have been:** it is read at `0x8002B840` inside
   `UpdateCarDrivetrain` as `drag = v^2 / (g_CarSpec->unk110 * 1000 /
-  D_801E4FB4)`, and the same function resets it to 1000 immediately afterwards,
-  so the writers elsewhere (`func_8002CB30`, `func_8002D398`) change the drag for
+  g_DragScale)`, and the same function resets it to 1000 immediately afterwards,
+  so the writers elsewhere (`func_8002CB30`, `CollidePlayerWithCars`) change the drag for
   exactly one frame. It is now `g_DragScale`.
-- ~~**`D_8019C768`** keeps the entry from section 3: still only `0x80` / `0x180`
+- ~~**`g_FrameSyncThreshold`** keeps the entry from section 3: still only `0x80` / `0x180`
   writes and one reader that cannot pin the quantity.~~ **DISPROVEN** — it is
   `g_FrameSyncThreshold`, the frame pacing deadline read in `MainLoop`. See
   12d.
@@ -2034,7 +2020,7 @@ verified with `make check VERSION=PAL` at
 
 ### 15a. libgpu: the driver table at `0x800941A0` decides everything
 
-`D_800941E0` points at a 16-slot function table (dumped in
+`g_GpuFuncs` points at a 16-slot function table (dumped in
 `asm/PAL/main/data/main/6BE64.data.s`). Reading which public entry point uses
 which slot pins the whole module, and it corrects two `GpuCallbacks` field
 names that were guesses:
@@ -2072,7 +2058,7 @@ so the descriptive name was used.
 | `PutDrawEnv` | 0x80065ED4 | `g_GpuTracePutDrawEnv` = `"PutDrawEnv(%08x)...\n"` |
 | `DrawOTagEnv` | 0x80065F98 | `g_GpuTraceDrawOTagEnv` = `"DrawOTagEnv(%08x,&08x)...\n"` |
 
-**Correction:** `func_80065E00` was declared `PutDispEnv` in `psyq/gpu.h`. It is
+**Correction:** `DrawPrim` was declared `PutDispEnv` in `psyq/gpu.h`. It is
 not — the string above proves `PutDispEnv` is func_800660AC. func_80065E00 is
 `DrawPrim`: it does `drawSync(0)` and then pushes `prim[3]` words starting at
 `prim + 4` through the +0x14 slot, i.e. draws one primitive immediately. It had
@@ -2101,8 +2087,8 @@ libcd's internals identify themselves the same way `CD_sync` / `CD_ready` /
 | `CD_cachefile` | 0x8006C8E4 | owns all three `"CD_cachefile: ..."` messages; fills the 64-entry file cache from one directory |
 | `cd_read` | 0x8006CB88 | `CD_newmedia`'s own error text is `"Read error in cd_read(PVD)"`; lowercase because it is a static |
 
-**func_8006AB5C is the libcd interrupt decoder.** It reads the 8-byte response
-FIFO, decodes intr codes 1..5 into `D_80099318` and the two result buffers, and
+**CdReadInterruptStatus is the libcd interrupt decoder.** It reads the 8-byte response
+FIFO, decodes intr codes 1..5 into `g_CdSyncStatus` and the two result buffers, and
 is drained in a `while (...)` loop by `CD_sync`, `CD_ready`, `CD_cw` and
 `CD_getsector2`. Its Sony name is still unknown, so it keeps the raw symbol.
 (This pass found it; an earlier reading in section 7 called it "a libcd
@@ -2127,7 +2113,7 @@ are the two race HUD readouts that live in `render/func_80032E9C.c`.
 
 ### 15f. `menu/`: the setup menu is scene 23, not the attract scene
 
-Section 14a's scene table has two wrong rows. `func_80025870` (id 23) dispatches
+Section 14a's scene table has two wrong rows. `UpdateOptionScene` (id 23) dispatches
 `g_GameModeHandlers[g_GameMode]` and then the setup-scene overlay — it is
 `UpdateOptionScene`, the OPTION / setup menu, not "attract 3D scene".
 Correspondingly id 19 (`func_80020DDC`) is not OPTION either: it is
@@ -2160,7 +2146,7 @@ Also named in `menu/`, each from its own callers or literals:
 `DrawBgmSelector` (scenes 9 and 10), `InitTrackLighting` and its
 menu-mode twin `InitMenuLighting`, `ApplyZoneLighting` /
 `RestoreColorMatrix`, `ShuffleBgmOrder`, `DrawNowLoadingText`
-(the literal `"NOW LOADING"` at D_80011B60), `EnterCourseSelectScreen`
+(the literal `"NOW LOADING"` at g_NowLoadingText), `EnterCourseSelectScreen`
 (`g_MenuScreenUpdate[0]`), `CanSelectPrevCourse` (the exact mirror of the
 already-named `CanSelectNextCourse`), `GetOwnedCarAssetIndex`
 (`GetCarAssetIndex(model, owned grade)` written out longhand),
@@ -2188,39 +2174,39 @@ Globals named with them: `g_OptionMenuExitScene`, `g_OptionMenuCursor`,
 > Reference, and the `Ss*`/`Spu*` naming precedent already set in
 > `src/main/PAL/lib/`). Read 17a before relying on any entry below.
 
-- **Every libspu / libsnd internal in `sdk/`.** func_8006ECDC (the shared SEQ
-  header parser behind `SsSeqOpen`), func_8006F5F4 (the MIDI Control Change
+- **Every libspu / libsnd internal in `sdk/`.** SsSeqParseHeader (the shared SEQ
+  header parser behind `SsSeqOpen`), SsSeqDispatchControlChange (the MIDI Control Change
   dispatcher — controller numbers 0/6/7/10/11/64/65/91/98..101/121 all check
-  out), func_800706AC (the NRPN parameter applicator, sibling of func_8007010C),
-  func_80074348 (the noise-tone key-on, selected when `vag == 0xFF`),
-  func_80074B68, func_80074D1C / func_8007521C (auto-volume / auto-pan ramp
-  setup) and func_80077A88 (matching key-off) are all library-internal statics.
-  Section 1 already set the precedent with func_8007010C: there is no public
+  out), SsSeqApplyNrpn (the NRPN parameter applicator, sibling of ContDataEntry),
+  SpuVmNoiseKeyOn (the noise-tone key-on, selected when `vag == 0xFF`),
+  SpuVmPitchBendVoice, SpuVmAutoVol / SpuVmAutoPan (auto-volume / auto-pan ramp
+  setup) and SsUtKeyOff (matching key-off) are all library-internal statics.
+  Section 1 already set the precedent with ContDataEntry: there is no public
   `Ss*` symbol to claim, and inventing a `Game*` one would be wrong.
   Section 12e's rule keeps their globals raw for the same reason.
 - **A discrepancy worth recording, not acting on:** `psyq/snd.h` binds
-  `SsUtVibrateOn` to func_800785B4 and `SsUtAutoVol` to func_80078608. Those two
-  wrappers arm func_80074D1C and func_8007521C, whose tick partners
-  (func_80074ECC, func_800753CC) apply the ramped value as **volume** and as
+  `SsUtVibrateOn` to func_800785B4 and `SsUtAutoVol` to SsUtAutoPan. Those two
+  wrappers arm SpuVmAutoVol and SpuVmAutoPan, whose tick partners
+  (SpuVmAutoVolTick, SpuVmAutoPanTick) apply the ramped value as **volume** and as
   **pan** respectively — which reads as the `SsUtAutoVol` / `SsUtAutoPan` pair,
   shifted by one. These are existing names with existing call sites, so
   correcting them belongs in its own change.
-- **libgpu:** func_80067F04 / func_80067F38 (the timeout watchdog) stay generic,
-  as section 7 decided; func_8006767C, the +0x04 driver slot, has no caller.
-- **libcd/libds:** func_8006C53C (a 12-character filename compare),
-  func_8006CD0C (the streaming-read starter — its `St*`/`Ds*` name is not
-  provable), func_8006DB74 (a generic DMA-channel starter owning
-  `"DMA STATUS ERROR %x\n"`, unreferenced in the image), func_8006E4E4 (a slot
+- **libgpu:** Gpu_ArmTimeout / Gpu_CheckTimeout (the timeout watchdog) stay generic,
+  as section 7 decided; _addque, the +0x04 driver slot, has no caller.
+- **libcd/libds:** CD_namecmp (a 12-character filename compare),
+  CdRead2 (the streaming-read starter — its `St*`/`Ds*` name is not
+  provable), CD_dmastart (a generic DMA-channel starter owning
+  `"DMA STATUS ERROR %x\n"`, unreferenced in the image), StopKernelInterrupts (a slot
   in the kernel interrupt-module vector at 0x8009A498, also unreferenced).
-- **`render/`:** func_80019D24 and its family (section 7 already left
-  func_80019EFC generic — what the two VRAM texture-swap states *are* is still
-  unproven), func_8001D30C, func_8001A980, func_80032D5C, func_8001DAB0.
-- **`menu/`:** the attract/replay step drivers func_80025940, func_80025A14,
-  func_80025AC8, func_80025BD8, func_80025C20 (section 13h's reasoning still
-  holds), the transition widgets func_80050400, func_800509C4, func_8004F3EC,
-  func_8004E368, func_8004F650, func_8004F99C, func_8005026C — each owns a
+- **`render/`:** SelectTrackTexturePage and its family (section 7 already left
+  RequestTrackTexturePage generic — what the two VRAM texture-swap states *are* is still
+  unproven), LoadTrackTexturePageRange, ResetMirrorState, BuildRaceHudPrims, DrawPlayerCarModel.
+- **`menu/`:** the attract/replay step drivers InitTrackScene, EnterBgmSelectScreen,
+  UpdateOptionSceneFade, UpdateBgmSelectLoad, UpdateBgmSelectFadeIn (section 13h's reasoning still
+  holds), the transition widgets DrawMenuAltPanel, DrawTimeAttackPlate, DrawOwnedCarCounter,
+  DrawLogoSamplePanel, DrawCarShopPricePanel, DrawEngineerShopPricePanel, DrawClassChangeCurtain — each owns a
   private accumulator and is reached only through a table, so which panel it
-  belongs to is unproven — and func_800512B4 / func_800520F8, which have no C
+  belongs to is unproven — and DrawCarSlotHighlight / DrawCarSlotLabel, which have no C
   caller at all.
 
 ---
@@ -2265,8 +2251,8 @@ Two new evidence sources made this pass possible, and both should be reused:
 | `func_8006E4E4` | "a slot in the kernel interrupt-module vector … also unreferenced" | **Wrong** — it is slot +0x10 of libapi `intr.c`'s module descriptor and is invoked by the public `StopCallback()` thunk. Named `StopKernelInterrupts`. |
 | the libsnd internals | "left unnamed on purpose" | all named, see 17d |
 | the `menu/` transition widgets | "reached only through a table, so which panel it belongs to is unproven" | **Wrong on the premise** — none of them is in `g_MenuScreenUpdate`, `g_MenuScreenDraw` or any other data table. Each is `jal`-ed from exactly one screen handler, and four of them are now named with certainty. See 17g. |
-| `func_80067F04` / `func_80067F38` | "the public name is unknown" | still unknown; given descriptive `Gpu_*` names. |
-| `func_8006AB5C` | "its Sony name is still unknown" | confirmed, and the reasoning is now stronger. Still raw. |
+| `Gpu_ArmTimeout` / `Gpu_CheckTimeout` | "the public name is unknown" | still unknown; given descriptive `Gpu_*` names. |
+| `CdReadInterruptStatus` | "its Sony name is still unknown" | confirmed, and the reasoning is now stronger. Still raw. |
 | the `menu/` attract/replay step drivers | left raw | untouched — no new evidence. |
 
 ### 17b. Existing names that were wrong
@@ -2274,34 +2260,34 @@ Two new evidence sources made this pass possible, and both should be reused:
 Eight, in rough order of how much they would have misled a reader.
 
 1. **`SsUtVibrateOn` does not exist.** `psyq/snd.h` bound
-   `SsUtVibrateOn` → func_800785B4 and `SsUtAutoVol` → func_80078608. Grepping
+   `SsUtVibrateOn` → func_800785B4 and `SsUtAutoVol` → SsUtAutoPan. Grepping
    LibRef47 for "Vibrate" returns **zero hits in the entire document** — there
    is no such PSY-Q symbol; the name was invented by an earlier pass. The two
    functions are `SsUtAutoVol` (func_800785B4) and `SsUtAutoPan` (func_80078608).
    Proof beyond the missing symbol: LibRef47 14-90/14-91 give both as
    `short f(short vc, short start, short end, short delta_time)` returning 0/−1,
    and both bodies are exactly `if ((u16)vc < 24) { helper(vc,a,b,c); return 0; }
-   return -1;`. Which is which is settled by the tick partners — func_800785B4
+   return -1;`. Which is which is settled by the tick partners — SsUtAutoVol
    arms the `SpuVoice + 0x1C…0x26` block whose tick handler `SpuVmAutoVolTick`
-   feeds the ramped value into the **volume** multiply chain, and func_80078608
+   feeds the ramped value into the **volume** multiply chain, and SsUtAutoPan
    arms `+0x28…0x32` whose handler `SpuVmAutoPanTick` feeds it in as the third
    **pan** factor. Section 15g suspected a one-slot shift; the truth is that one
    of the two names was fictional. Both functions are uncalled, so this was a
    pure rename.
 2. **`SsUtKeyOn` / `SsUtKeyOff` were bound to the wrong pair.** They pointed at
-   func_80076B30 (6 arguments, `void`) and func_80076C1C (3 arguments). LibRef47
+   KeyOnSoundEffect (6 arguments, `void`) and KeyOffSoundEffect (3 arguments). LibRef47
    14-103/14-104 give `short SsUtKeyOn(vabId, prog, tone, note, fine, volL, volR)`
    returning the allocated voice and `short SsUtKeyOff(voice, vabId, prog, tone,
-   note)` returning 0/−1. Those are func_800776E4 and func_80077A88, which sit
+   note)` returning 0/−1. Those are SsUtKeyOn and func_80077A88, which sit
    back to back with the already-correct `SsUtKeyOnV` (func_80077C7C) and
    `SsUtKeyOffV` (func_80078018) — LibRef's own declaration order, four in a row.
-   func_80076B30 / func_80076C1C are thin `SpuVmSeKeyOn/SeKeyOff(0x21, …)`
+   KeyOnSoundEffect / KeyOffSoundEffect are thin `SpuVmSeKeyOn/SeKeyOff(0x21, …)`
    wrappers with no caller and no matching public signature; they are back on
    raw names, and `lib/libsnd/SsUtKeyOn.c` should be renamed with them (it was
    left alone here because it is outside this pass's directories).
 
    **Still open, and worse than recorded.** `lib/libsnd/SsUtKeyOn.c` is still
-   called that, still holds func_80076B30 / func_80076C1C, and additionally
+   called that, still holds KeyOnSoundEffect / KeyOffSoundEffect, and additionally
    declares and defines `void SsUtKeyOnV(void) asm("func_80076C50")` — an empty
    two-word stub. The real `SsUtKeyOnV` is func_80077C7C
    (`sdk/SsUtKeyOnV.c`, and `psyq/snd.h` binds it there). So **one C identifier
@@ -2310,45 +2296,45 @@ Eight, in rough order of how much they would have misled a reader.
    because that file includes `common.h` rather than `psyq/snd.h`, so the two
    declarations never meet. Section 22 did not reach it because it was looking at
    duplicate names for one *address*, not one name across two addresses.
-3. **`SetDefDrawEnv` was the display environment.** func_80064B78 writes a
+3. **`SetDefDrawEnv` was the display environment.** SetDefDispEnv writes a
    0x14-byte DISPENV (disp Rect, screen Rect, `isinter`, `isrgb24`); the 0x1C-byte
    DRAWENV head (clip, ofs, tw, tpage, dtd, dfe, isbg, rgb, with `dfe` derived
-   from the buffer height and the DMA interrupt state) is func_80064AA8, which had
+   from the buffer height and the DMA interrupt state) is SetDefDrawEnv, which had
    no name at all. Recorded in section 7 as "belongs in its own change"; done now.
    `SetupDisplay240` calls them in exactly that order, draw env first.
 4. **`ResetCallback` was `DMACallback`.** func_8006DF94 is a kernel jump-table
    thunk whose five call sites pass 0, 1, 2, 3 and 4 — MDECin, MDECout, GPU,
    CD-ROM, SPU. That is `DMACallback(dma, func)`. Recorded in 13d; done now. The
-   name `ResetCallback` is now free and belongs to func_8006DF34, which reaches
+   name `ResetCallback` is now free and belongs to KernelCallbackSlot3, which reaches
    slot +0x0C and is called by `ResetGraph` and `DecDCTReset(0)`.
 5. **The memory-card event group was labelled "Cd".** `GameOpenCdEventGroup`,
    `GameEnableCdEventGroup`, `GameDisableCdEventGroup`, `GameCloseCdEventGroup`,
    `GameClearCdResultEvents`, `GameClearCdCompleteEvents`, `GameWaitCdResultEvent`,
    `GameWaitCdCompleteEvent`, `GamePollCdResultEventWithTimeout`,
    `GamePollCdResultEventLimit` and the two wrappers `GameStartCdEvents` /
-   `GameStopCdEvents` all operate on the eight handles at `D_8009B538`, opened
+   `GameStopCdEvents` all operate on the eight handles at `g_McHwEventIoe`, opened
    with descriptors **`0xF4000001` (HwCARD)** and **`0xF0000011` (SwCARD)** and
    specs `EvSpIOE 0x0004`, `EvSpERROR 0x8000`, `EvSpTIMOUT 0x0100`,
    `EvSpNEW 0x2000`. Nothing in them touches the CD. They are now
    `Game*MemoryCard*Events`, with the "Result"/"Complete" split renamed to the
    accurate `Hw` (`D_8009B538..544`) / `Sw` (`D_8009B548..554`).
-6. **`GameSendFormattedCdCommand` formats a memory card.** func_8005EF44
+6. **`GameSendFormattedCdCommand` formats a memory card.** FormatMemoryCard
    `sprintf`s `"bu%1d%1d:"` and calls `BiosFormatDevice`; its one call site is
    the branch that then shows "FORMAT DATA OK!". Now `FormatMemoryCard`.
 7. **`GameGetCarModelIndex` in section 7 was stale.** The source has called
    func_8001785C `GetCarUnlockLevel` since the typing pass, and the source is
    right: three of its six call sites compare the result against class progress
    (`g_RaceProgress->maxClassReached`, `g_GrandPrixClass`), and `game/car.h`
-   already documents `D_8007C474` as "per-model base of the progress level a
+   already documents `g_CarModelUnlockBase` as "per-model base of the progress level a
    purchase requires". The section 7 row is corrected.
-8. **`SsSeqCalledTbyT` was the wrong function.** It was bound to func_800731CC,
+8. **`SsSeqCalledTbyT` was the wrong function.** It was bound to SpuVmDamperStep,
    which is sixteen words of `if (guard != 1) { guard = 1; internalFlush(); guard = 0; }`
    and never touches SEQ data. LibRef47 14-32 defines `SsSeqCalledTbyT` as
    "interprets SEQ/SEP data and carries out playback" — that is func_80071018,
    the sole caller of `SsSeqAdvanceChannelTick` in the whole image. Rebound.
-   func_800731CC is back on a raw name: it is very probably the public
+   SpuVmDamperStep is back on a raw name: it is very probably the public
    `SsUtFlush`, but `SsUtFlush` is currently bound to func_80075FA4 (the
-   *unguarded* internal flush that func_800731CC calls), and untangling that pair
+   *unguarded* internal flush that SpuVmDamperStep calls), and untangling that pair
    means renaming an already-named unit file, so it is recorded rather than done.
 
 Two further discrepancies found and **recorded, not acted on**, because they are
@@ -2380,7 +2366,7 @@ layout): 5 words / 24 bytes = POLY_F4, 8 / 36 = POLY_G4, 9 / 40 = POLY_FT4,
 12 / 52 = POLY_GT4.
 
 **`jtbl_8007DA14` (8 entries × {target, stride}) is the model path**, reached
-from `func_80028E9C` with `index = opcode & 0xFFFF`. Entries 0..3 are the
+from `SubmitModelFaces` with `index = opcode & 0xFFFF`. Entries 0..3 are the
 depth-cued set and 4..7 the plain set, each covering F4 / FT4 / G4 / GT4:
 
 | i | function | new name | primitive | GTE |
@@ -2410,8 +2396,8 @@ The two tables hold the *same four primitives with the same four record strides*
 (0x10 / 0x1C / 0x20 / 0x20); DA64's bodies each add `RTPS` on the face's fourth
 vertex followed by `DPCS`. **The second opcode table is the depth-cued one** —
 verified instruction by instruction on indices 0 and 1 (`c2 0x180001` = RTPS,
-`c2 0x780010` = DPCS in func_80029FD8 and func_8002A218, none at all in
-func_8002970C).
+`c2 0x780010` = DPCS in EmitCoursePolyF4Fog and EmitCoursePolyFT4Fog, none at all in
+EmitCoursePolyF4).
 
 | i | DA54 (plain) | DA64 (fogged) | primitive |
 |---:|---|---|---|
@@ -2450,14 +2436,14 @@ reached only through a jump table" as distinct from the C-level `GameQueue*` /
 
 Not settled, and therefore not in any name:
 
-* What the alternate CLUT row selected by `func_80028120`'s modes 1 and 3
+* What the alternate CLUT row selected by `SubmitTerrainCellFaces`'s modes 1 and 3
   actually is. The selector is `g_IsEnvironmentMode4` and the effect is
   `clut += 1`; what the second palette row contains is on the disc.
 * `EmitSubdividedTerrainQuad` also emits two `LINE_F3` packets per
   subdivided quad, guarded on a sign bit, 64 OT entries further back. The
   primitive type and the guard are certain; whether they are seam filler, a road
   edge stripe or debug output is not.
-* `func_80029FD8` and `func_8002A2CC` are each simultaneously a jump-table entry
+* `EmitCoursePolyF4Fog` and `SubmitCourseSubdividedFaces` are each simultaneously a jump-table entry
   point, an emitter body and the host of a shared face loop. Their names describe
   the entry-point role, which is how they are reached; the file comments say so.
 
@@ -2485,7 +2471,7 @@ with its standard MIDI meaning — which is what makes the two leaves nameable:
   values under 0x40 and `0` at or above, through `SsUtGetVagAtr` /
   `SsUtSetVagAtr`. Writing the whole byte also clears the reverb bit — a real
   side effect, not a decompilation artefact.
-* **`SsSeqApplyDataEntry`** (func_8007010C) is `case 6:` (Data Entry MSB), and
+* **`SsSeqApplyDataEntry`** (ContDataEntry) is `case 6:` (Data Entry MSB), and
   section 1's row for it described only half of what it does. The RPN half
   (gated on `unk29 == 2`) writes `pbmin`/`pbmax` for RPN 0; its RPN 1 and RPN 2
   branches compute a value and then **load and store `VagAtr.shift` / `.center`
@@ -2500,17 +2486,17 @@ with its standard MIDI meaning — which is what makes the two leaves nameable:
   `porW`; 15..19 call the `SsUtSetReverb*` setters and touch no VagAtr at all.
 
 The per-tick side: **`SsSeqCalledTbyT`** (func_80071018) takes the
-`D_801E40AC` re-entrancy guard, flushes the voices and then walks every open
+`g_SndUpdateLock` re-entrancy guard, flushes the voices and then walks every open
 seq × sep, calling `SsSeqAdvanceChannelTick` plus, on the flag bits,
 **`_SsSndCrescendo`** (func_8007128C, ramps the volume up to 0x7F and clears
 flag 0x10) and **`_SsSndDecrescendo`** (func_80071568, the mirror image down to
 1, flag 0x20).
 
-libspu voice manager, all in `SpuVoice` (stride 0x34 off `D_8009E0B8`):
+libspu voice manager, all in `SpuVoice` (stride 0x34 off `g_SndVoiceState`):
 
 | name | addr | what settles it |
 |---|---|---|
-| `SpuVmInit` | 0x80075710 | the cold init: `SpuInitMalloc`, zero the 24×16-byte voice register shadow and the 16-byte VAB-id table, `D_801E42F8 = min(arg, 24)` (the voice count), per-voice defaults **and** the real SPU registers at `0x1F801C00 + v*16` (ADDR 0x200, PITCH 0x1000, ADSR1 0x80FF, ADSR2 0x4000), master volume 0x3FFF. Its only caller is `_SsInitTables`, with 0x18. The already-named `_SsVmInit` is the warm-reset subset. |
+| `SpuVmInit` | 0x80075710 | the cold init: `SpuInitMalloc`, zero the 24×16-byte voice register shadow and the 16-byte VAB-id table, `g_SndVoiceCount = min(arg, 24)` (the voice count), per-voice defaults **and** the real SPU registers at `0x1F801C00 + v*16` (ADDR 0x200, PITCH 0x1000, ADSR1 0x80FF, ADSR2 0x4000), master volume 0x3FFF. Its only caller is `_SsInitTables`, with 0x18. The already-named `_SsVmInit` is the warm-reset subset. |
 | `SpuVmNoiseKeyOn` | 0x80074348 | the branch `SsUtKeyOnV` takes when `vag == 0xFF`. It is the only place in the image that programs the SPU noise clock: it clears SPUCNT bits 13:8 and writes `(note - center) & 0x3F`, sets the voice status to 2 (the value `SsUtFlush` tests before calling `SpuSetNoiseVoice`) and writes the NON registers directly. |
 | `SpuVmAutoVol` / `SpuVmAutoVolTick` | 0x80074D1C / 0x80074ECC | arm and advance the `+0x1C…0x26` ramp; the tick handler feeds the ramped value into the volume multiply chain. |
 | `SpuVmAutoPan` / `SpuVmAutoPanTick` | 0x8007521C / 0x800753CC | the same shape over `+0x28…0x32`; the tick handler feeds the ramped value in as the third pan factor. |
@@ -2521,7 +2507,7 @@ Every `Ss*` / `Spu*` spelling in this section that is not in LibRef47 is a
 *descriptive* name in the style `lib/libsnd/` already uses, not a recovered Sony
 static. That is stated here so nobody later mistakes them for recovered symbols.
 
-`func_80074D0C` and `func_80074D14` (two words each, `jr ra`) stay raw: empty
+`SpuVmPitchBendNoOpA` and `SpuVmPitchBendNoOpB` (two words each, `jr ra`) stay raw: empty
 stubs with no caller and nothing to name them from.
 
 ### 17e. `sdk/`: libcd, libcard, libpress, libapi
@@ -2538,7 +2524,7 @@ stubs with no caller and nothing to name them from.
   The single call site passes `0x1E0` = Stream2 | Speed | RT, the textbook STR
   mode. `DsRead2` is excluded by LibRef's own note that it takes a position.
 * **The libcard block is entirely BIOS stubs and is now labelled**: `_bu_init`
-  (A0 70h, func_80063180), `_card_info` (A0 ABh), `_card_load` (A0 ACh),
+  (A0 70h, BiosBuInit), `_card_info` (A0 ABh), `_card_load` (A0 ACh),
   `InitCARD` (B0 4Ah), `StartCARD` (B0 4Bh), `_card_write` (B0 4Eh,
   func_80063E24), `_new_card` (B0 50h, func_80063E34) and their composite
   `_card_clear` (func_80063DEC = `_new_card(); _card_write(chan, 0x3F, NULL);`,
@@ -2570,7 +2556,7 @@ stubs with no caller and nothing to name them from.
   name is claimed** — neither string self-names, and `_status` is definitely
   wrong because section 16 already pinned that to driver slot +0x38.
   `Gpu_*` is this project's established prefix for exactly this situation.
-* **`Gte_PatchExceptionHandler` (_patch_gte)** — called only from `InitGeom`
+* **`_patch_gte`** — called only from `InitGeom`
   (func_80068928, itself named this pass). It `EnterCriticalSection`s, fetches
   the C0 table with B0(56h), overwrites the BIOS `ExceptionHandler` entry with
   14 words of hand-written code that saves only `at`/`v0`/`v1`/`ra` into the TCB
@@ -2593,7 +2579,7 @@ stubs with no caller and nothing to name them from.
 **The VRAM texture swap is solved as a mechanism.** The rectangle is
 `Rect{x=576, y=256, w=448, h=256}` — the whole right-hand half of the lower VRAM
 bank, 0x38000 bytes — and the row stride 0x380 is one 448-pixel line. The RAM
-shadow `D_801E42D0` is produced by `func_8001A40C`'s `StoreImage` of exactly that
+shadow `g_TrackTextureShadow` is produced by `StoreTeamLogoImage`'s `StoreImage` of exactly that
 rectangle, and the install sequence in `InstallCourseAssets` is decisive:
 upload image blocks 0..3 of the track `.1ST`, snapshot the region into the
 shadow, then upload block 4 **on top**. So the shadow holds the region without
@@ -2643,7 +2629,7 @@ sets it.
 
 Also in `render/`: **`DrawPlayerCarModel`** (func_8001DAB0) is the hero car,
 not a duplicate of `DrawCar` — all four callers do
-`SelectModelBank(0); func_8001DAB0(&g_PlayerCar)` where `DrawCars` selects
+`SelectModelBank(0); DrawPlayerCarModel(&g_PlayerCar)` where `DrawCars` selects
 bank **1**, and it has no LOD ladder at all. **`BuildRaceHudPrims`**
 (func_80032D5C) expands 12 (GP) or 11 (time trial) `GameSpriteDesc` rows into
 both frame contexts at `frame + 0x236F8 + 0x14*i`, which is precisely the block
@@ -2673,7 +2659,7 @@ next instruction — which is what ties each widget to one screen:
 
 | function | new name | screen |
 |---|---|---|
-| func_8004E368 | `DrawLogoSamplePanel` | id 8, TEAM LOGO sample picker (`g_MenuHandlerIndex = 8` then `func_8004E368(0,0)` on adjacent lines). Draws a two-digit sample number 01..20, a caption plate and the 15 colour swatches of the live logo CLUT `D_801E444C`. |
+| func_8004E368 | `DrawLogoSamplePanel` | id 8, TEAM LOGO sample picker (`g_MenuHandlerIndex = 8` then `func_8004E368(0,0)` on adjacent lines). Draws a two-digit sample number 01..20, a caption plate and the 15 colour swatches of the live logo CLUT `g_TeamLogoClut`. |
 | func_8004F650 | `DrawCarShopPricePanel` | id 11, car shop. Row 1 is `g_PlayerMoney`, row 2 the car price from `g_CarPriceTable`. |
 | func_8004F99C | `DrawEngineerShopPricePanel` | id 12, engineer shop. Structurally identical, 211 words each; the only differences are the accumulator and row 2's caption width. |
 | func_8005026C | `DrawClassChangeCurtain` | id 1, COURSE SELECT. Two opaque 320×240 bars in the menu red (0x95,0x25,0x1E) closing from top and bottom over the 320×480 menu frame; its only trigger is the GRAND PRIX class change, whose `>= 0x19` branch commits `g_GrandPrixClass`. |
@@ -2703,7 +2689,7 @@ LibRef Table 4-2: `EvSpIOE` proceeds, `EvSpTIMOUT` returns −1 (no card),
 `EvSpERROR` −3, and `EvSpNEW` at the second poll returns −2 (present but
 unformatted), which is what drives the "New Memory card." / "Format Memory card?"
 prompts. **`DrawMemoryCardMessage` (func_80027D84)** is settled by its own
-20-entry line table `D_8007D99C`: "Select file to save.", "No Memory card.",
+20-entry line table `g_McMessageRows`: "Select file to save.", "No Memory card.",
 "Memory card full.", "Format Memory card?", "Overwrite old file?",
 "Now accessing Memory card.", "LOAD/SAVE/FORMAT DATA OK!" and so on, with
 indices 16..18 drawing a banner sprite instead. **`StoreSaveStateBlock`
@@ -2714,7 +2700,7 @@ every save-backed global into the 0x1000-byte block and ends with
 `audio/`: **`StartAudioSlotLoad` / `PollAudioSlotLoad`** (func_8005B768 /
 func_8005B89C) are a start/poll pair over `SsVabOpenHeadSticky` →
 `SsVabTransBody` → `SsVabTransCompleted`, with the per-slot SPU destination table
-`D_800125EC = {0x1000, 0x20000, 0x20000, 0x6A000}`. Every asset loader uses them
+`g_VabSpuAddress = {0x1000, 0x20000, 0x20000, 0x6A000}`. Every asset loader uses them
 as `case n: start(...); state++` / `case n+1: if (poll()) state++`.
 
 `asset/`: **`UploadImageBlock` (func_8001A2E0)** is the per-record worker
@@ -2733,7 +2719,7 @@ happened to place in the middle of the game text. They must not be "fixed" into
 
 ### 17i. Left unnamed on purpose
 
-* **`func_8006AB5C`** — the libcd interrupt decoder (350 words, drained in a
+* **`CdReadInterruptStatus`** — the libcd interrupt decoder (350 words, drained in a
   `while` loop by `CD_sync`, `CD_ready`, `CD_cw` and the IRQ2 handler). Section 15d
   already corrected section 7's "error/trace helper" reading; this pass confirms
   it and strengthens the reason to leave it raw. Every other libcd internal in
@@ -2750,42 +2736,42 @@ happened to place in the middle of the game text. They must not be "fixed" into
   still `func_`-named and were outside its scope: `lib/libspu/func_80078F4C.c`,
   `lib/libsnd/func_8006F90C_8006FA44.c`, `lib/libsnd/func_80070A1C.c` and
   `lib/libsnd/func_800771AC.c`.
-* **`func_800271EC`** (19 words, scene-table slot 32) keeps section 13h's ruling:
+* **`TickPrologueStep`** (19 words, scene-table slot 32) keeps section 13h's ruling:
   it is a per-sequence step driver dispatching `g_PrologueSteps[g_PrologueStep]`
   (`D_801E4178`, named since), and the four steps are not identified. Its unit is named after the libcd `cdread.c`
   statics that dominate it, which is what section 14c already decided about the
   file's placement.
-* **`func_8004A17C`** (51 words, in `menu/draw_team_logo_canvas.c`) has **no
+* **`DrawTeamLogoCanvasFade`** (51 words, in `menu/draw_team_logo_canvas.c`) has **no
   caller anywhere**, and its two globals `g_MenuCurtainFade` / `g_MenuCurtainShade` are
   referenced nowhere else in the image. It ramps a level and draws a 248×480
   semi-transparent grey curtain at (72, 0). Dead code with a private accumulator:
   no feature can be attributed to it.
-* **`func_80052128`** (12 words, in `menu/draw_car_engine_spec.c`) also has no
+* **`DrawEngineSpecLabel`** (12 words, in `menu/draw_car_engine_spec.c`) also has no
   caller and no data reference. It prints one of the 13 strings
-  `"CAR-0"`..`"CAR-C"` from `D_80082E70` through `DrawText8x8`. A leftover
+  `"CAR-0"`..`"CAR-C"` from `g_EngineSpecLabels` through `DrawText8x8`. A leftover
   debug label printer; naming it would imply it is reachable.
-* **`func_80050400`** (175 words, in `menu/init_menu_mode.c`) provably belongs
+* **`DrawMenuAltPanel`** (175 words, in `menu/init_menu_mode.c`) provably belongs
   to screen id 11 — its reset is welded to `g_MenuHandlerIndex = 11` and its only
   live caller is `UpdateCarShopScreen`. But *what its two unfolding textured
   plates depict* is not proven: plate A is gated on `g_CarModelAsset[8]`, an
   undocumented car-asset-header byte, and **plate B never opens in the shipped
   build** — `g_MenuAltPanelStep2` is only ever assigned −1 or 0, never a positive step.
   Any content-bearing name would be a guess.
-* **`func_800509C4`** (86 words) draws a 48×24 plate at (76, 215) that unfolds
+* **`DrawTimeAttackPlate`** (86 words) draws a 48×24 plate at (76, 215) that unfolds
   only in TIME ATTACK COURSE SELECT and only while the course series index is
   ≥ 1. Section 15g declined it; this evidence does not overturn that, because the
   tpage-0x20F artwork is on the disc.
-* **`func_800332E0`** (10 words, no callers) writes one CLUT word into HUD prim 8.
+* **`SetHudBlinkColor`** (10 words, no callers) writes one CLUT word into HUD prim 8.
   Dead; belongs with the section 15f list, not in a name.
-* **`func_8001A40C`** does `LoadImage` of the team-logo CLUT and then
+* **`StoreTeamLogoImage`** does `LoadImage` of the team-logo CLUT and then
   `StoreImage`s the whole 448×256 page into `g_AssetBase`. The mechanism is
   unambiguous but nothing in the decompiled tree reads that captured page, so
   what it is *for* is unproven.
-* **`func_80074D0C` / `func_80074D14`** — two-word empty libsnd stubs, no callers.
-* **`func_800731CC`** — see 17b item 8; it is very probably `SsUtFlush`, but
+* **`SpuVmPitchBendNoOpA` / `SpuVmPitchBendNoOpB`** — two-word empty libsnd stubs, no callers.
+* **`SpuVmDamperStep`** — see 17b item 8; it is very probably `SsUtFlush`, but
   freeing that name means renaming an already-named unit file, so it is recorded
   rather than done.
-* **`func_80076B30` / `func_80076C1C`** — the pair displaced from
+* **`KeyOnSoundEffect` / `KeyOffSoundEffect`** — the pair displaced from
   `SsUtKeyOn`/`SsUtKeyOff`. They are `SpuVmSeKeyOn/SeKeyOff(0x21, …)` wrappers
   with no callers and no matching LibRef signature.
 
@@ -2825,7 +2811,7 @@ directories only:
 
 | reach | candidates | named | left raw |
 |---|---|---|---|
-| 3+ files | 1 | 0 | 1 (`D_8019C768` — wrongly, see 12d; section 19 named it) |
+| 3+ files | 1 | 0 | 1 (`g_FrameSyncThreshold` — wrongly, see 12d; section 19 named it) |
 | 2 files | 20 | 18 | 2 |
 | 1 file | 263 | 250 | 13 |
 
@@ -2891,7 +2877,7 @@ mechanical style as `g_IsEnvironmentMode4`.
 
 ### 18c. Two controller findings
 
-**The live button mapping is `D_801E4B60[16]`.** `LoadPadButtonMapping`
+**The live button mapping is `g_PadButtonMapping[16]`.** `LoadPadButtonMapping`
 copies one of eight authored presets per controller into it: the standard pad's
 eight `u16` masks at `+0x00`, the NeGcon's eight at `+0x10`. Reading the
 consumers assigns every slot a job:
@@ -2903,7 +2889,7 @@ consumers assigns every slot a job:
 | 4, 5 | `g_PadShiftMasks[type][0/1]` | gear up / gear down, hence the 8-halfword row stride |
 | 6 | `g_PadMirrorMasks[type * 8]` | held + D-pad up/down toggles `g_MirrorViewEnabled` while paused |
 
-**The NeGcon analog channels are I, II and shoulder L.** `func_80014014` writes
+**The NeGcon analog channels are I, II and shoulder L.** `UpdatePadState` writes
 `raw[5] - centre` to `g_NegconAnalogI`, `raw[6] - centre` to `…II` and
 `raw[7] - centre` to `…L`, and the *digital* pad path writes a flat **0x6A**
 into the same three slots when the mapped button is held. That constant is what
@@ -2921,17 +2907,17 @@ edits", and `car/init_player_car.c` declared the symbol `g_NegconSteerPlay` to
 match. Both were wrong; the image settles it at `0x80014464`, where the two
 settings index two different tables at two different strides:
 
-    lh   v0, D_8019CAD0        # NEGCON STEER PLAY, 0..3
+    lh   v0, g_NegconSteerPlay        # NEGCON STEER PLAY, 0..3
     sll  v0, v0, 2             # stride 4
     lhu  v0, 0x8007C128(at)    # subtracted from / added to the raw twist
     ...
-    lh   v0, D_801E418C        # MAXIMUM TWIST, 0..3
+    lh   v0, g_NegconMaxTwist        # MAXIMUM TWIST, 0..3
     sll  v0, v0, 1             # stride 2
     lh   v0, 0x8007C020(at)    # g_NegconSteerRange, the clamp
 
-`D_8019CAD0` is the dead zone (hence "play"), edited by
+`g_NegconSteerPlay` is the dead zone (hence "play"), edited by
 `UpdateNegconSteerPlayScreen` and drawn against `g_NegconPlayPercent`;
-`D_801E418C` is the twist range, edited by `UpdateNegconMaxTwistScreen`,
+`g_NegconMaxTwist` is the twist range, edited by `UpdateNegconMaxTwistScreen`,
 backed up in `g_NegconMaxTwistSaved`, and divided into the twist by
 `InitPlayerCar`. Every other file already called `D_801E418C`
 `g_NegconMaxTwist`; `car/` was the only dissenter and is fixed. Found by the
@@ -2944,7 +2930,7 @@ alias-collision check 19a asks for (one name per address, one address per name).
   yaw*. Both roles are live, in the same function, and no name is honest for
   both, so the block has a hole and a comment saying why. Aliasing one address
   to two identifiers in one TU would compile, but it would be worse to read.
-* **`D_801E40B8` left raw in `car/update_car_traffic_avoidance.c`.** It is
+* **`g_SceneTimer` left raw in `car/update_car_traffic_avoidance.c`.** It is
   `g_RankedCars - 1` and the walker never loads the byte at that address. But
   `0x801E40B8` already has a name for what lives there — `g_SceneTimer` — so a
   second alias would tell a reader the scene timer is a car pointer. Raw plus a
@@ -2957,11 +2943,11 @@ alias-collision check 19a asks for (one name per address, one address per name).
   dial".
 * **`D_801E8AA0` -> `g_ShiftSoundLevel`, not `g_WheelspinLevel`.** It is
   `shiftTick & 0x3F` latched when a gear change lands under power, and its only
-  effect is `func_8005C104(0, 0x1800, level + 25)` while the car is airborne.
+  effect is `SetIndexedEffectVoice(0, 0x1800, level + 25)` while the car is airborne.
   The trigger is a shift and the effect is a sound volume; the *content* of
   continuous sound 0 is on the disc, so the name does not claim it is a squeal.
 * **The lowercase captions.** `D_80010E1C` etc. contain bytes like `"hai"`,
-  `"hegi"`, `"hfgi"`, `"hci"`. `func_80016B7C` routes 'a'..'u' through a
+  `"hegi"`, `"hfgi"`, `"hci"`. `GameDrawProportionalTextShaded` routes 'a'..'u' through a
   separate word-sprite bank (4-byte records at `0x8007C438`) and 'v'..0xFF
   through a second one at `0x8007C460`, so these are pre-rendered captions whose
   artwork is on the disc. They are named for **what they label**, which the call
@@ -2971,13 +2957,13 @@ alias-collision check 19a asks for (one name per address, one address per name).
   so `g_CaptionRanking`; and in the prize panel `"hci"`, `"hebi"`, `"hji"` are
   each followed by `%dv` of `g_PrizeAmount`, the running total and
   `g_PromotionBonus`.
-* **`D_801E4112` / `D_801E4114` are one table read two ways.** `func_8002C478`
+* **`g_TorqueBandStart` / `g_TorqueBandEnd` are one table read two ways.** `InitPlayerCar`
   fills entry `b` with how many points of a car-spec rpm curve sit at or below
   rpm band `b` (`band = rpm / 1000`); `D_801E4112` is that same table one
   halfword earlier. So `[g_TorqueBandStart[b], g_TorqueBandEnd[b])` is the search
   range, which is why two symbols two bytes apart are both indexed by `b`. Same
-  shape at `D_801E4152` / `D_801E4154` for the second curve.
-* **`D_8007D6DC/DE/E0` are `g_PrologueLine{X,Y,Text}`**, split symbols of one
+  shape at `g_TorqueLossBandStart` / `g_TorqueLossBandEnd` for the second curve.
+* **`g_PrologueLines/DE/E0` are `g_PrologueLine{X,Y,Text}`**, split symbols of one
   14-entry 8-byte table `{ s16 x, s16 y, char *text }`. The table is addressed
   only through the three column symbols, so those are what exist; there is no
   `g_PrologueLines`.
@@ -2996,9 +2982,9 @@ alias-collision check 19a asks for (one name per address, one address per name).
 * **`g_EnvironmentClut` was the raw `D_801E6DA4`.** Its only user builds the
   16-entry BGR555 environment CLUT uploaded at `(0xE0, 0x1E6)`. It belongs to
   rendering, despite residing immediately after the audio control block.
-* **`D_801E4112`/`D_801E4152` overlap `D_801E4110`**, which section 12e
+* **`g_TorqueBandStart`/`g_TorqueLossBandStart` overlap `g_SndCurrentProgTable`**, which section 12e
   identifies as libsnd's open-VAB `ProgAtr` pointer. Both cannot be live at
-  once. The drivetrain reading is direct (`func_8002C478` builds the tables, and
+  once. The drivetrain reading is direct (`InitPlayerCar` builds the tables, and
   the disassembly shows the `addiu`s), so the 12e entry is the one to re-check.
 
 ### 18f. Left raw on purpose
@@ -3008,10 +2994,10 @@ alias-collision check 19a asks for (one name per address, one address per name).
 | ~~`D_8019C768`~~ | **DISPROVEN — it is named.** This row said "section 12d; unchanged". It is `g_FrameSyncThreshold` (12d) and carries that name in 13 files. |
 | `g_ChaseYawPrev` | two live roles in one slot — see 18d |
 | `D_801E40B8` | already named `g_SceneTimer`; used only as `g_RankedCars - 1` |
-| `D_8019CB38` / `D_8019CB3A` | referenced from `%hi`/`%lo` inline asm (12c). Since named `g_PaintBlendShade0` / `…1` for the *C* uses in the same file; the inline-asm references still spell them raw, which is the point of the entry. |
+| `D_8019CB38` / `g_PaintBlendShade1` | referenced from `%hi`/`%lo` inline asm (12c). Since named `g_PaintBlendShade0` / `…1` for the *C* uses in the same file; the inline-asm references still spell them raw, which is the point of the entry. |
 | `g_PlayerAutoSteer` | both writes in the image store zero, so the one reader (skip the pad, freeze the steering) can never fire |
 | `g_DriveBoostTimer` | same shape: initialised to zero, only ever decremented |
-| `g_EngineRpmSnapshot`, `g_UnusedLapTimingWord`, `g_UnusedRaceInitHalfword`, `D_801E4D84`, `g_RouteSceneryArmed`, `g_CameraCarSeedYaw`, `g_StandingStartState` | written, never read anywhere in the image |
+| `g_EngineRpmSnapshot`, `g_UnusedLapTimingWord`, `g_UnusedRaceInitHalfword`, `g_SkyRowBase`, `g_RouteSceneryArmed`, `g_CameraCarSeedYaw`, `g_StandingStartState` | written, never read anywhere in the image |
 | `g_WheelModeSceneLatch` | its only reader is the guard on its own write, so it has no effect — and it lives in the unreachable WheelMode (15f) |
 
 ## 19. Front-end globals pass (`menu/ save/ asset/ cd/ fmv/ audio/ pad/ boot/`)
@@ -3034,7 +3020,7 @@ By directory: `save` 76, `menu` 64, `audio` 50, `fmv` 35, `boot` 25, `cd` 23,
    and the reason section 12d got it wrong are folded into 12d itself, so the
    document states it once.
 
-2. **One existing name was ambiguous**: `D_8007C464` / `D_8007C474` had been
+2. **One existing name was ambiguous**: `D_8007C464` / `g_CarModelUnlockBase` had been
    named `g_CarModelBaseIndex`
    / `g_CarModelUnlockBase` in `car/`. This pass initially coined
    `g_CarAssetBase` / `g_CarUnlockLevelBase` for the same two symbols in
@@ -3059,7 +3045,7 @@ that pins the whole mixer:
 
 `D_8007F568` is `g_CdAudioFileNames` — sixteen `"\CDDA\DAnnXXXX.DA;1"` paths in
 track order — and `BuildCdTrackTable` `DsSearchFile`s each one into
-`g_CdBgmTrackLocs`, which is `&g_CdTrackLocs[2]`, so **`g_CdTrackLocs` is indexed
+`&g_CdTrackLocs[2]`, so **`g_CdTrackLocs` is indexed
 by CD track number**: track 2 is `DA02PRO`, track 17 is `DA17EXTR`.
 
 That settles `D_8007F5B0` = **`g_CdTrackLoopPoint`**, eighteen `CdlLOC` in
@@ -3072,7 +3058,7 @@ against entry 0) as "this track loops", and `StepCdPauseRequest` uses the
 when the pause happened past 5:00 into a looping track, and `ResumeCdAudio`
 then re-issues a play from the top instead of a `CdlPlay` un-pause.
 
-`D_8009B168` stays raw: its only reference is an inline-asm `%hi`/`%lo` pair
+`g_CdModeParam` stays raw: its only reference is an inline-asm `%hi`/`%lo` pair
 (see 12c). It is the `CdlSetmode` byte, `0x07` = `CdlModeDA | CdlModeAP |
 CdlModeRept`, which is why `TickCdAudio` can detect end-of-track as status 4.
 
@@ -3126,9 +3112,9 @@ buffer and every one of the six persisted settings falls out of it:
 |---|---|---|
 | `D_801E4040..43` | `g_NegconAxisSteer/I/II/L` | `g_PadBuffers + 4..7`, the NeGcon's twist and three analog buttons |
 | `D_801E4BF0` | `g_NegconSteerNeutral` | `= g_NegconAxisSteer - 128`, the signed centre offset |
-| `D_8019CA08/0A/0C` | `g_NegconNeutralI/II/L` | the other three, latched raw |
+| `g_NegconNeutral/0A/0C` | `g_NegconNeutralI/II/L` | the other three, latched raw |
 | `D_8019CAD0` | `g_NegconSteerPlay` | the 0..3 dead-zone setting mode 10 edits; indexes `g_NegconPlayPercent` (`D_8007C260`) for the gauge |
-| `D_801E418C` | `g_NegconMaxTwist` | the 0..3 range mode 11 edits; `car/InitPlayerCar` divides by `D_8007C020[…]` with it |
+| `D_801E418C` | `g_NegconMaxTwist` | the 0..3 range mode 11 edits; `car/InitPlayerCar` divides by `g_NegconSteerRange[…]` with it |
 
 `BeginNegconCalibration` parks all six in `g_NegconSteerNeutralSaved`,
 `g_NegconNeutralISaved/IISaved/LSaved`, `g_NegconSteerPlaySaved`,
@@ -3139,7 +3125,7 @@ selections are `g_PadMappingIndex` (`D_8019CE08`) and `g_NegconMappingIndex`
 `g_PadButtonPresets` / `g_NegconButtonPresets` (8 presets × 8 masks each) into
 `g_PadButtonMapping` (`D_801E4B60`, pad masks at +0, NeGcon at +0x10).
 
-**`D_801E8AA4` and `D_801E8A9C` are rotation angles, not counters.**
+**`g_ControllerSceneAngleY` and `g_ControllerSceneAngleX` are rotation angles, not counters.**
 `DrawControllerSetupScene` feeds them to `BuildRotMatrixY(m, angle+1024)`
 and `BuildRotMatrixX(m, angle-64)`, so they are
 `g_ControllerSceneAngleY` / `g_ControllerSceneAngleX`. A left/right press adds
@@ -3150,7 +3136,7 @@ diagram has settled. Its companions are `g_PadConfigFlipTimer` (`D_801E7A4C`, a
 
 ### 19e. `save/` — the memory-card menu, and play time
 
-`OpenMemoryCardEvents` opens eight handles as `D_8009B538[0..7]`, so the four
+`OpenMemoryCardEvents` opens eight handles as `g_McHwEventIoe[0..7]`, so the four
 `Hw` and four `Sw` slots that 17b identified now carry the spec in the name:
 `g_McHwEventIoe / …Error / …Timeout / …New` and the `g_McSw…` four. The same
 address is declared `s32 g_McEvents[]` in `poll_memory_card_status.c`, which
@@ -3187,7 +3173,7 @@ MaxClass/Series` (`D_8019C984..990`) — the last one is `Series` rather than
 
 ### 19f. `fmv/` — the decode context is one struct
 
-`StartFmvPlayback` passes `&D_8009AF20` as the context to
+`StartFmvPlayback` passes `&g_FmvDecodeContext` as the context to
 `InitFmvContext` / `PresentFmvFrame`, and those index it as
 `ctx[0..5]`, so the block is one record and the raw symbols are its fields:
 `g_FmvVlcBuffers` (`ctx[0..1]`), `g_FmvVlcIndex` (`ctx[2]`),
@@ -3251,7 +3237,7 @@ way to keep both the type and the compile.
   `InitMenuMode` and *never* written anything else in the whole image (four
   references, one store, three loads), so the branches it guards in
   `UpdateRankingScreen` and `UpdateLogoSampleScreen` are unreachable in
-  retail. Exactly the reasoning that left `D_8009B338` and `D_8009B31C` raw in
+  retail. Exactly the reasoning that left `g_MenuAltLayoutSetting` and `g_CarNamePlateStep` raw in
   rounds 2 and 3.
 * **The seven per-screen "secondary timed-draw script" pointers**
   (`g_CourseSelectModalScript`, `g_CarSelectPopupScript`, `g_CustomizePopupScript`, `g_TeamLogoSubPanelScript`, `g_LogoSampleSubPanelScript`,
@@ -3266,7 +3252,7 @@ way to keep both the type and the compile.
   `car/LoadUpgradedCarModel` it is a plain load destination. No single
   semantic name covers all four uses, so the name says only that it is another
   asset-block cursor alongside `g_AssetBlockPtr` and `g_AssetSubBlockPtr`.
-* ~~**`D_8019CA00`** is read by `UploadFmvSlice` but is libds state owned by
+* ~~**`g_StInterruptPending`** is read by `UploadFmvSlice` but is libds state owned by
   `sdk/CdRead2.c`; 12e's rule keeps SDK globals raw.~~ **Overtaken:** section 23
   dropped 12e's rule and named it `g_StInterruptPending`.
 * **`g_PadValidateCountdown`, `g_PadErrorHoldBits`** — written by `InitSubsystems` and otherwise
@@ -3277,7 +3263,7 @@ way to keep both the type and the compile.
   referenced from `asset/` but belong to `track/` and `render/`. Left for the
   pass that owns those directories, so the two agents cannot coin different
   names for the same address.
-* **The `D_80082FBC/C0/C8` tail of the memory-card action machine**, the
+* **The `g_McErrorCountdown/C0/C8` tail of the memory-card action machine**, the
   `D_8009B36x` menu-mode accumulators and the remaining single-file `D_8009Bxxx`
   block: each is a private counter inside one screen, readable in place, and
   naming them would mostly restate the surrounding code.
@@ -3311,7 +3297,7 @@ the sha1 moved off `2913e15648eddef40821c5f666460abc04155ee6`.
 | `D_801E4DC8` | `g_PathSceneryRot{X,Y,Z}` and a `Blk8` under a fourth name | one `g_PathSceneryRot`, `s16[3]` in the drawer and `Blk8` in the initialiser | `track/draw_path_scenery.c`, `track/draw_scripted_scenery.c` |
 | `D_801E4DD0` / `D_801E4DD8` | `g_PathScenery{Rot,}HalfDelta{X,Y,Z}` | `s16 g_PathSceneryRotHalfDelta[3]` / `g_PathSceneryHalfDelta[3]` | `track/draw_scripted_scenery.c` |
 | `D_8019C7D4` 8 halfwords | `g_TachoNeedleQuad{X,Y}{0..3}` | `s16 g_TachoNeedleQuad[4][2]` | `car/get_track_surface_height.c` (writer) and `race/draw_wrong_way_warning.c` (reader) |
-| `D_801E4094`, `D_801E6E7C`, `D_8019C980` | three `s32` bases plus 12 split field symbols | three `GameRaceProgress` objects, fields as members | `include/game/race.h`; `save/store_save_state_block.c`, `save/load_save_state_block.c`, `menu/update_prize_money_screen.c`, `menu/title_screen.c` |
+| `g_GrandPrixSave`, `g_ExtraGrandPrixSave`, `g_TimeAttackSave` | three `s32` bases plus 12 split field symbols | three `GameRaceProgress` objects, fields as members | `include/game/race.h`; `save/store_save_state_block.c`, `save/load_save_state_block.c`, `menu/update_prize_money_screen.c`, `menu/title_screen.c` |
 | `D_8009AF84/88` | `g_SectorTime1/2` | `g_SectorTimes[1]/[2]` | `race/update_lap_and_finish.c` |
 | `D_801E41EC/F0` | `g_BestSectorTime1/2` | `&g_BestSectorTimes[0][0][1]/[2]` | same |
 
@@ -3352,7 +3338,7 @@ side by side with a comment saying so.
   The `g_SectorTimes[1]/[2]` fold in the same function is fine, because
   `g_SectorTimes[0]` is already spelled that way there, so nothing changes
   about how many bases are live.
-* **The eight libcard event descriptors at `D_8009B538` cannot become
+* **The eight libcard event descriptors at `g_McHwEventIoe` cannot become
   `g_McEvents[k]`** in `save/clear_memory_card_hw_events.c`, even though
   `save/poll_memory_card_status.c` already opens them as an array. The four
   pollers call `TestEvent` in a row; with an array base gcc keeps that base in
@@ -3471,10 +3457,10 @@ assignment above. Thirteen `"memory"` barriers remain, all of them 44b or
   prop's two keyframe tracks. Nothing in the image indexes them by track, so
   turning them into `[2]` arrays would trade eight readable names for eight
   equally readable subscripts and buy no structure the comment cannot state.
-* **`g_CdMix{,Full}{LL,LR,RR,RL}`** (`D_8009B174`) are already recognised as a
+* **`g_CdMix{,Full}{LL,LR,RR,RL}`** (`g_CdMixLL`) are already recognised as a
   `CdlATV` (19b) and `StepCdVolumeFade` already walks them through a
   hand-pinned `p = &g_CdMixLL`. An array would fight that.
-* **The `D_801E4B84` and `D_8007F5F8` runs are not objects at all.** Both look
+* **The `g_BgmSelectCursor` and `g_CdRestartOnResume` runs are not objects at all.** Both look
   like long runs of adjacent named globals, but reading them shows unrelated
   neighbours in `.bss` — `g_BgmSelectCursor`, `g_CarListCursor`,
   `g_ScreenOffsetX`, `g_PeakOutputValue`… — that happen to be allocated next to
@@ -3500,14 +3486,14 @@ that proves it:
 * **Cosine-ease phase, 0..0x1000.** `g_PathSceneryCursors.posPhase` /
   `g_PathSceneryCursors.rotPhase`.
 * **Unsigned 0..255 with 0x80 the mechanical centre.** The four raw NeGcon axis
-  bytes at `D_801E4040`; `UpdateNegconNeutralScreen` latches the steering
+  bytes at `g_NegconAxisSteer`; `UpdateNegconNeutralScreen` latches the steering
   one as `axis - 128` while the three analog buttons keep their raw range and
   are re-centred against the latched `g_NegconNeutral*` instead.
 * **Packed RGB, half-aligned.** The 27 `g_EnvColors` words; the block base is
   2 mod 4, so they are `lwl`/`lwr` traffic and the type has to say `packed`.
-* **Position vector plus spare word.** `D_801E4340` is x, y, z and a fourth
+* **Position vector plus spare word.** `g_RouteSceneryX` is x, y, z and a fourth
   word copied verbatim out of the series header, written through one cursor;
-  `D_8009B1B8`/`C8`/`D8` are three xyz triples each padded to 16 bytes.
+  `g_CamPathOffsetDelta`/`C8`/`D8` are three xyz triples each padded to 16 bytes.
 
 ### 20e. A wrong name found, and corrected
 
@@ -3517,9 +3503,9 @@ is where the wrong reading was stated, so the document states it once.
 
 The same check reported eleven **pre-existing** addresses carrying two different
 names from different directories. **Section 22 resolved ten of them** — see its
-"Resolved (one name now)" table for which spelling won and why: `D_8019CB08`,
-`D_8019CB74`, `D_8019CE0C`, `D_801F17B0`, `D_801E6C78`, `D_801E6DA0`,
-`D_8019C754`, `D_8009B1B0`, `D_801E4B34` and `D_800941E8`. The eleventh,
+"Resolved (one name now)" table for which spelling won and why: `g_NegconMappingIndex`,
+`g_PrizeScreenState`, `g_PromotionBonus`, `g_PrizeAmount`, `g_BonusCountStep`, `g_PrizeCountStep`,
+`g_AssetBlockPtr2`, `g_CdCurrentTrack`, `g_FrameParity` and `g_GraphType`. The eleventh,
 `D_801E6CA4` (`g_EffectVolumeScale` / `g_SoundScale`), is **kept split on
 purpose**: a struct member reference is non-aliasing to gcc 2.6.3
 (`MEM_IN_STRUCT_P`) and the volume arithmetic in `set_pitched_sound_cue.c`
@@ -3544,9 +3530,9 @@ It was written when 67 functions were outstanding. **That count is now 50**
 construction. Several functions this section discusses have since been
 converted, and where a subsection says a function "cannot" be matched, treat
 that as "was not matched by this pass" — the record of such claims in this file
-is bad. `func_8005E4EC`, `func_8005B070` and `func_8005B768` were all written
+is bad. `OpenVabSequenceSlot`, `LoadAudioParameterTable` and `StartAudioSlotLoad` were all written
 down as permanently crutch-bound and are all plain C now (see the note under
-"Measurement" below); `func_80069D18` was left in the outstanding list here and
+"Measurement" below); `RotMatrix` was left in the outstanding list here and
 is now `HANDWRITTEN_ASM`.
 
 ### Measurement — and why the figures below are unreliable
@@ -3572,8 +3558,8 @@ here, so the only current source is the harness itself.
 project held that the `addu` operand-order class — retail has the base register
 first, the compiler insists on it second — was bound by CSE's canonicalisation of
 a constant `symbol_ref` into operand 2, was unreachable from plain C, and that a
-single inline-`addu` was the sanctioned remedy; it named `func_8005E4EC`,
-`func_8005B070` and `func_8005B768` as permanent crutches on that basis.
+single inline-`addu` was the sanctioned remedy; it named `OpenVabSequenceSlot`,
+`LoadAudioParameterTable` and `StartAudioSlotLoad` as permanent crutches on that basis.
 **That is wrong** (`de09c458`). Every *inline* spelling of the address does give
 base-second — the shift and multiply forms, both operand orders, `(s32)p + …`,
 `((s16 *)p)[i + 6]` — but hoisting the offset base into **its own pointer
@@ -3581,7 +3567,7 @@ variable** and indexing that gives base-first, with no inline asm and no pins,
 because the intermediate pointer changes what CSE has an equivalence for. All
 three named functions are plain C in the tree today. See
 `docs/DECOMPILATION_GUIDE.md`, which carries the same warning next to the asm
-lever it still sanctions for `func_80032098`.
+lever it still sanctions for `GetTrackSurfaceHeight`.
 
 ### 21a. The phantom 8-byte stack frame (`addiu $sp,$sp,-8` with no stack use)
 
@@ -3696,7 +3682,7 @@ The exact source path is:
    regscan; `jump.c:2097-2125` gives exit-only values fresh pseudos and
    `jump.c:2128-2165` copies the test before `NOTE_INSN_LOOP_BEG`.
 2. In crutch-free `SpuVmSeKeyOff`, `.jump` creates pseudo 230 for
-   `ltu(zero_extend(voice), zero_extend(D_801E42F8))`. The loop pass notices
+   `ltu(zero_extend(voice), zero_extend(g_SndVoiceCount))`. The loop pass notices
    that both `voice` and the separately live SI `count` start at zero and uses
    `count` as the comparison's SI left operand.
 3. Combine therefore sees the three-insn chain `count = 0; p230 = count < bound;
@@ -3742,7 +3728,7 @@ legal, `sh v,A(r77)` — and `r75` is still needed for the `A+2` access, so
 `added_sets_1` fires and `r78` is the phantom. Its `.lreg` line is
 `Register 78 used 2 times across 2 insns in block 0; dies in 0 places;
 ST_REGS or none`, and `.greg` omits it from `Register dispositions`. Writing the
-two stores through two *separate* symbols (`D_8009DF20` and `D_8009DF22`) gives
+two stores through two *separate* symbols (`g_SndVoiceRegs` and `g_SndVoiceRegsVolRight`) gives
 `vars= 0`; writing them as `base[j]` / `base[j + 1]` on a shared halfword view
 gives the retail frame with no other change. The base must be a scaled type
 (a `u8` base needs no shift, so `EXPAND_SUM` keeps it inside the MEM), the two
@@ -3772,8 +3758,8 @@ plus the two pre-existing `$2` / `$7` pins.
   barrier, and the `$3` pin stays; both were re-measured as load-bearing (26 and
   2 words respectively).
 * `SpuVmSetSeqVol` (func_80076C58): the crutch is unnecessary — the retail
-  `beqz D_801E42F8` guard *is* a duplicated exit test, so the body is a pre-test
-  `for` and the three preheader insns after the guard (`andi`, `la D_8009DF20`,
+  `beqz g_SndVoiceCount` guard *is* a duplicated exit test, so the body is a pre-test
+  `for` and the three preheader insns after the guard (`andi`, `la g_SndVoiceRegs`,
   `addiu +2`) are `move_movables` hoists, i.e. they must be written *inside* the
   loop.
 
@@ -3804,7 +3790,7 @@ plus the two pre-existing `$2` / `$7` pins.
   not recover those four words.
 
   RTL evidence for what is actually missing, from `-dl` dumps against
-  `SpuVmSeKeyOff` (crutch-free, same `D_801E42F8` bound, and it *does* get the
+  `SpuVmSeKeyOff` (crutch-free, same `g_SndVoiceCount` bound, and it *does* get the
   frame): the template's phantom is pseudo 230, `used 2 times across 2 insns in
   block 0; dies in 0 places; ST_REGS or none`, and it appears nowhere in the
   final RTL — a dead pseudo whose `REG_N_REFS` combine never refreshed, showing
@@ -3816,7 +3802,7 @@ plus the two pre-existing `$2` / `$7` pins.
 
   **2026-07-28, second pass: the frame IS reachable, and the residual is now five
   named defects.** A two-variable counter,
-  `for (counter = 0; (i = (short)counter) < D_801E42F8; counter++)` with `long counter`
+  `for (counter = 0; (i = (short)counter) < g_SndVoiceCount; counter++)` with `long counter`
   and `short i`, produces a **93-word** candidate, i.e. retail's exact size, frame
   included. `exact 27`. Aligned against retail it differs in only five places:
 
@@ -3865,7 +3851,7 @@ plus the two pre-existing `$2` / `$7` pins.
   `"=m"` constraint gives the full 60-word retail body; all 16 positional
   differences are the frame size and save/restore offsets, and its compiler
   frame is `vars=0`. Here the real SI `sum` is a valid carrier: the natural
-  source order `sum = 0; i = 0; while ((short)i < D_801E42F8) ...` reproduces
+  source order `sum = 0; i = 0; while ((short)i < g_SndVoiceCount) ...` reproduces
   the bug without any fake local. Its `.lreg` has orphan pseudo 121 as
   `ST_REGS or none` and its compiler frame is the required 64 bytes with
   `vars=8`. But that legal loop changes the initialization, allocation, and
@@ -3983,14 +3969,14 @@ rematerialises `g_Font8x8Cells + 1`. Thus the exact `.loop` dump orders the
 font `asm_operands` before `sprt = packet`; allocation emits retail's
 `lui/addiu s6` then `move s2,s3`. The `v0`/`v1` allocation now falls out
 naturally; the short-lived `t0` pin retains the second lookup's base. This same
-shape gives exact 0 for `func_80016754`
-(86 words), `func_800168AC` (91), and `func_80016A18` (89). Full details and
+shape gives exact 0 for `DrawText8x8`
+(86 words), `GameDrawText8x8Shaded` (91), and `DrawText8x8Trans` (89). Full details and
 the shaded sibling's two additional pressure pins are in
 `docs/TASK_FOR_CODEX_2F_REPORT.md`.
 
 **Re-measured 2026-07-28: 86/86 words, exact residual 3, and the residual is now
 characterised exactly.** Retail's loop preheader is `lui/addiu s6` (the hoisted
-`D_8007C2F8` font base) followed by `move s2,s3`; every candidate emits the `move`
+`g_Font8x8Cells` font base) followed by `move s2,s3`; every candidate emits the `move`
 first and the hoist after. The two are independent, so this is an emission-order tie
 between a `move_movables` hoist and the preheader statement that initialises the sprite
 cursor, not a scheduling decision inside a block.
@@ -4010,7 +3996,7 @@ Ruled out on top of the nine mechanism classes already swept (see
 * **Dropping the explicit cursor and writing through `((TextSprt8 *)packet)->field`
   does make gcc create the second induction variable by strength reduction, but it
   biases it**: `addiu s2,s3,14` with negative field offsets, exact 7. That is the same
-  bias pathology recorded for `func_8005C914`. A `volatile` cast in that form drops back
+  bias pathology recorded for `SetPitchedSoundCue`. A `volatile` cast in that form drops back
   to 83 words.
 * Declaration order of `sprt` relative to `packet` and `scratch`, splitting the
   declaration from the assignment, and initialising `sprt` from a second read of the
@@ -4049,7 +4035,7 @@ that list by prepending, so **the representative is the last giv recorded, and t
 is the offset of the last field written through the pointer in source order.** Verified
 directly: writing `x0,y0,u0,v0,clut` gives `addiu s2,s3,14`, and reversing the five
 writes to `clut,v0,u0,y0,x0` gives `addiu s2,s3,8`. This is the same pathology recorded
-for `func_8005C914`.
+for `SetPitchedSoundCue`.
 
 It also shows why bias 0 is unreachable with this structure. `packet` is the basic
 induction variable; the field accesses at 8 through 14 are its givs, and there is no giv
@@ -4154,8 +4140,8 @@ retail:  lui $22,%hi(D_8007C2F8) ; addiu $22,$22,%lo(…) ; move $18,$19
 ours:    move $18,$19            ; lui $22,%hi(…)       ; addiu $22,$22,%lo(…)
 ```
 
-`la $22,D_8007C2F8` is `loop.c`'s LICM hoist of the first font-table address (the
-second, `D_8007C2F8+1`, is deliberately *not* hoisted by gcc and is rebuilt each
+`la $22,g_Font8x8Cells` is `loop.c`'s LICM hoist of the first font-table address (the
+second, `g_Font8x8Cells+1`, is deliberately *not* hoisted by gcc and is rebuilt each
 iteration into `$8` — ours reproduces that exactly). `move_movables` emits every
 hoisted insn immediately before `NOTE_INSN_LOOP_BEG`, therefore after
 `sprt = packet`, which is the last statement of the preheader. Retail has it
@@ -4166,11 +4152,11 @@ neither is a biv and no giv is available.
 Ruled out by compilation, all still 3 words: declaring `sprt` at function scope
 and assigning it inside the `if`; initialising `sprt` from `*scratch` instead of
 from `packet`; hoisting `cell` out of the loop body; extra casts on the
-initialiser; folding `u`/`v` into their declarations; `*(D_8007C2F8 + …)` instead
+initialiser; folding `u`/`v` into their declarations; `*(g_Font8x8Cells + …)` instead
 of the array form. Swapping the `u`/`v` computations makes it worse (7 words).
-Introducing an explicit `u8 *font = D_8007C2F8;` fixes the order but costs a word,
+Introducing an explicit `u8 *font = g_Font8x8Cells;` fixes the order but costs a word,
 because with only one symbolic address left in the loop gcc drops the explicit
-`la` for `D_8007C2F8+1` and uses the `lbu $17,D_8007C2F8+1($3)` assembler macro
+`la` for `g_Font8x8Cells+1` and uses the `lbu $17,g_Font8x8Cells+1($3)` assembler macro
 (3 words) instead of retail's `la`+`addu`+`lbu` (4 words).
 
 decomp-permuter ran ~280k iterations on this base (weights per
@@ -4183,16 +4169,16 @@ passes land *closer* to the loop: expand's preheader statements first, then
 `strength_reduce`'s giv initialisers. Retail has `la $22` before `move $18,$19`,
 so either the `la` is a preheader statement (source order) and `sprt = packet`
 follows it, or `sprt = packet` is emitted by `strength_reduce`. Both were tried:
-`u8 *font = D_8007C2F8;` declared *before* `sprt` still yields the same three
+`u8 *font = g_Font8x8Cells;` declared *before* `sprt` still yields the same three
 words, because cse folds the symbol back into the loop body and `move_movables`
 re-creates the `la` afterwards; and making `sprt` a real giv (`sprt =
 (Sprt8 *)packet;` inside the `if`) makes `strength_reduce` collapse it into
 `packet` altogether, losing three words (83 vs 86). Retail keeps two registers
 stepping by 16 from the same start, so they are two bivs, not a biv and a giv.
-Also confirmed here: `D_8007C2F8 + 1` being rebuilt with `lui`/`addiu` every
+Also confirmed here: `g_Font8x8Cells + 1` being rebuilt with `lui`/`addiu` every
 iteration is reproduced by a pointer local declared *inside* `if (cell != 0)`.
 
-Solving this also unblocks `func_800168AC` and `func_80016A18`, which are the
+Solving this also unblocks `GameDrawText8x8Shaded` and `DrawText8x8Trans`, which are the
 same function with one extra argument.
 
 ### 21d. `func_800155EC` UpdateControllerConfigScreen — one scheduling tie
@@ -4217,7 +4203,7 @@ ours:    addu $2,$2,1 ; sw $2,g_AnimTimer ; lw $2,D_8007C13C ; lhu $3,0($16) ;
 ```
 
 Both are valid schedules of the same DAG; gcc's list scheduler breaks the
-priority tie between `lhu $3,0($16)` and `lw $2,D_8007C13C` the other way.
+priority tie between `lhu $3,0($16)` and `lw $2,g_SetupArrowPulse` the other way.
 Reading the pad word into a local *before* the two counter updates does not move
 it (verified: byte-identical output), and swapping the two counter updates only
 swaps them. Note that without the pointer the same source schedules the `lhu`
@@ -4230,7 +4216,7 @@ some other way.
 
 decomp-permuter has this base too; ~44k iterations, no improvement.
 
-### 21e. `func_80069D18` (in `render/TransposeMatrix.c`) — now reclassified
+### 21e. `RotMatrix` (in `render/TransposeMatrix.c`) — now reclassified
 
 Was listed among the outstanding functions, and should not have been: every
 fixed-point product is `multu`+`mflo` with no `mfhi`, and gcc 2.6.3 only emits
@@ -4269,24 +4255,24 @@ for root in ('src', 'include'):
 ```
 
 At `0568a8af` that reports **18** addresses carrying more than one name, not the
-eight this section left behind. The extras are `D_8007D78C`, `D_8009A588`
+eight this section left behind. The extras are `g_CdReadCallback`, `D_8009A588`
 (`g_SndSpuRegs` / `g_SndSpuRegsBytes`), `D_8009DF20` (`g_SndVoiceRegs` /
 `g_SndVoiceRegs16`), `D_8009E6D4` (`g_PlayerCar` / `g_PlayerCarX`),
 `D_801E408C` (`g_RaceSeries` / `g_RaceSeriesNV`) and
-`D_801E431C`/`20`/`24` (`g_FlybySceneryRot{X,Y,Z}` and their `2` siblings) —
+`g_FlybySceneryRotX`/`20`/`24` (`g_FlybySceneryRot{X,Y,Z}` and their `2` siblings) —
 mostly non-volatile or differently-typed views added by conversions after this
 pass. A later pass took seventeen of these one by one (22b below); the two named
-here, `D_8009A588` and `D_8009DF20`, both fell.
+here, `g_SndSpuRegs` and `g_SndVoiceRegs`, both fell.
 
 **Two unresolved name collisions this pass could not have caught**, because it
 only asked "does one address have two names" and not the reverse:
 
 - **`g_McCardStatus` is bound to two different addresses.** `game/menu.h` and
   `save/update_memory_card_menu.c` bind it to `D_8009B720`;
-  `save/poll_memory_card_status.c` binds it to `D_801E825C`. Both are live, and
+  `save/poll_memory_card_status.c` binds it to `g_McPollStatus`. Both are live, and
   a reader who follows the header into the poller reads the wrong global.
 - **`SsUtKeyOnV` is bound to two different addresses** — `func_80077C7C` in
-  `psyq/snd.h` and `sdk/SsUtKeyOnV.c`, and `func_80076C50` (an empty two-word
+  `psyq/snd.h` and `sdk/SsUtKeyOnV.c`, and `EmptySoundStub` (an empty two-word
   stub) in `lib/libsnd/SsUtKeyOn.c`. See 17b item 2.
 
 Neither is fixed here; both are recorded so the next pass over `save/` and
@@ -4302,7 +4288,7 @@ Neither is fixed here; both are recorded so the next pass over `save/` and
 | `D_8009AF34` | `g_FmvStripIndex` | `g_FmvStripIndexRaw` | The second symbol looked like a CSE break inside `UploadFmvSlice`; it is not, the single symbol matches. |
 | `D_8009B1B0` | `g_CdCurrentTrack` | `g_CdTrack` | The track the CD-DA driver last selected (`StepCdTrackRequest` writes it from `g_CdTrackPending`); two of the three files already said "current". |
 | `D_8009B720` | `g_McCardStatus` (+`V`) | `g_McMenuSlotData` | It is the last `PollMemoryCardStatus` (func_8005ECE0) return code — 0 no card yet, 1/2 present, -1/-2/-3 error — compared against those constants and copied into `g_McMenuState`. It is not a pointer to a save-slot record, so `game/menu.h`'s `void *` was wrong as well as the name. |
-| `D_8019C754` | `g_AssetBlockPtr2` | `g_SharedAssetPtr` | Third pointer of the asset triple handed to func_8005B768 next to `g_AssetBlockPtr` / `g_AssetSubBlockPtr`; three files out of four already named it that way. |
+| `D_8019C754` | `g_AssetBlockPtr2` | `g_SharedAssetPtr` | Third pointer of the asset triple handed to StartAudioSlotLoad next to `g_AssetBlockPtr` / `g_AssetSubBlockPtr`; three files out of four already named it that way. |
 | `D_8019CB08` | `g_NegconMappingIndex` | `g_NegconConfigIndex` | Same reading, seven files to one. |
 | `D_8019CB74` | `g_PrizeScreenState` | `g_PrizeScreenStep` | `UpdatePrizeMoneyScreen` switches on it over eight states 0..7; it is not a step size. |
 | `D_8019CE0C` | `g_PromotionBonus` | `g_PendingClassBonus` | Loaded from `g_PromotionBonusTable[class]` and printed under the screen's own "PROMOTION BONUS" caption (`D_80010E40`). That it counts down to zero is documented, not encoded in the name. |
@@ -4373,7 +4359,7 @@ Still split, with the measurement:
 | Address | Names | What breaks |
 |---|---|---|
 | `D_80082FAC` | `g_McConfirmChoice` / `g_McConfirmChoice_v` | Two blocks in `UpdateMemoryCardMenu` are `PlaySoundCue(2); store 0; nv = 0xA;` and retail does **not** merge them. Non-volatile lets cross-jumping merge them (the whole block disappears); `*(volatile s32 *)&…` blocks the merge but costs the `la`; declaring the one name `volatile` moves ~3000 lines of the object. |
-| `D_801E4DE0`, `D_801E4DE2` | `g_PathScenery{Pos,Rot}Phase` / `…Cursor` | The easing expressions need the `PathSceneryCursor` struct (spelling `.phase` as the scalar is +40 bytes: `MEM_IN_STRUCT_P` again), and the `phase + 1` counter step needs the scalar (`cursor.phase = (u16)cursor.phase + 1` is the `la` form). The `= 0` stores work either way. |
+| `g_PathSceneryCursors`, `D_801E4DE2` | `g_PathScenery{Pos,Rot}Phase` / `…Cursor` | The easing expressions need the `PathSceneryCursor` struct (spelling `.phase` as the scalar is +40 bytes: `MEM_IN_STRUCT_P` again), and the `phase + 1` counter step needs the scalar (`cursor.phase = (u16)cursor.phase + 1` is the `la` form). The `= 0` stores work either way. |
 
 ### Hardware register mirrors
 
@@ -4548,8 +4534,8 @@ watchdog stamps, expected sector, and the two saved libcd callbacks). libds adds
 
 ### Left raw on purpose
 
-- Every symbol in the `%hi`/`%lo` and `LA_ORDERED` set: renaming one compiles
-  clean and fails only at link.
+A snapshot of that pass; most of what it lists has since been named and typed.
+
 - `g_UnusedSpuStartWord`, `g_SpuInTransfer`, `g_SpuIrqCallback` (libspu), `g_SndTickHalfRate` (libsnd):
   written zero and never read anywhere in the image. `g_SpuIrqCallback` is shaped like
   `SpuSetIRQCallback`'s slot but this build has no call site to prove it.
@@ -4557,8 +4543,8 @@ watchdog stamps, expected sector, and the two saved libcd callbacks). libds adds
   `g_CdPathTable` and `g_DispEnvCache`: they are struct members reached through
   their own labels, and naming them separately would fight the struct.
 - The auto-vol / auto-pan ramp words `g_SndVoiceStateVolStep..DE` and `D_8009E0E2..EA`, the
-  libds ring cursors `D_801E6C74` / `D_801E6C84`, and the `StSetStream`
-  end-of-stream callback `D_8019C9A0`: every remaining reader is inside
+  libds ring cursors `g_StWriteCursor` / `g_StReadCursor`, and the `StSetStream`
+  end-of-stream callback `g_StEndCallback`: every remaining reader is inside
   `StCdInterrupt` / `SpuVmAutoVol`, which are still assembly, so the roles are
   not settled.
 - The `render/Game*.c` game-side globals (camera, HUD, glyph tables, track
@@ -4568,7 +4554,7 @@ watchdog stamps, expected sector, and the two saved libcd callbacks). libds adds
 ## 24. Shiftability: the program no longer contains its own addresses
 
 The build used to hand the linker 1618 assignments of the form
-`D_8009B168 = 0x8009B168;`, generated by taking the address out of the symbol's
+`g_CdModeParam = 0x8009B168;`, generated by taking the address out of the symbol's
 own name. A linker-script assignment overrides a definition, so each of those
 lines nailed one address down for good: nothing in .text or .data could change
 size without silently corrupting whatever came after it.
@@ -4601,7 +4587,7 @@ Sizes come from the gap to the next referenced address, which makes them upper
 bounds on the true object size and never lower bounds, so an over-wide entry
 wastes nothing and cannot overlap its neighbour. What is *not* referenced is
 emitted as anonymous padding, including the three large runs that look like
-declared arrays: 0xFD648 after `D_8009F0B8`, and two consecutive gaps of
+declared arrays: 0xFD648 after `g_LoadBuffer`, and two consecutive gaps of
 exactly 0x23656 around `0x801C0504` -- equal to the byte, which is what a
 `[2]` of something looks like. Two more gaps are round in decimal (12000 and
 24000 bytes), the signature of a C array bound rather than a hardware address.
@@ -4690,7 +4676,7 @@ No assembly parser can decide which row generated those identical bytes.
 Therefore a retail pseudo order, first inversion, or numeric percentage gap is
 not observable.
 
-The recorded `func_800418D4` 887-to-780 edit remains useful candidate evidence:
+The recorded `DrawSkyBackground` 887-to-780 edit remains useful candidate evidence:
 moving `var_t0_395 = 0` earlier changes pseudo 156 from 5 refs across 167 insns
 (priority 598) to 5 across 206 (priority 485), moving it below pseudos 73, 151,
 154, and 82 in `.greg`. It does not reveal the retail values. Such lifetime
@@ -4707,14 +4693,14 @@ not one backlog but two, with very different economics.
 
 **Sixteen are `INCLUDE_ASM` stubs — 11417 words.** These are undecompiled: the
 retail assembly is included verbatim and no C exists for them. They run from
-`func_800458CC` (258) to `func_8004A248` (1435).
+`SeekEnvironmentScript` (258) to `DrawTeamLogoCanvas` (1435).
 
 **Eleven are already decompiled — 1224 words total.** They read as ordinary C and
 count as unfinished only because they still carry an inline-assembly crutch.
 Each is worth the same one point on the counter as a stub, for roughly a ninth of
-the code. Sizes: `func_8001D338` 108, `func_8001D5F0` 65, `func_80027874` 94,
-`func_800483D4` 107, `func_8005F6BC` 88, `func_8005F88C` 402, `func_8006BF00` 91,
-`func_80075EB4` 60, `func_80076C58` 93, `func_80076ED8` 81, `func_80078528` 35.
+the code. Sizes: `ComposeSampleTeamLogo` 108, `BlendPaintColorThirds` 65, `DrawSpriteString` 94,
+`DrawScriptedTriangle` 107, `BuildSaveIconBlock` 88, `StoreSaveStateBlock` 402, `CD_datasync` 91,
+`SpuVmApplyPitchBendByTone` 60, `SpuVmSetSeqVol` 93, `SpuVmSeqKeyOff` 81, `SsUtSetVVol` 35.
 
 Five of the eleven had never been examined. What follows is what their crutches
 actually contain, decoded.
@@ -4799,11 +4785,11 @@ The weakest of the five, and the one to leave alone. The loop itself is
 hand-encoded: `asm volatile("1:")` as the head, a final block ending
 `bnez $2,1b`, and a C `for(;;) { ... break; }` wrapped around them purely to give
 the labels somewhere to live. Eight register pins feed it. This is the same
-construction class that was rejected from a contributed `func_8003425C` on
+construction class that was rejected from a contributed `DrawStartCountdown` on
 2026-07-29, and it predates that rule; it is not evidence that the approach is
 sanctioned.
 
-## 27. `func_800418D4`: where schedule search runs out
+## 27. `DrawSkyBackground`: where schedule search runs out
 
 Recorded because someone will otherwise repeat it. The largest remaining stub
 (1211 words, `main/track/draw_terrain_cells.c`) was worked down from 663 to
@@ -4880,7 +4866,7 @@ So the rule is that the unaligned pair follows from the compiler not being able
 to prove alignment, and the way to arrange that is a byte-typed aggregate or
 block move, not an attribute and not hand-written assembly.
 
-## 29. `func_8005F6BC`: two words the scheduler will not give back
+## 29. `BuildSaveIconBlock`: two words the scheduler will not give back
 
 `BuildSaveIconBlock` reaches **88 words, exact 2, 86 of 88 equal** from ordinary
 C. The remaining two words are a rotation of three adjacent instructions:
@@ -4969,7 +4955,7 @@ aggregate is addressed, and that turned out to be the useful part.
 
 Neither function addresses a car from its own base. Every walking loop keeps a
 base register offset into the middle of the element: `+0x8A` in the first loop of
-`func_8003B0D4`, `+0x68` in the first loop of `func_8003BB50`, `+0x24` in the
+`UpdateRaceCars`, `+0x68` in the first loop of `UpdateAttractCars`, `+0x24` in the
 third and fourth loops of both, and `+0xA4` in the last. Offsets from those
 registers run negative (`-0xA0`, `-0x66`, `-0x1C`), which no C member reference
 can produce, so these are gcc's loop-strength-reduction givs and **the bias is
@@ -5024,7 +5010,7 @@ because a width is never a guess.
 | 0x04 | 32 | — | `8003B8E8 lw -0xA0($s0)` | car | **no — declared `s16 y` + 2 pad** |
 | 0x08 | 32 | — | `8003B4E0 lw -0x1C($s0)` | car | yes (`z`) |
 | 0x0C | 32 | — | `8003B67C sw 0xC($s2)` | car | yes |
-| 0x10 / 0x14 / 0x18 | 32 | — | `8003B4D0 lw -0x14($s0)`, `func_80069678` output | car | yes; the three are one `VECTOR` |
+| 0x10 / 0x14 / 0x18 | 32 | — | `8003B4D0 lw -0x14($s0)`, `ApplyMatrix` output | car | yes; the three are one `VECTOR` |
 | 0x20 | 32 | — | `8003B534 lw -0x4($s0)` | car | yes |
 | 0x24 | 32 | — | `8003B3B8 lw 0x0($s0)` | car | yes |
 | 0x28 / 0x2C | 32 | — | `8003B8F4 lw -0x7C($s0)` | car | yes |
@@ -5062,8 +5048,8 @@ attached, and because the semantics are what make the `unkNN` names replaceable
 later.
 
 `field_C8` and `field_D0` are the world velocity components:
-`field_C8 = func_80068568(headingAngle) * field_A4 / 256` and
-`field_D0 = func_80068634(headingAngle) * field_A4 / 256`, with the
+`field_C8 = rsin(headingAngle) * field_A4 / 256` and
+`field_D0 = rcos(headingAngle) * field_A4 / 256`, with the
 `bgez`/`addiu 0xFF`/`sra 8` rounding that `UpdateCarAirborne` already uses on
 the same pair one slot lower (`drive->accelPos`/`brakePos`, 0xC4 / 0xCC). The
 position integration is then `x += field_C8 * 6 / 1280` and
@@ -5091,7 +5077,7 @@ So `field_130` is a speed cap in acceleration units, which is the reading
 state 1 integrates `field_9C * t + 72 t² / 100`, state 3 integrates
 `field_9E + 216 t² / 100`, and each lands when `y` reaches the entry height minus
 8, at which point `field_90`, `field_94` and `field_98` are cleared and
-`func_80038F0C(1, car)` runs. The `72` and `216` are `(8v+v)*8` and
+`StartCarBodyKick(1, car)` runs. The `72` and `216` are `(8v+v)*8` and
 `((8v-v)*4-v)*8`; both are then divided by 100.
 
 `field_48` is a 12-bit phase accumulator: `(field_48 + step) & 0xFFF` where
@@ -5104,7 +5090,7 @@ with bit 12 set separately when `field_A4 >= 0x321`.
 each of the two functions (`8003B8E8`, `8003B914`, `8003B98C`, `8003B998`,
 `8003B9D8`, `8003B9F4`, `8003BA44`, `8003BA70`, plus the `sw 0x4($s2)` of the
 four-word block at `8003B674`, and the same nine at `8003C2A0`.. in
-`func_8003BB50`) settle it, and two independent already-matched units agree:
+`UpdateAttractCars`) settle it, and two independent already-matched units agree:
 `UpdatePlayerCar`'s own layout has `s32 unk04`, and `InitRivalCar` writes
 it as `*(s32 *)&ent->y = 0`, a cast that only existed to work around the wrong
 declaration. **Fixed in `car.h`; build re-verified at
@@ -5173,7 +5159,7 @@ types rather than game structures:
   `sp+0x0F` so a callee cannot have written them. Recorded here because a
   converter will be tempted to "fix" it.
 * **A two-halfword constant pair at `sp+0x40`**, `{0x3C, -0x3C}`, hoisted out of
-  the loop and passed as the third argument of `func_80031298`.
+  the loop and passed as the third argument of `UpdateCarTrackState`.
 
 ### 30h. Per-access-site spelling: which sites want a member and which want raw arithmetic
 
@@ -5220,30 +5206,30 @@ this pair of functions, and guessing it would waste a permuter run.
 
 ### 30i. Two smaller findings
 
-**The fifth loop of `func_8003B0D4` walks `g_RankedCars` from `D_801E7740` down
+**The fifth loop of `UpdateRaceCars` walks `g_RankedCars` from `g_ClosestRivalRank` down
 to 1, never touching index 0.** The count is read with `lh`
-(`8003B270 lh %lo(D_801E7740)`), the first iteration indexes with the
+(`8003B270 lh %lo(g_ClosestRivalRank)`), the first iteration indexes with the
 undecremented count (`8003B27C addu $s3, $v0`), and the guard is
 `bgtz` on the *unshifted* `sll 16`, i.e. the loop runs while
-`(s16)(count - 1)` is in 1..0x7FFF. With `D_801E7740 = 3` that is
+`(s16)(count - 1)` is in 1..0x7FFF. With `g_ClosestRivalRank = 3` that is
 `g_RankedCars[3]`, `[2]`, `[1]`, which fits the declared `[4]` and leaves the
 leader alone. No contradiction, but the off-by-one look of it is deliberate.
 
 **Cars 4..10 are time-sliced on `g_AnimTimer` parity, cars 0..3 are not.** The
-second loop of `func_8003B0D4` skips the `func_8003A280` call when
+second loop of `UpdateRaceCars` skips the `UpdateCarTrafficAvoidance` call when
 `(i & 1) != (g_AnimTimer & 1)`, and jumps straight past that test when `i < 4`
-(`8003B14C slti $v0, $a1, 0x4`). `func_8003BB50` has no such test at all, which
+(`8003B14C slti $v0, $a1, 0x4`). `UpdateAttractCars` has no such test at all, which
 is the mechanical form of the note already in `car.h` that the attract variant
 runs every car.
 
-## 31. Types pass over `func_80032280` (`ResetCarTrackState`) and `func_80039980`
+## 31. Types pass over `func_80032280` (`ResetCarTrackState`) and `CollideRivalCars`
 
 Re-triaged targets: the first family was picked by stride-idiom density, which
 section 30 showed is meaningless, so this round used **count of distinct
-non-`$sp` field offsets** instead. That metric put `func_80032280` far in front
+non-`$sp` field offsets** instead. That metric put `ResetCarTrackState` far in front
 (53 offsets, 88 sites, 596 words, only 5 globals) and it was right to.
 
-**`func_80032280` yielded one new named structure and three recovered fields in
+**`ResetCarTrackState` yielded one new named structure and three recovered fields in
 an existing one.** The new structure is not the one the offset count implied: 34
 of the 53 offsets belong to a **scratchpad work record at `0x1F80011C`**, and
 that record is already fully spelled out in matched code — `func_80031298`
@@ -5255,7 +5241,7 @@ record** behind `g_TrackArcCenters`.
 
 ### 31a. The two functions are one function with the clamp removed
 
-`car.h` already described `func_80032280` as the "non-clamping twin" of
+`car.h` already described `ResetCarTrackState` as the "non-clamping twin" of
 `UpdateCarTrackState`. That is exact, and it is checkable: the set of
 scratchpad offsets the stub touches is a **strict subset** of the set the matched
 twin touches, and the only two the twin has and the stub does not are 0x68 and
@@ -5316,7 +5302,7 @@ Gaps at 0x1C..0x23, 0x66, 0x72..0x77. The record therefore runs
 
 **This address is a shared overlay, not a durable object.** `DrawCourseObjects`
 uses `0x1F80011C` as an `SVECTOR` for a single vertex, `SubmitTerrainCells`
-uses it as a screen-XY array (see §2's note), and six `func_80017794` callers
+uses it as a screen-XY array (see §2's note), and six `SetGteObjectMatrix` callers
 pass it as a vector argument. The layout above is what the *car track-state pair*
 puts there and nothing more. Naming it globally would be wrong, and 31e says
 what to do instead.
@@ -5421,7 +5407,7 @@ What that buys is a concrete, evidence-backed prescription instead of a guess:
 | `g_TrackArcCenters` element | **raw**, `u8 *` plus `* 0xC` | two matched units already do this; `GameTrackArcCenter` is for readers, not for the conversion |
 
 The one thing the twin does *not* settle is the `$s6`-style biased giv, because
-`func_80032280` has none — its three object bases are all real source pointers
+`ResetCarTrackState` has none — its three object bases are all real source pointers
 (`$s3` the parameter, `$s4`/`$s5` the two points), which is itself why its offsets
 are all non-negative.
 
@@ -5456,15 +5442,15 @@ so only the product dies.
 
 Three consequences. A `mult` with no `mflo` is **a dead product in the source, not
 hand-written assembly** — worth knowing before anyone marks such a function
-`HANDWRITTEN_ASM`. Converting `func_80032280` **requires writing the dead
+`HANDWRITTEN_ASM`. Converting `ResetCarTrackState` **requires writing the dead
 expression**, or the output is two words short. And, third, the negative:
 
 **This is not the explanation for §27's `aligned 393 < exact 418` gap on
-`func_800418D4`.** Scanning every remaining stub for `mult`/`div` with no
+`DrawSkyBackground`.** Scanning every remaining stub for `mult`/`div` with no
 following `mflo`/`mfhi` finds candidates in only three functions, and after
 discarding the delay-slot-then-`j` false positives (`800326C0`, `8003B504`,
 `8003BEBC`, all of which reach an `mflo` through the jump) the genuine count is
-**two, both in `func_80032280`**. `func_800418D4` has none. The missing-or-extra
+**two, both in `ResetCarTrackState`**. `DrawSkyBackground` has none. The missing-or-extra
 instruction §27 is looking for is somewhere else.
 
 ### 31g. `func_80039980` (`CollideRivalCars`): a cross-check, not a new type
@@ -5501,7 +5487,7 @@ and `$s6` is a `$fp + 0x24` biased giv over the inner loop — the same +0x24 bi
   cars gating collision on equal shift states is not a reading anyone would
   defend, and §30f's two-object explanation covers it.
 * `z` at +0x08 and +0x20/+0x24/+0x28 are read with `lhu`, the low half of 32-bit
-  fields, exactly as in `func_80032280` and its twin. No contradiction with the
+  fields, exactly as in `ResetCarTrackState` and its twin. No contradiction with the
   32-bit widths; §30f's `s32 y` is not exercised here.
 
 One thing worth flagging for whoever takes this function: the stack block it
@@ -5516,7 +5502,7 @@ different direction.
 Stride-idiom density was the wrong metric (§30). Distinct-field-offset count is a
 better one but still has a failure mode at the bottom of the table rather than the
 top. Of the fifteen remaining stubs, five are a menu cluster —
-`func_8004A248`, `func_8004D384`, `func_8005290C` and neighbours — totalling
+`DrawTeamLogoCanvas`, `DrawRankingTable`, `DrawCourseSelectScreen` and neighbours — totalling
 about 4700 words with **one** field-offset access between them, against 43
 globals. They are global-and-array code, not aggregate code, and a types pass
 there would find nothing. The rule: *before typing, check that the function
@@ -5531,9 +5517,9 @@ earlier attempts assumed.
 
 **The carrier is a non-volatile view of the SPU register block, and `volatile`
 destroys it.** Measured on `SsUtSetVVol` (`func_80078528`), all three spellings of the
-same hardware at `D_8009DF20`:
+same hardware at `g_SndVoiceRegs`:
 
-| view of `D_8009DF20` | words | exact | frame |
+| view of `g_SndVoiceRegs` | words | exact | frame |
 |---|---:|---:|---|
 | non-volatile `short[]` | 35 | **0** | retail's 8-byte frame appears |
 | `volatile short[]` | 34 | 32 | none |
@@ -5549,7 +5535,7 @@ prevented the frame from forming.
 This does not contradict section 28's rule that `volatile` on genuinely shared or
 hardware-backed state is description rather than fiction. It says something narrower
 and more useful: **`volatile` is not free, and where retail's own code did not use it,
-adding it changes codegen.** `D_8009DF20` is declared eleven times across this tree in
+adding it changes codegen.** `g_SndVoiceRegs` is declared eleven times across this tree in
 four element types, and only one of those declarations carries `volatile`; that
 inconsistency is retail's, and it is load-bearing.
 
@@ -5569,10 +5555,10 @@ non-hashing candidate. Their best legal crutch-free candidates:
 | `func_80076C58` (`SpuVmSetSeqVol`) | 93 | **1** | 1 | the zero-iteration entry branch at `+0xB8` |
 | `func_80075EB4` (`SpuVmApplyPitchBendByTone`) | 60 | **10** | 7 | best over every measured statement order |
 
-`func_80075EB4` does not touch `D_8009DF20` at all, so the volatility lever does not
-apply to it and its residual is a different problem. Three of `func_80076C58`'s
+`SpuVmApplyPitchBendByTone` does not touch `g_SndVoiceRegs` at all, so the volatility lever does not
+apply to it and its residual is a different problem. Three of `SpuVmSetSeqVol`'s
 residual words are one scheduling difference, which is the same class as section 29's
-`func_8005F6BC` and may be equally hard.
+`BuildSaveIconBlock` and may be equally hard.
 
 These are recorded as low-residual negatives rather than as walls: exact 3 out of 93 is
 not the same statement as "blocked", and either could fall to one more idea.
@@ -5584,7 +5570,7 @@ no assembly**, from a starting position of eight pins, seven `asm` blocks carryi
 instructions, a hand-written `1:` label and a `bnez $2,1b` closing the loop by hand.
 
 What it needed was `volatile` **removed** from all six globals the unit declared with it:
-`D_801E42F8`, `g_SndCurrentVoice`, and the four key-on/key-off mask words `g_SndKeyOffLow`,
+`g_SndVoiceCount`, `g_SndCurrentVoice`, and the four key-on/key-off mask words `g_SndKeyOffLow`,
 `g_SndKeyOffHigh`, `g_SndKeyOnLow`, `g_SndKeyOnHigh`. So this is 32's corollary confirmed from the
 opposite direction: in 32 a missing `volatile` was blocking the frame carrier, here a
 spurious `volatile` was blocking ordinary codegen, and in both cases the fix was to match
@@ -5644,7 +5630,7 @@ still carries its crutch; no non-hashing candidate was installed.
 **The volatility hypothesis is falsified, by controlled sweep rather than by argument.** All
 four combinations, measured on the same source shape:
 
-| `D_801E42F8` | `g_SndVoiceFlags` | words | exact | aligned |
+| `g_SndVoiceCount` | `g_SndVoiceFlags` | words | exact | aligned |
 |---|---|---:|---:|---:|
 | volatile | volatile | 93 | 3 | 2 |
 | plain | volatile | 93 | 6 | 5 |
@@ -5654,7 +5640,7 @@ four combinations, measured on the same source shape:
 So removing `volatile` from the voice count is actively **harmful** here, changing the entry
 and loop-bound code and doubling the residual, and the flags' volatility is neutral. This is
 the counterweight to 32 and 32b: volatility is a lever in both directions and the answer is
-per-symbol and per-function, never a rule of thumb. `D_801E42F8` should stay volatile.
+per-symbol and per-function, never a rule of thumb. `g_SndVoiceCount` should stay volatile.
 
 **What the last word is.** The sole mismatch is the zero-iteration entry test:
 
@@ -5668,7 +5654,7 @@ assignments was tried. Counter type was swept across `short`, signed `long`, `u_
 `u_char`; `u_long` is codegen-neutral at exact 1, and `short` is much worse at exact 55.
 
 So the two remaining words in this family are each one instruction, and each sits on a
-different compiler decision: this one on how the entry test is derived, and `func_8005F6BC`
+different compiler decision: this one on how the entry test is derived, and `BuildSaveIconBlock`
 (section 29) on the scheduler's multiply latency. Neither is a missing source construct.
 
 ## 34. The last stubs are bundles, not monsters
@@ -5680,17 +5666,17 @@ overstates it badly. Every remaining stub is such a bundle:
 
 | stub | functions | words | breakdown |
 |---|---:|---:|---|
-| `func_800418D4` | **10** | 1211 | 458, 566, then 12, 7, 7, 27, 14, 17, 7, 96 |
-| `func_8004A248` | **5** | 1435 | 1248, then 65, 38, 37, 47 |
-| `func_8004D384` | **2** | 1017 | 830, 187 |
+| `DrawSkyBackground` | **10** | 1211 | 458, 566, then 12, 7, 7, 27, 14, 17, 7, 96 |
+| `DrawTeamLogoCanvas` | **5** | 1435 | 1248, then 65, 38, 37, 47 |
+| `DrawRankingTable` | **2** | 1017 | 830, 187 |
 
 So the two "hardest functions left" are not two twelve-hundred-word monsters.
-`func_800418D4` is a 458-word function, a 566-word function, and **eight small ones
+`DrawSkyBackground` is a 458-word function, a 566-word function, and **eight small ones
 totalling 187 words**, six of which are under thirty words.
 
 Two consequences that have already bitten:
 
-**A residual is spread across the bundle.** Section 27 records `func_800418D4` at exact 418
+**A residual is spread across the bundle.** Section 27 records `DrawSkyBackground` at exact 418
 of 1211, and that number is the whole ten-function run, not one function. Attacking it as a
 single body was part of why schedule search plateaued. The small members should be measured
 and closed individually first.
@@ -5699,13 +5685,13 @@ and closed individually first.
 symbols as offsets from other symbols, and those anchors are often the *second or later*
 function inside a bundle. When C takes over the code, the anchor loses its definition and the
 link fails outright with `undefined symbol ... referenced in expression`. This happened on
-`func_8005568C`, where eleven entries were anchored on `func_80055FDC`, the second function in
+`UpdateCarSelectScreen`, where eleven entries were anchored on `func_80055FDC`, the second function in
 its file. Re-anchor with a line following that file's existing chain convention, and check by
 building *without* the line first so the need is demonstrated rather than assumed.
 
 ## 35. Corrections to 29, 31 and 32c, from a dedicated study of the last two crutches
 
-A study of `func_80076C58` and `func_8005F6BC` closed neither, but it corrected four claims
+A study of `SpuVmSetSeqVol` and `BuildSaveIconBlock` closed neither, but it corrected four claims
 in the sections above. Artifacts under `scratch/decomp-work/<func>/crutch-study/`.
 
 ### 35a. `LM` labels cannot testify about retail — and 29 used them that way
@@ -5718,7 +5704,7 @@ the source Namco compiled. Any argument of the form "the LM numbering shows reta
 is unsound; delete that step from 29's reasoning. The rest of 29 stands on the instruction
 comparison, which is independent of it.
 
-### 35b. `func_8005F6BC` is closer than 29 says, and the dead-consumer lever is inert
+### 35b. `BuildSaveIconBlock` is closer than 29 says, and the dead-consumer lever is inert
 
 Plain C measures **88 words, exact 4, aligned 2, 87 of 88 equal**, marginally better than the
 "86 of 88" recorded in 29.
@@ -5740,12 +5726,12 @@ control's 4.
 probe kept the value alive by overwriting it with a call result. **A `mult` whose result goes
 to a never-read local is eliminated entirely.** So the rule is not "dead multiplies survive";
 it is that the `mflo` can die while the `mult` remains *when something still forces the
-computation to be emitted*. `func_80032280` needed the dead expression because its operands
+computation to be emitted*. `ResetCarTrackState` needed the dead expression because its operands
 feed a live chain, not because deadness preserves multiplies.
 
 ### 35d. 32c's volatility table is superseded and its mechanism is wrong
 
-On the current best shape of `func_80076C58`, plain versus `volatile` on `D_801E42F8` is
+On the current best shape of `SpuVmSetSeqVol`, plain versus `volatile` on `g_SndVoiceCount` is
 **neutral** — 93 words, exact 1, aligned 1 either way. The harm 32c recorded (exact 3 becoming
 6) belonged to the older source shape and does not generalise.
 
@@ -5758,7 +5744,7 @@ entry test here is manufactured by `loop.c`'s exit-test duplication, in SImode w
 information left, so no declared width can reach it. A 24-cell grid over element type crossed
 with volatility moves the branch in **none** of them.
 
-### 35e. Why `func_80076C58` is a genuine dichotomy
+### 35e. Why `SpuVmSetSeqVol` is a genuine dichotomy
 
 The residual is not a missing spelling. **`beqz` requires the comparison to fold before
 `combine`; the phantom frame requires `combine` to produce it.** Signed comparison folds to
@@ -5776,7 +5762,7 @@ contains, some C source produced them under some flags Namco chose. A residual w
 close is a failure of our search, not a property of GCC 2.6.3, and naming it a limit is
 exactly the kind of label that stops people looking.
 
-Read 35 accordingly: what it established is not that `func_80076C58` cannot be written, but
+Read 35 accordingly: what it established is not that `SpuVmSetSeqVol` cannot be written, but
 that **under our flags** `beqz` needs the comparison folded before `combine` while the phantom
 frame needs `combine` to produce it. That is a real and useful mechanism. It is not a proof of
 impossibility, because it holds one variable fixed that we have never varied.
@@ -5869,8 +5855,8 @@ trampolines, plus a handful of trivial leaf functions (< ~10 insns) where GCC
 2.6.3 and the PSY-Q compiler emit the same code. **Compiler-C library
 functions do not byte-match** — the 3.5 objects were built with a different
 GCC than this repo's `cc1-psx-263`, so register allocation and scheduling
-diverge (e.g. `func_800676A0` is `_addque2` semantically but its `s0..s3`
-save order is permuted; `func_8006A9B8`/`func_8006CDA0` match the whole
+diverge (e.g. `Gpu_AddQueue` is `_addque2` semantically but its `s0..s3`
+save order is permuted; `CdMixDataSync`/`CdRead2Callback` match the whole
 `CdSync`/`CdFlush`/`CdReady`/`CdDataSync` accessor family and cannot be told
 apart). Those are left `func_XXXX`.
 
@@ -5887,7 +5873,7 @@ Names applied this pass (identifier renamed for readability, original
 | func_800693BC | ReadLightMatrix | LIBGTE:mtx_00.o | hand-asm, 18/18 exact |
 | func_80069404 | ReadColorMatrix | LIBGTE:mtx_00.o | hand-asm, 18/18 exact |
 | func_800651FC | MargePrim       | LIBGPU:prim.o   | compiler-C leaf, 14/14 exact |
-| func_8006767C | _addque         | LIBGPU:sys.o    | compiler-C leaf, 9/9 exact (calls `_addque2` = func_800676A0) |
+| func_8006767C | _addque         | LIBGPU:sys.o    | compiler-C leaf, 9/9 exact (calls `_addque2` = Gpu_AddQueue) |
 | func_800681AC | GPU_cw          | LIBAPI:c73.o    | A0-table trampoline `li a2,0xA0; jr; li t1,0x49`, 4/4 exact |
 
 The six libgte routines are `HANDWRITTEN_ASM` (asm-in-C); they are library
@@ -5965,10 +5951,10 @@ Every remaining `D_` alias is this. `audio.c` declares
 `extern s32 D_800126D0[]`, and uses both — a struct view for the field
 accesses and a word view for the byte-offset macro. Renaming the symbol
 collapses the two into one identifier with two types, which is a hard error.
-The same shape blocks `D_801E6D00` (`MusicChannel[]` vs `u8[]`),
-`D_801E6D30` (`EffectVoice[]` vs `s32`), `D_8009B2C0`, `D_8009E6D4`,
-`D_801E6F2C` and `D_801E40B8` (where `rival_ai.c` reads the address as
-`GameCarRuntime *[]` and a comment already says so). `D_8009E0A0` is the
+The same shape blocks `g_MusicChannels` (`MusicChannel[]` vs `u8[]`),
+`g_EffectVoices` (`EffectVoice[]` vs `s32`), `g_CourseSelectScrollState`, `g_PlayerCar`,
+`g_TeamLogoCanvas` and `g_SceneTimer` (where `rival_ai.c` reads the address as
+`GameCarRuntime *[]` and a comment already says so). `g_SndVoiceFlags` is the
 same class one step removed: `SpuVmAlloc.c` needs a non-`volatile`
 declaration and 2.6.3 rejects a requalified array redeclaration.
 `func_80017C78` (`LoadAsset`) is the function version — `asset_loader.c`
@@ -6033,8 +6019,8 @@ The suffix is not only about width — the tree already used it for `void *` vs
 ### 38d. Several names for one address
 
 `func_80046A2C` has six (`DrawSprite`, `DrawLogoSprite`, `GameDrawSpriteWide`,
-`DrawCarSpecSprite`, `drawSprite`, `func_80046A2C_prepared`); `func_80017390`,
-`func_800666F4`, `func_80016EC4`, `func_800632F0` and six more have two or
+`DrawCarSpecSprite`, `drawSprite`, `func_80046A2C_prepared`); `QueueDrawModePrim`,
+`SetDrawMode`, `GameQueueSprite`, `sprintf` and six more have two or
 three. symbol_addrs takes one name per address, so the true name has to be
 settled before any of these can move, and each other site then needs that
 name plus a corrected signature.

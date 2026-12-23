@@ -71,27 +71,31 @@ Historical notes saying that assembly is "excluded from progress" refer to
 old metrics. Under the current convention it is excluded from completed C
 units, but never from the executable matching denominator.
 
-## Matching scaffolding cleanup
+## Remaining matching scaffolding
 
-The first cleanup pass removed 16 of the 17 PAL game `RAW` accesses across
-eight shared C files. Named, correctly typed pointers to existing fields
-preserve the instruction ordering without the pointer-to-integer round trip.
-These locals still help GCC 2.6.3 produce the matching schedule; they are not
-evidence of the original source spelling or newly recovered structures.
-No register pins, compiler barriers or volatile qualifiers were added.
+`tools/scripts/code_debt.py` counts constructs that exist only to steer GCC
+2.6.3, and `make audit-code` fails if any count rises above
+`tools/code_debt_baseline.json`. Most register pins and empty barriers turned
+out to stand in for the wrong C: a variable of the wrong width, one variable
+doing the work of two, a missing `& 0xFF`, or locals declared in another order
+than their stack slots. Fixing that removed the constraint.
 
-One `RAW` remains in `UpdateRouteScenery`: a normal pointer to the indexed
-duration field reverses the source operands of an `addu`, changing one byte.
-The field-macro debt ceiling is now one. Pins (208) and empty barriers (132)
-remain unchanged; individual barrier-removal trials in the modified text,
-steering and environment code still changed instructions. Full linked EXEs
-for PAL, USA, JAP10 and JAP11 passed their retail SHA-1 checks after cleanup.
+What is left is explained by a comment at the site:
 
-A second pass removed both register pins from `DrawTimeValue` (`$10` and
-`$4`) in the PAL and shared NTSC source files. Using the function parameters
-directly instead of the redundant `savedX`, `savedY`, `savedColor` and
-`localDivisor` copies lets GCC choose the retail registers and instruction
-order without constraints. The function now contains no inline ASM. This
-is a source-shape simplification, not a newly recovered structure. Removing
-the pins alone had not matched; the surrounding copies mattered too.
-The PAL register-pin ceiling is now 206, with 132 empty barriers unchanged.
+- `race/race_option_menu.c` pins the banner and, for Japan, the marquee, which
+  also needs two barriers.
+- `save/update_memory_card_menu.c` pins one value to `$3`.
+- `track/draw_terrain_cells.c` needs two barriers.
+- `libgpu/image_transfer.c` (`ClearOTagR`), `libcd/dma_start.c`,
+  `libcd/initialization_and_toc.c`, `libsnd/spu_vm_pitchbend.c`, and in
+  `libgte` `rotation_matrix.c` and `geometry_math.c`, are SDK code in the same
+  position.
+
+These are gaps in what we know about the source, not evidence that the
+original used inline assembly.
+
+The baseline was raised once, deliberately. Pointer/integer unions used to do
+the work of a cast without being counted as one. Replacing them with ordinary
+pointers made the remaining casts visible, so `explicit_pointer_casts` and its
+neighbours went up while the unions went away. `address_unions` now counts
+that construct, so it cannot return unnoticed.

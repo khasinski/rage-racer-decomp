@@ -18,6 +18,8 @@ jobs:
     if: github.repository == 'khasinski/rage-racer-decomp'
     runs-on: ubuntu-latest
     strategy:
+      # One version failing says nothing about the others.
+      fail-fast: false
       matrix:
         include:
           - version: PAL
@@ -28,6 +30,8 @@ jobs:
             report_version: SLPS_006.00-v1.0
           - version: JAP11
             report_version: SLPS_006.00-v1.1
+          - version: DEMO
+            report_version: DEMO_ONE_V5
     # The build reaches for an unprefixed cpp/as/ld through the environment as
     # well as through make, so both have to be pointed at the cross tools.
     env:
@@ -71,7 +75,8 @@ jobs:
         run: |
           mkdir -p assets/${{ matrix.version }} build/toolchain/bin
           cp .assets/${{ matrix.version }}/main.exe assets/${{ matrix.version }}/
-          cp .assets/${{ matrix.version }}/SYSTEM.CNF assets/${{ matrix.version }}/
+          # Informational only, and the Demo dump has none of its own.
+          cp .assets/${{ matrix.version }}/SYSTEM.CNF assets/${{ matrix.version }}/ || true
           cp .assets/toolchain/cc1-psx-263 build/toolchain/bin/
           chmod +x build/toolchain/bin/cc1-psx-263
           rm -rf .assets
